@@ -247,3 +247,15 @@ test('home positions have reflection symmetry on both axes at every size and lea
   }
  }
 });
+test('relay dice preview is tied to the current turn state and never advances it',()=>{
+ const cfg={...c(),quick:true},s=R.initial(cfg),a={t:'r',d:4};
+ const wire=R.rollPreview(cfg,s,a);
+ assert.match(wire,/^SMR1-/);
+ assert.deepEqual(R.readRollPreview(cfg,s,wire),{step:1,seat:0,values:[4]});
+ assert.equal(s.step,0);
+ assert.equal(s.die,0);
+ assert.equal(R.readRollPreview(cfg,R.apply(cfg,s,a),wire),null);
+ assert.equal(R.rollPreview(c(),R.initial(c()),{t:'r',d:4}),null);
+ const m={...cfg,dice:4,sides:8},ms=R.initial(m),values=[1,8,2,7];
+ assert.deepEqual(R.readRollPreview(m,ms,R.rollPreview(m,ms,{t:'w',ds:values})),{step:1,seat:0,values});
+});
