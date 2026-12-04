@@ -6,7 +6,7 @@ require('../figure-catalog.js');
 const figures=globalThis.SchlagFigures;
 fs.mkdirSync(out+'/assets/figures',{recursive:true});
 for(const [id,f] of Object.entries(figures)){
- if(!/^[a-z0-9-]+$/.test(id)||!['team','smileys','animals','men','women','boys','girls','jobs-men','jobs-women','sports','fantasy','space'].includes(f.category)||typeof f.de!=='string'||typeof f.en!=='string'||!f.de||!f.en||
+ if(!/^[a-z0-9-]+$/.test(id)||!['team','smileys','animals','adults','children','jobs','sports','fantasy','space'].includes(f.category)||!['male','female','neutral'].includes(f.gender)||typeof f.de!=='string'||typeof f.en!=='string'||!f.de||!f.en||
   (f.name&&(!f.name.de||!f.name.en||f.name.de.length>26||f.name.en.length>26))||
   (!f.name&&(f.de.length>26||f.en.length>26))||!/^[-a-z0-9]+\.(webp|svg)$/.test(f.file))throw Error('Ungültiger Figurenkatalog: '+id);
  const src='assets/figures/'+f.file;

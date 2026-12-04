@@ -8,7 +8,8 @@ function playerName(p,index=config.players.indexOf(p)){
 }
 const OFFLINE=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline');
 const figures=OFFLINE?{}:globalThis.SchlagFigures||{};
-const figureGroups={team:'4M3-Team',smileys:'Smileys',animals:'Tiere',men:'Männer',women:'Frauen',boys:'Jungen',girls:'Mädchen','jobs-men':'Berufe ♂','jobs-women':'Berufe ♀',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
+const figureGroups={team:'4M3-Team',jobs:'Berufe',adults:'Erwachsene',children:'Kinder',animals:'Tiere',smileys:'Smileys',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
+const figureGenders={male:'Männlich',female:'Weiblich',neutral:'Neutral'};
 const validFigure=id=>typeof id==='string'&&Object.hasOwn(figures,id);
 const figureData=id=>validFigure(id)?figures[id]:null;
 const figureLocale=()=>document.documentElement.lang==='en'?'en':'de';
@@ -174,36 +175,54 @@ async function boot(){
  render();
 }
 function openFigurePicker(index,launcher,onPick,onBack){
- const toolbar=el('div',null,'figure-filters'),grid=el('div',null,'figure-grid');
- const filters=Object.entries(figureGroups).filter(([id])=>Object.values(figures).some(f=>f.category===id));
- const current=launcher.dataset.figure||'';
+ const header=el('div',null,'figure-gallery-head'),filters=el('div',null,'figure-filters'),grid=el('div',null,'figure-grid');
+ const current=launcher.dataset.figure||'',entries=Object.entries(figures);
+ const categories=new Map([['all','Alle Kategorien'],...Object.entries(figureGroups).filter(([id])=>entries.some(([,f])=>f.category===id))]);
+ const genders=new Map([['all','Alle Figuren'],...Object.entries(figureGenders)]);
  const set=id=>{if(onBack){onPick(id);onBack();}else{onPick(id);closeModal();launcher.focus({preventScroll:true});}};
- const plain=btn(t('Nur Farbe'),()=>set(''),'figure-clear');
+ const plain=btn(t('Nur Farbe'),()=>set(''),'figure-clear figure-clear-head');
  plain.setAttribute('aria-pressed',String(!current));
- const tabs=new Map();
- function draw(category){
-  for(const [id,b] of tabs)b.setAttribute('aria-pressed',String(id===category));
+ function field(label,options,data){
+  const wrap=el('label',t(label)),select=el('select');
+  select.dataset[data]='';
+  for(const [id,title] of options)select.append(new Option(t(title),id));
+  wrap.append(select);filters.append(wrap);return select;
+ }
+ const category=field('Kategorie',categories,'figureCategory');
+ const gender=field('Figurentyp',genders,'figureGender');
+ const result=el('small',null,'figure-result');
+ result.setAttribute('role','status');
+ const description=el('small',t('Neutral: Figuren ohne zugeordnetes Geschlecht, etwa Tiere oder Smileys.'),'figure-neutral-note');
+ description.id='figure-neutral-note';gender.setAttribute('aria-describedby',description.id);
+ const matches=()=>entries.filter(([,f])=>gender.value==='all'||f.gender===gender.value);
+ function draw(){
+  const rows=matches().filter(([,f])=>category.value==='all'||f.category===category.value);
+  const title=[t(categories.get(category.value)),gender.value==='all'?'':t(genders.get(gender.value)),t(rows.length===1?'1 Figur':'{0} Figuren',rows.length)].filter(Boolean);
+  result.textContent=title.join(' · ');
+  description.hidden=gender.value!=='neutral';
   grid.replaceChildren();
-  for(const [id,f] of Object.entries(figures))if(f.category===category){
+  if(!rows.length){
+   grid.append(el('p',t('Keine Figuren für diese Auswahl.'),'figure-empty'),btn(t('In allen Kategorien suchen'),()=>{category.value='all';draw();category.focus({preventScroll:true});},'figure-empty'));
+  }
+  for(const [id,f] of rows){
    const b=btn('',()=>set(id),'figure-tile'),img=el('img'),label=el('span',figureLabel(id));
    img.alt='';img.width=56;img.height=56;img.loading='lazy';img.decoding='async';img.src=figureSrc(id);
    b.dataset.figureChoice=id;b.setAttribute('aria-pressed',String(current===id));
+   b.setAttribute('aria-label',figureLabel(id)+' · '+t(figureGenders[f.gender]));
    b.append(img,label);grid.append(b);
   }
   $('modal').scrollTop=0;
  }
- for(const [id,label] of filters){
-  const b=btn(t(label),()=>draw(id));b.dataset.figureGroup=id;
-  if(id==='jobs-men'||id==='jobs-women')b.setAttribute('aria-label',t(id==='jobs-men'?'Berufe: Männer':'Berufe: Frauen'));
-  tabs.set(id,b);toolbar.append(b);
- }
- toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',t('Kategorien'));
- grid.setAttribute('role','group');grid.setAttribute('aria-label',t('Spielfiguren'));
- const header=el('div',null,'figure-gallery-head');header.append(toolbar,plain);
+ category.value=figureData(current)?.category||'team';if(!category.value)category.value='all';
+ category.onchange=draw;
+ gender.onchange=()=>{if(category.value!=='all'&&!matches().some(([,f])=>f.category===category.value))category.value='all';draw();};
+ header.append(filters,result,description);
  if(onBack)header.append(btn(t('Zurück zum Profil'),onBack,'figure-clear'));
- const initial=figureData(current)?.category||filters[0]?.[0];
- modal(index===null?t('Lieblingsfigur wählen'):t('Spielfigur für Platz {0}',index+1),header,grid);
- if(initial){draw(initial);tabs.get(initial)?.focus({preventScroll:true});}
+ grid.setAttribute('role','group');grid.setAttribute('aria-label',t('Spielfiguren'));
+ modal(index===null?t('Lieblingsfigur wählen'):t('Figur für Platz {0}',index+1),header,grid);
+ const close=$('dialog').querySelector('.dialog-head form');
+ close.before(plain);
+ draw();category.focus({preventScroll:true});
 }
 function setupRows(preserve=true){
  const before=preserve?[...$('names').querySelectorAll('input')].map(n=>n.value):[];
@@ -836,7 +855,7 @@ repeatingButton('camera-down',()=>cameraDirection(0,1));
 $('camera-home').onclick=resetCamera;
 $('zoom-level').onclick=()=>zoomCamera(1);
 function modal(title,...nodes){
- historyRefresh=null;cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();syncMotion();
+ historyRefresh=null;cancelPieceHold();stopScan();$('dialog').querySelector('.figure-clear-head')?.remove();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();syncMotion();
 }
 const rollText=e=>t('Gewürfelt: {0}',e.roll.join(' · '))+(e.pass?' · '+t('Kein Zug möglich.'):'');
 function moveText(e){
