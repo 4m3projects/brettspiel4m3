@@ -197,3 +197,21 @@ test('the eighth classic piece has a legal move code and eight figures are requi
  assert.equal(R.apply(cfg,last,m(0)).winner,0);
  assert.equal(R.read(c('capture',4),R.initial(c('capture',4)),R.code(cfg,s,a)),null);
 });
+test('release choices recommend the lowest piece still home, including a returned piece',()=>{
+ const cfg=c(),s=R.initial(cfg);s.die=6;
+ const offered=()=>R.preferredRelease(s,cfg,R.moves(s,cfg)).map(x=>x.i);
+ assert.deepEqual(offered(),[0]);
+ s.pieces[0]=[2,9,-1,-1];assert.deepEqual(offered(),[2]);
+ s.pieces[0]=[-1,9,13,-1];assert.deepEqual(offered(),[0]);
+ s.pieces[0]=[-1,0,13,-1];assert.deepEqual(offered(),[1,2]);
+ assert.equal(R.apply(cfg,{...s,pieces:[[-1,9,13,-1],s.pieces[1],s.pieces[2],s.pieces[3]]},m(3)).pieces[0][3],0,'older choices remain legal');
+});
+test('release preference preserves track choices and dice masks',()=>{
+ const cfg={...c(),quick:true,dice:2},s=R.initial(cfg);
+ s.pieces[0][0]=4;s.die=1;s.dice=[2,4];
+ const options=R.preferredRelease(s,cfg,R.multiMoves(s,cfg));
+ assert.deepEqual(options.filter(x=>x.i===1).map(x=>x.mask),[1,2]);
+ assert.deepEqual(options.filter(x=>x.i===0).map(x=>x.mask),[1,2,3]);
+ assert.ok(options.every(x=>x.i<=1));
+ assert.equal(R.cpu(cfg,s,()=>.5).i,1);
+});

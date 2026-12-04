@@ -34,6 +34,14 @@ function moves(s,c,d=s.die,releaseWithDie=true){
  });
  return !c.quick&&options.some(m=>own[m.i]<0)?options.filter(m=>own[m.i]<0):options;
 }
+// Reserve pieces are interchangeable. Keep one choice without rejecting old
+// move codes, which could name any legal reserve piece.
+function preferredRelease(s,c,options){
+ if(!options.length)return options;
+ const own=s.pieces[c.players[s.turn].seat];
+ const first=own.findIndex(p=>p<0);
+ return first<0?options:options.filter(m=>own[m.i]>=0||m.i===first);
+}
 function diceCount(c){return c.dice||1;}
 function diceSides(c){return c.sides||6;}
 function selection(s,mask){
@@ -101,7 +109,7 @@ function apply(c,s,a){
  n.step++;return n;
 }
 function cpu(c,s,rng=Math.random){
- const ms=diceCount(c)>1?multiMoves(s,c):moves(s,c);if(!ms.length)return null;
+ const ms=preferredRelease(s,c,diceCount(c)>1?multiMoves(s,c):moves(s,c));if(!ms.length)return null;
  const rank=m=>(m.hit?36:0)+(m.to>=trackLength(c)?45:0)+(s.pieces[c.players[s.turn].seat][m.i]<0?28:0)+m.to*.55+(m.mask?m.mask.toString(2).replace(/0/g,'').length*.15:0);
  const level=c.level||3;
  if(level===1||rng()>([0,0,.4,.7,.9,1][level]))return ms[Math.floor(rng()*ms.length)];
@@ -157,7 +165,7 @@ function read(c,s,raw){
  if(s.die||(s.winner===null&&c.players[s.turn].cpu))return null;
  return s;
 }
-const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read};
+const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 
