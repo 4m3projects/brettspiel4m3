@@ -57,9 +57,9 @@ Lies vor Änderungen den gemeinsamen [4M3-Projektstandard](https://github.com/4m
 
 ## Game4M3-Onlinepartien (Test)
 
-- Lies vor jeder Online-Integration die [zentralen Datenschutz- und Betriebshinweise im Hauptprojekt](https://github.com/4m3projects/4m3projects.github.io/pull/38). Änderungen an der serverseitigen Implementierung liegen nicht in diesem Repository.
-- Der Testzugang bleibt bis zur ausdrücklichen Freigabe auf einem unveröffentlichten Build. Der Parameter `game4m3-test=1` zeigt nur zusätzliche Bedienfelder an; er ist keine Zugangskontrolle.
+- Lies vor jeder Online-Integration die [zentralen Datenschutz- und Betriebshinweise im Hauptprojekt](https://github.com/4m3projects/4m3projects.github.io/blob/main/docs/game4m3-spielintegration.md). Änderungen an der serverseitigen Implementierung liegen nicht in diesem Repository.
+- Der Online-Test für fiktive Partien ist nur über separate Testlinks erreichbar. Der Parameter `game4m3-test=1` zeigt zusätzliche Bedienfelder an; er ist keine Zugangskontrolle. Verlinke ihn nicht im normalen Einstieg.
 - Vor Anlegen, Beitreten oder Fortsetzen den Datenschutzhinweis verlinken und erst nach ausdrücklicher Auswahl des Online-Modus mit der API verbinden. Kein API-Aufruf für lokale, QR-/Messenger- oder heruntergeladene Partien.
 - Verwende den gemeinsamen Relay-Baustein. Namen, Profile, Einladungsgeheimnisse und Platz-Tokens gehören nicht in Spielnachrichten oder Protokolle. Nur die für die Partie nötigen Regelwerte und Zugcodes senden; persönliche Platz-Tokens nur im vorgesehenen HTTPS-Header übermitteln.
 - Speichere einen eigenen offenen Zug mit seiner laufenden Nummer, bevor du sendest. Bestätige empfangene Züge erst nach lokaler Regelprüfung und Speicherung. Beim Neuladen denselben Platz und gespeicherten Zug fortsetzen; `create` und `join` nach einer verlorenen Antwort nicht automatisch wiederholen. Transportplatz und Brettrolle sind getrennt (etwa Gastgeber mit Schwarz).
-- Teste die Browser-Einstiege mit einer isolierten API, zwei getrennten Kontexten, einem verlorenen Sendebescheid und Neuladen. Erst nach geprüfter Server-Löschung und Betriebsfreigabe Online-Partien öffentlich aktivieren.
+- Teste die Browser-Einstiege mit einer isolierten API, zwei getrennten Kontexten, einem verlorenen Sendebescheid und Neuladen. Erst nach geprüfter Server-Löschung und Betriebsfreigabe Online-Partien in der normalen Spielansicht anbieten.
