@@ -309,12 +309,12 @@ function animateRoll(faces,complete){
  spin();
 }
 let shakeEnabled=false,shakeListening=false,shakeDetector=null,shakeModule,shakeRequest=0,shakeBusy=false,shakeMessage='';
-let shakeNoDataTimer,shakeRollTimer=null,shakeNoData=false;
+let shakeNoDataTimer,shakeRollTimer=null,shakeNoData=false,shakeLastMotion=-Infinity;
 const supportsMotion=()=>isSecureContext&&'DeviceMotionEvent' in window;
 function loadShake(){
  if(globalThis.SchlagShake)return Promise.resolve(globalThis.SchlagShake);
  if(!shakeModule)shakeModule=new Promise((resolve,reject)=>{
-  const script=el('script');script.src='shake.js?v=3';
+  const script=el('script');script.src='shake.js?v=4';
   script.onload=()=>globalThis.SchlagShake?resolve(globalThis.SchlagShake):reject(Error());
   script.onerror=()=>{script.remove();reject(Error());};
   document.head.append(script);
@@ -325,17 +325,28 @@ function shakeReady(){
  return shakeEnabled&&!!shakeDetector&&!document.hidden&&!$('dialog').open&&canChooseMove()&&!state.die;
 }
 function eventHasAxes(e){
- return [e.acceleration,e.accelerationIncludingGravity].some(x=>x&&[x.x,x.y,x.z].every(Number.isFinite));
+ return [e.acceleration,e.accelerationIncludingGravity].some(x=>x&&[x.x,x.y,x.z].some(Number.isFinite));
 }
 function cancelShakeRoll(){
- clearTimeout(shakeRollTimer);shakeRollTimer=null;
+ const wasPending=shakeRollTimer!==null;
+ clearTimeout(shakeRollTimer);shakeRollTimer=null;shakeLastMotion=-Infinity;
+ if(wasPending)updateShakePanelNote();
 }
 function waitForShakeToStop(){
- cancelShakeRoll();
+ const first=shakeRollTimer===null;
+ clearTimeout(shakeRollTimer);
  shakeRollTimer=setTimeout(()=>{
-  shakeRollTimer=null;
+  cancelShakeRoll();
   if(shakeReady()&&!fingers.size)drop(rollAction());
- },200);
+ },220);
+ if(first)updateShakePanelNote();
+}
+function shakeMotion(magnitude,gravity){
+ if(shakeRollTimer===null)return;
+ const now=performance.now();
+ // Ignore single weak bumps while settling; sustained motion or a strong impulse postpones rolling.
+ if(magnitude>=(gravity?6:5)||now-shakeLastMotion<=175)waitForShakeToStop();
+ shakeLastMotion=now;
 }
 function motionRoll(e){
  if(!shakeReady())return;
@@ -366,6 +377,15 @@ function syncMotion(){
   shakeNoData=false;
  }
 }
+function shakePanelMessage(){
+ return t(shakeMessage)||(!supportsMotion()?t('Dieser Browser stellt keine Bewegungssensoren bereit.'):shakeBusy?t('Bewegungszugriff wird geprüft …'):'');
+}
+function updateShakePanelNote(){
+ const note=$('shake-panel-note');
+ const message=shakeRollTimer!==null?t('Erkannt. Jetzt kurz ruhig halten.'):shakePanelMessage();
+ if(note.textContent!==message)note.textContent=message;
+ note.hidden=!(shakeRollTimer!==null||shakeMessage||shakeBusy);
+}
 function renderShakeControls(){
  const available=supportsMotion(),checked=shakeEnabled||shakeBusy;
  const settingsToggle=$('shake-settings-toggle'),settingsNote=$('shake-settings-note');
@@ -374,9 +394,8 @@ function renderShakeControls(){
  button.setAttribute('aria-busy',String(shakeBusy));
  button.setAttribute('aria-pressed',String(shakeEnabled));
  $('shake-state').textContent=t(shakeEnabled?'An':'Aus');
- const message=t(shakeMessage)||(!available?t('Dieser Browser stellt keine Bewegungssensoren bereit.'):shakeBusy?t('Bewegungszugriff wird geprüft …'):'');
- $('shake-panel-note').textContent=message;
- $('shake-panel-note').hidden=!(shakeMessage||shakeBusy);
+ const message=shakePanelMessage();
+ updateShakePanelNote();
  if(settingsNote)settingsNote.textContent=message||(shakeEnabled?t('An. Gilt nur in diesem Tab bis zum Neuladen.'):t('Aus. Bewegungssensoren werden nur an deinem Würfelzug genutzt.'));
 }
 async function setShake(enabled){
@@ -397,7 +416,7 @@ async function setShake(enabled){
   }
   const motion=await loadShake();
   if(request!==shakeRequest)return;
-  shakeDetector??=motion.create(()=>{if(shakeRollTimer!==null)waitForShakeToStop();});shakeEnabled=true;
+  shakeDetector??=motion.create(shakeMotion);shakeEnabled=true;
   syncMotion();
  }catch{
   shakeMessage='Schütteln ist gerade nicht verfügbar. Du kannst weiter mit dem Knopf würfeln.';
@@ -701,6 +720,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPiece
 boardSurface.addEventListener('pointerdown',e=>{
  if(e.isPrimary&&!fingers.size)ignoreClickUntil=0;
  if(e.pointerType==='mouse'&&e.button!==0)return;
+ if(shakeDetector){cancelShakeRoll();shakeDetector.reset();}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(fingers.size>1){for(const id of fingers.keys())try{boardSurface.setPointerCapture(id);}catch{}}
  restartGesture();
@@ -738,6 +758,12 @@ for(const event of ['pointerup','pointercancel','lostpointercapture','pointerlea
   fingers.delete(e.pointerId);restartGesture();
  });
 }
+// The pointer can end or be cancelled off the board, e.g. after a browser gesture.
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
+ if(fingers.delete(e.pointerId)){if(iGesture?.moved)ignoreClickUntil=performance.now()+350;restartGesture();}
+});
+window.addEventListener('blur',()=>{fingers.clear();iGesture=null;cancelShakeRoll();shakeDetector?.reset();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){fingers.clear();iGesture=null;}});
 boardSurface.addEventListener('click',e=>{if(e.detail!==0&&performance.now()<ignoreClickUntil){e.stopImmediatePropagation();e.preventDefault();}},true);
 function repeatingButton(id,go){
  const b=$(id);let delay,interval,repeated=false;

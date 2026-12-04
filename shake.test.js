@@ -21,7 +21,7 @@ test('isolated, same-direction, small, sideways or too-slow motions do not roll'
  assert.equal(s.sample(a(8),110),false);
  assert.equal(s.sample(a(-3),220),false);
  assert.equal(s.sample(a(0,14),400),false);
- assert.equal(s.sample(a(-8),700),false);
+ assert.equal(s.sample(a(-8),900),false);
 });
 test('a brief impact rebound is ignored; cooldown survives pausing but not indefinitely',()=>{
  const s=create();
@@ -66,4 +66,22 @@ test('motion that should delay a pending roll is reported even during cooldown',
  assert.equal(moving,3);
  assert.equal(s.sample(a(1),450),false);
  assert.equal(moving,3);
+});
+test('a gentler and slanted counter-motion counts when it clearly reverses one axis',()=>{
+ const s=create();
+ assert.equal(s.sample(a(4.9,1),100),false);
+ assert.equal(s.sample(a(-3.3,4),220),true);
+});
+test('devices with only one available axis can still report a gesture',()=>{
+ const s=create();
+ const partial=z=>({acceleration:{x:null,y:null,z}});
+ assert.equal(s.sample(partial(5),100),false);
+ assert.equal(s.sample(partial(-3.6),200),true);
+});
+test('all-zero linear values do not hide an available gravity-inclusive gesture',()=>{
+ const s=create();
+ const badLinear=x=>({...g(x),acceleration:{x:0,y:0,z:0}});
+ assert.equal(s.sample(badLinear(0),100),false);
+ assert.equal(s.sample(badLinear(8),180),false);
+ assert.equal(s.sample(badLinear(-5.4),260),true);
 });
