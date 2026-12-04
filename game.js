@@ -732,6 +732,7 @@ function currentOptions(){
 function canChooseMove(){
  return !!state&&!animating&&!pending&&state.winner===null&&canRelayPlay()&&localTurn()&&!active().cpu;
 }
+const canBoardRoll=()=>canChooseMove()&&!state.die&&!document.hidden&&!$('dialog').open;
 function selectPiece(i,source='controls'){
  if(!canChooseMove()||!currentOptions().some(m=>m.i===i))return;
  selected=i;render();
@@ -974,7 +975,7 @@ function render(){
  const playing=!!state;
  setOnlineDesktopLayout(playing&&!!relay&&desktopOnlineMedia.matches);
  $('setup').hidden=playing;$('game').hidden=!playing;$('part-actions').hidden=!playing;$('dice-tray').hidden=!playing;
- if(!playing){setupRelayEntry();resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
+ if(!playing){setupRelayEntry();resetCameras();fingers.clear();iGesture=null;resetBoardRollPress();lastBoardRoll=-Infinity;boardSurface.removeAttribute('data-roll-dragging');syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
  const turnLabel=finished?t('Gewonnen'):state.turn===local?t('Du bist dran'):t('Am Zug');
  $('roll-turn').style.setProperty('--player',p.color);
@@ -1114,6 +1115,7 @@ function board(options,preview){
  shell.classList.toggle('camera-page-scroll',!three&&!flatCanPan);
  for(const id of ['rotate-left','rotate-right'])$(id).disabled=!!axes&&!axes.x.moves;
  for(const id of ['camera-up','camera-down'])$(id).disabled=!!axes&&!axes.y.moves;
+ b.toggleAttribute('data-roll-ready',canBoardRoll());
  b.replaceChildren();b.classList.toggle('view3',three);b.classList.toggle('round-board',!shape.classic);b.setAttribute('viewBox',three?'0 0 550 415':'0 0 550 550');
  const c=Math.cos(camera.yaw),sin=Math.sin(camera.yaw),k=34*camera.zoom;
  const scale2D=three?1:boardExtent(shape).scale;
@@ -1132,11 +1134,11 @@ function board(options,preview){
   const sides=corners.map((p,i)=>[p,corners[(i+1)%4],i]).sort((a,b)=>a[0][1]+a[1][1]-b[0][1]-b[1][1]);
   for(const [p,q,i] of sides)svg('polygon',{points:[p,q,[q[0],q[1]+thickness],[p[0],p[1]+thickness]].map(x=>x.join(',')).join(' '),fill:i%2?'#536c8b':'#344e70'},b);
  }
- if(shape.classic)tile(5,5,5.49,{fill:'var(--centre)',stroke:'var(--line)','stroke-width':2});
+ if(shape.classic)tile(5,5,5.49,{'data-roll-surface':'',fill:'var(--centre)',stroke:'var(--line)','stroke-width':2});
  else{
   const path=shape.rim.map(([x,y])=>project(x,y));
   if(three)svg('polygon',{points:path.map(([x,y])=>[x,y+13*camera.zoom].join(',')).join(' '),fill:'#415774'},b);
-  svg('polygon',{points:path.map(p=>p.join(',')).join(' '),fill:'var(--centre)',stroke:'var(--line)','stroke-width':2},b);
+  svg('polygon',{points:path.map(p=>p.join(',')).join(' '),'data-roll-surface':'',fill:'var(--centre)',stroke:'var(--line)','stroke-width':2},b);
  }
  const withColors=config.players;
  if(withColors.some(p=>figureSrc(figureOf(p)))){
@@ -1147,14 +1149,14 @@ function board(options,preview){
 
  shape.track.forEach(([x,y],i)=>{
   const col=withColors.find(p=>p.seat*gap===i)?.color;
-  cell(x,y,shape.fieldRadius,{class:'field',...(col?{style:'fill:'+col+'60;stroke:'+col}: {})});
+  cell(x,y,shape.fieldRadius,{class:'field','data-roll-surface':'',...(col?{style:'fill:'+col+'60;stroke:'+col}: {})});
   if(i%gap===0&&(shape.classic||col)){
    const t=svg('text',{x:project(x,y)[0],y:project(x,y)[1]+3,'font-size':shape.classic?15:Math.min(11,60/withColors.length),'font-weight':900,'text-anchor':'middle',fill:'var(--fg)','pointer-events':'none'},b);
    t.textContent=shape.classic?'↗':(i/gap+1);
   }
  });
  for(const p of withColors){
-  for(const [x,y] of [...shape.homes[p.seat],...shape.lanes[p.seat]])cell(x,y,shape.homeRadius,{style:'fill:'+p.color+'35;stroke:'+p.color,class:'field'});
+  for(const [x,y] of [...shape.homes[p.seat],...shape.lanes[p.seat]])cell(x,y,shape.homeRadius,{style:'fill:'+p.color+'35;stroke:'+p.color,class:'field','data-roll-surface':''});
   if(!shape.classic){
    const [x,y]=project(...shape.marks[p.seat]);
    const t=svg('text',{x,y:y+3,fill:'var(--fg)','font-size':11,'font-weight':800,'text-anchor':'middle','pointer-events':'none'},b);
@@ -1244,6 +1246,26 @@ function restartGesture(){
    :{kind:'drag',x:a.x,y:a.y,moved:false};
 }
 const boardSurface=$('board');
+let rollPress=null,lastBoardRoll=-Infinity;
+const freeRollSurface=node=>!!node?.closest?.('[data-roll-surface]')&&boardSurface.contains(node)&&!node.closest('.piece,[data-preview]');
+function resetBoardRollPress(){rollPress=null;}
+function boardRollDown(e){
+ if(!e.isPrimary||e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||fingers.size||!canBoardRoll()||!freeRollSurface(e.target)){resetBoardRollPress();return;}
+ rollPress={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),state,view};
+}
+function boardRollUp(e){
+ const press=rollPress;
+ if(press?.id!==e.pointerId)return;
+ rollPress=null;
+ const now=performance.now(),at=document.elementFromPoint(e.clientX,e.clientY);
+ if(iGesture?.moved||fingers.size!==1||now-press.time>380||press.state!==state||press.view!==view||
+    !canBoardRoll()||!freeRollSurface(at)||Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)return;
+ // One tap is enough; do not treat an accidental second tap as a separate reroll.
+ if(now-lastBoardRoll<260)return;
+ lastBoardRoll=now;ignoreClickUntil=now+350;
+ drop(rollAction());
+}
+
 let heldPiece=null,heldTimer;
 function cancelPieceHold(){clearTimeout(heldTimer);heldPiece=null;}
 function pieceHoldStart(e){
@@ -1272,10 +1294,12 @@ window.addEventListener('blur',cancelPieceHold);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPieceHold();});
 boardSurface.addEventListener('pointerdown',e=>{
  if(e.isPrimary&&!fingers.size)ignoreClickUntil=0;
+ boardRollDown(e);
  if(e.pointerType==='mouse'&&e.button!==0)return;
  if(shakeDetector){cancelShakeRoll();shakeDetector.reset();}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(fingers.size>1){
+  resetBoardRollPress();boardSurface.setAttribute('data-roll-dragging','');
   cancelPieceHold();ignoreClickUntil=performance.now()+350;
   for(const id of fingers.keys())try{boardSurface.setPointerCapture(id);}catch{}
  }
@@ -1298,7 +1322,7 @@ boardSurface.addEventListener('pointermove',e=>{
  }
  if(!g.moved){
   if(Math.hypot(current.x-g.x,current.y-g.y)<6)return;
-  g.moved=true;
+  g.moved=true;resetBoardRollPress();boardSurface.setAttribute('data-roll-dragging','');
   if(view!==2||flatCanPan)try{boardSurface.setPointerCapture(e.pointerId);}catch{}
  }
  if(view===2&&!flatCanPan){ignoreClickUntil=performance.now()+350;return;}
@@ -1314,16 +1338,18 @@ boardSurface.addEventListener('pointermove',e=>{
 for(const event of ['pointerup','pointercancel','lostpointercapture','pointerleave']){
  boardSurface.addEventListener(event,e=>{
   if(!fingers.has(e.pointerId)||(event==='pointerleave'&&boardSurface.hasPointerCapture(e.pointerId)))return;
+  if(event==='pointerup')boardRollUp(e);
+  else if(rollPress?.id===e.pointerId)resetBoardRollPress();
   if(iGesture?.moved)ignoreClickUntil=performance.now()+350;
-  fingers.delete(e.pointerId);restartGesture();
+  fingers.delete(e.pointerId);if(!fingers.size)boardSurface.removeAttribute('data-roll-dragging');restartGesture();
  });
 }
 // The pointer can end or be cancelled off the board, e.g. after a browser gesture.
 for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{
- if(fingers.delete(e.pointerId)){if(iGesture?.moved)ignoreClickUntil=performance.now()+350;restartGesture();}
+ if(fingers.delete(e.pointerId)){resetBoardRollPress();if(!fingers.size)boardSurface.removeAttribute('data-roll-dragging');if(iGesture?.moved)ignoreClickUntil=performance.now()+350;restartGesture();}
 });
-window.addEventListener('blur',()=>{fingers.clear();iGesture=null;cancelShakeRoll();shakeDetector?.reset();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){fingers.clear();iGesture=null;}});
+window.addEventListener('blur',()=>{resetBoardRollPress();boardSurface.removeAttribute('data-roll-dragging');fingers.clear();iGesture=null;cancelShakeRoll();shakeDetector?.reset();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetBoardRollPress();boardSurface.removeAttribute('data-roll-dragging');fingers.clear();iGesture=null;}});
 boardSurface.addEventListener('click',e=>{if(e.detail!==0&&performance.now()<ignoreClickUntil){e.stopImmediatePropagation();e.preventDefault();}},true);
 function repeatingButton(id,go){
  const b=$(id);let delay,interval,repeated=false;
@@ -1744,7 +1770,7 @@ $('again').onclick=()=>{
  if(local===0){archiveId=null;config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();showInvites();}
  else if(local<0){archiveId=null;config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();}
 };
-function setView(next){for(const id of fingers.keys())try{boardSurface.releasePointerCapture(id);}catch{} fingers.clear();iGesture=null;view=next;camera=viewCameras[view];save();render();}
+function setView(next){for(const id of fingers.keys())try{boardSurface.releasePointerCapture(id);}catch{} fingers.clear();iGesture=null;resetBoardRollPress();boardSurface.removeAttribute('data-roll-dragging');view=next;camera=viewCameras[view];save();render();}
 $('view2').onclick=()=>setView(2);$('view3').onclick=()=>setView(3);
 $('roll').onclick=()=>drop(rollAction());
 $('shake-toggle').onclick=()=>setShake(!shakeEnabled);
