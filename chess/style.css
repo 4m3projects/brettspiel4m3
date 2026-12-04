@@ -107,3 +107,68 @@
 .chess-player-stats button{min-height:44px;margin-block:.3rem}
 .chess-player-roster dt{flex-wrap:wrap}
 .chess-roster-value{font-size:.76rem;font-weight:600;overflow-wrap:anywhere}
+
+/* The names and coach badges are readable on phones and in both wide rails. */
+.chess-page .scores .chess-player-caption{
+ display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .45rem;
+ min-width:0;white-space:normal;overflow-wrap:anywhere;padding:0;border:0;border-radius:0;
+}
+.chess-player-caption small{
+ max-width:100%;margin:0;padding:.1rem .4rem;border:1px solid var(--line);border-radius:1rem;
+ font-size:.75rem;line-height:1.2;background:var(--card);color:var(--muted);
+}
+.chess-page .chess-move-log .chess-coach-log{
+ padding:.35rem .45rem;margin-block:.1rem;border-inline-start:2px solid var(--line);
+ border-bottom:0;border-radius:.25rem;background:var(--bg);color:var(--muted);font-size:.84rem;
+}
+#chess-online-coach{display:block;max-width:100%;margin-block-start:.25rem;}
+
+/* Wide game view. The whole board fits between the header and the dock;
+   the side panels can scroll independently if a long list needs more room. */
+@media(min-width:930px) and (min-height:480px){
+ .chess-page.chess-desktop-play:has(#game-bottom) main{
+  width:min(calc(100% - 32px),1500px);
+  padding-top:10px;
+  padding-bottom:calc(var(--game-bottom-height,56px) + 10px);
+ }
+ .chess-desktop-play #chess-play{
+  --chess-desk-space:calc(100dvh - var(--chess-top-height,56px) - var(--game-bottom-height,56px) - 20px);
+  --chess-desk-board:min(780px,var(--chess-desk-space),calc(100% - 482px));
+  display:grid;
+  grid-template-columns:minmax(252px,1fr) var(--chess-desk-board) minmax(206px,1fr);
+  gap:12px;
+  align-items:start;
+ }
+ .chess-desktop-play #chess-viewport{width:100%;max-width:none;margin:0;}
+ .chess-desktop-play #chess-viewport.chess-perspective{
+  display:grid;place-items:center;aspect-ratio:1;
+  padding-inline:12%;
+ }
+ .chess-desktop-play :is(.chess-desktop-rail,#chess-tray){
+  min-width:0;max-height:var(--chess-desk-space);
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  border:1px solid var(--line);border-radius:14px;background:var(--card);
+  overflow-wrap:anywhere;
+ }
+ .chess-desktop-rail{display:grid;gap:8px;padding:6px;}
+ .chess-desktop-rail :is(.game-head,.scores,#camera-tools,#chess-remote,#chess-online-status,#chess-game-status){margin:0;}
+ .chess-desktop-rail .scores{display:grid;gap:4px;}
+ .chess-desktop-rail .score-player{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:4px 7px;}
+ .chess-desktop-rail #camera-tools{max-width:none;}
+ .chess-desktop-rail :is(.camera-direction,.camera-zoom){max-width:100%;flex-wrap:wrap;gap:3px;}
+ .chess-desktop-rail #chess-remote{width:100%;min-width:0;padding:7px;box-shadow:none;border-radius:8px;}
+ .chess-desktop-rail #chess-remote input{width:100%;min-width:0;}
+ .chess-desktop-rail #chess-send button{max-width:100%;margin:2px;}
+ .chess-desktop-play #chess-tray .dice-tray{width:100%;padding:8px;gap:7px;}
+ .chess-desktop-play #chess-tray .turn-line{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;}
+ .chess-desktop-play #chess-tray .chess-coach{margin:0;max-width:none;}
+ .chess-desktop-play #chess-tray .chess-turn-actions{flex-wrap:wrap;}
+ .chess-desktop-play #chess-tray .chess-turn-actions .primary{margin:0;}
+ .chess-desktop-play #chess-tray .chess-piece-picker{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));overflow:visible;
+ }
+ .chess-desktop-play #chess-tray .chess-piece-picker button{min-width:0;padding-inline:2px;gap:2px;}
+ .chess-desktop-play #chess-tray .chess-capture-list{flex-wrap:wrap;overflow:visible;}
+ .chess-desktop-play #chess-tray .chess-capture-list li{max-width:100%;flex-wrap:wrap;}
+ .chess-desktop-play #chess-tray .chess-capture-routes{flex-wrap:wrap;}
+}

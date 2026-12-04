@@ -245,3 +245,27 @@ test('relay seat and chess color are independent and setup is anonymous',()=>{
  assert.equal(R.relayConfig('C1-b-24 Ada'),null);
  assert.equal(R.relaySetup('b',[1,6]),null);
 });
+test('trainer calls reveal no candidate, and use is attached to the played legal move only',()=>{
+ const match='1234567890',moves=['e2e4'];
+ const notice=R.coachNotice(match,moves,'h');
+ assert.match(notice,/^CT1-h-[A-Z0-9]+$/);
+ assert.equal(R.readCoachNotice(notice,match,moves),'h');
+ assert.equal(R.readCoachNotice(notice,match,[]),null);
+ assert.equal(R.readCoachNotice(notice+'-e7e5',match,moves),null);
+ assert.equal(R.coachNotice(match,moves,'e'),null);
+ const normal=R.coachMoveWire(match,moves,'a7a5',false);
+ assert.deepEqual(R.readCoachMove(normal,match,moves,true),{move:'a7a5',used:false});
+ const used=R.coachMoveWire(match,moves,'e7e5',true);
+ assert.deepEqual(R.readCoachMove(used,match,moves,true),{move:'e7e5',used:true});
+ assert.equal(R.readCoachMove(used,match,moves,false),null);
+ assert.equal(R.readCoachMove(used,match,[],true),null);
+});
+test('online coach levels and the history survive a reload, while old setup still decodes',()=>{
+ const config=R.relayConfig(R.relaySetup('b',[0,5],true));
+ assert.deepEqual(config,{hostSide:'b',aidLevels:[0,5],coachAudit:true});
+ assert.deepEqual(R.relayConfig('C1-b-25'),{hostSide:'b',aidLevels:[2,5]});
+ const board=R.relayBoard('1234567890',1,config);
+ assert.deepEqual(R.validate({...board,moves:['e2e4','e7e5'],coachEvents:[[1,'h'],[1,'u']]}).snapshot.coachEvents,[[1,'h'],[1,'u']]);
+ assert.equal(R.validate({...board,moves:['e2e4','e7e5'],coachEvents:[[1,'u']]}),null);
+ assert.equal(R.validate({...board,moves:['e2e4'],coachEvents:[[1,'h'],[1,'u']]}),null);
+});
