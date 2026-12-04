@@ -21,10 +21,10 @@
  const textToBytes=text=>Uint8Array.from(atob(text.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
  const encode=value=>bytesToText(encoder.encode(JSON.stringify(value)));
  const {newRoomKey,sealProfile,openProfile,roomKeyOk}=globalThis.Game4M3Profiles.create('Game4M3:Schlag:profile:2','SMP2');
- function invite(session,opts,roomKey,liveDice=false){
+ function invite(session,opts,roomKey,liveDice=false,boardDice=false){
   if(!idOk(session?.gameId)||!joinKeyOk(session?.joinKey)||!settings(opts)||(roomKey!=null&&!roomKeyOk(roomKey)))throw Error('invalid_invite');
   const url=new URL(location.href);url.search=new URLSearchParams(document.documentElement.lang==='en'?{lang:'en'}:{});
-  url.hash='smrelay='+encode(roomKey?[liveDice?3:2,session.gameId,session.joinKey,settings(opts),roomKey]:[1,session.gameId,session.joinKey,settings(opts)]);
+  url.hash='smrelay='+encode(roomKey?[boardDice?4:liveDice?3:2,session.gameId,session.joinKey,settings(opts),roomKey]:[1,session.gameId,session.joinKey,settings(opts)]);
   return url.href;
  }
  function parse(hash){
@@ -33,7 +33,7 @@
    if(!extracted)return null;
    const [version,gameId,joinKey,opts,extra]=JSON.parse(decoder.decode(textToBytes(extracted[1])));
    if(!idOk(gameId)||!joinKeyOk(joinKey)||!settings(opts))return null;
-   if((version===2||version===3)&&roomKeyOk(extra))return {gameId,joinKey,opts:settings(opts),names:[],roomKey:extra,...(version===3?{liveDice:true}:{})};
+   if([2,3,4].includes(version)&&roomKeyOk(extra))return {gameId,joinKey,opts:settings(opts),names:[],roomKey:extra,...(version>=3?{liveDice:true}:{}),...(version===4?{boardDice:true}:{})};
    const names=extra??[];
    if(version===1&&Array.isArray(names)&&(names.length===0||names.length===opts.count)&&names.every(n=>typeof n==='string'&&n.length<=26))return {gameId,joinKey,opts:settings(opts),names};
   }catch{}
