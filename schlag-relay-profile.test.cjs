@@ -38,3 +38,8 @@ test('Chess and Schlag share a codec but authenticate separate game contexts',as
  assert.deepEqual(await chess.openProfile(roomKey,gameId,2,message),profile);
  assert.equal(await openProfile(roomKey,gameId,2,message.replace(/^CP2:/,'SMP2:')),null);
 });
+test('a roll-preview room announces support without altering the sharing key',()=>{
+ const roomKey=newRoomKey();
+ const url=new URL(invite({gameId,joinKey},opts,roomKey,true));
+ assert.deepEqual(parse(url.hash),{gameId,joinKey,opts,names:[],roomKey,liveDice:true});
+});
