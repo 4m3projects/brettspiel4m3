@@ -149,6 +149,13 @@ function decodeActions(text){
  return a;
 }
 // A relay preview displays the dice without changing the receiver's turn or pieces.
+// Coordinates are in hundredths of a board unit, not screen pixels.
+const diceSpot=value=>Array.isArray(value)&&value.length===2&&value.every(n=>Number.isInteger(n)&&n>=-300&&n<=1300);
+function splitDiceSpot(value){
+ const m=/^(.*)@(-?\d{1,4}),(-?\d{1,4})$/.exec(value);
+ const spot=m?[Number(m[2]),Number(m[3])]:null;
+ return diceSpot(spot)?{code:m[1],spot}:null;
+}
 function rollPreview(c,s,a){
  if(!a||!['r','w'].includes(a.t)||!apply(c,s,a)?.die)return null;
  return 'SMR1-'+proof(c,s)+'-'+encodeAction(a);
@@ -185,7 +192,7 @@ function readTurn(c,s,raw,log=true){
  return {state:s,events};
 }
 function read(c,s,raw){return readTurn(c,s,raw,false)?.state??null;}
-const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read,readTurn,historyEntry,rollPreview,readRollPreview};
+const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read,readTurn,historyEntry,rollPreview,readRollPreview,diceSpot,splitDiceSpot};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 
