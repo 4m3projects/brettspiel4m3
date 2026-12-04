@@ -3,31 +3,56 @@ const assert=require('node:assert/strict');
 const {create}=require('./shake');
 const a=(x,y=0,z=0)=>({acceleration:{x,y,z}});
 const g=(x,y=0,z=9.8)=>({acceleration:null,accelerationIncludingGravity:{x,y,z}});
-test('isolated, same-direction, small and too-slow motions do not roll',()=>{
- const s=create();
- assert.equal(s.sample(a(14),0),false);
- assert.equal(s.sample(a(14),110),false);
- assert.equal(s.sample(a(-3),220),false);
- assert.equal(s.sample(a(-16),600),false);
+test('one gentle outward pulse and a weaker return roll once on any axis',()=>{
+ for(const a1 of [a(6.5),a(0,-6.5),a(0,0,6.5),a(4,4,4)]){
+  for(const gap of [40,110,550]){
+   const s=create();
+   const back={acceleration:Object.fromEntries(Object.entries(a1.acceleration).map(([k,v])=>[k,-.75*v]))};
+   assert.equal(s.sample(a1,100),false);
+   assert.equal(s.sample(back,100+gap),true);
+   assert.equal(s.sample(a1,200+gap),false);
+   assert.equal(s.sample(back,300+gap),false);
+  }
+ }
 });
-test('opposite pulses trigger once, with a cooldown that survives a pause',()=>{
+test('isolated, same-direction, small, sideways or too-slow motions do not roll',()=>{
+ const s=create();
+ assert.equal(s.sample(a(7),0),false);
+ assert.equal(s.sample(a(8),110),false);
+ assert.equal(s.sample(a(-3),220),false);
+ assert.equal(s.sample(a(0,14),400),false);
+ assert.equal(s.sample(a(-8),700),false);
+});
+test('a brief impact rebound is ignored; cooldown survives pausing but not indefinitely',()=>{
  const s=create();
  assert.equal(s.sample(a(14),100),false);
  assert.equal(s.sample(a(-20),110),false);
- assert.equal(s.sample(a(-20),250),true);
+ assert.equal(s.sample(a(-8),170),true);
  s.reset();
  assert.equal(s.sample(a(-20),430),false);
  assert.equal(s.sample(a(20),530),false);
- assert.equal(s.sample(a(20),1450),false);
- assert.equal(s.sample(a(-20),1550),true);
+ assert.equal(s.sample(a(8),690),false);
+ assert.equal(s.sample(a(-6),760),true);
 });
-test('gravity fallback rejects steady tilt and nulls, detects a deliberate shake',()=>{
+test('late, invalid and mixed-source samples never combine into a shake',()=>{
  const s=create();
- for(let i=0;i<30;i++){
-  const angle=i/60;
-  assert.equal(s.sample(g(Math.sin(angle)*9.8,0,Math.cos(angle)*9.8),i*20),false);
+ assert.equal(s.sample(a(9),100),false);
+ assert.equal(s.sample(a(-9),90),false);
+ assert.equal(s.sample(a(-9),NaN),false);
+ assert.equal(s.sample(g(0),200),false);
+ assert.equal(s.sample(g(-10),220),false);
+ assert.equal(s.sample(a(9),300),false);
+ assert.equal(s.sample(a(-8),1000),false);
+});
+test('gravity fallback rejects steady tilt and detects a single round trip at different sensor rates',()=>{
+ for(const dt of [16,33,66]){
+  const s=create();
+  for(let i=0;i<30;i++){
+   const angle=i/60;
+   assert.equal(s.sample(g(Math.sin(angle)*9.8,0,Math.cos(angle)*9.8),i*dt),false);
+  }
+  for(let i=30;i<40;i++)assert.equal(s.sample(g(0),i*dt),false);
+  assert.equal(s.sample(g(9),dt*40),false);
+  assert.equal(s.sample(g(-7),dt*44),true);
  }
- assert.equal(s.sample({acceleration:{x:null,y:null,z:null}},625),false);
- assert.equal(s.sample(g(18),710),false);
- assert.equal(s.sample(g(-17),830),true);
 });

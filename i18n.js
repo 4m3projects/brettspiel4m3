@@ -104,7 +104,7 @@
   "Spieler {0}": "Player {0}",
   "Farbe für Platz {0}": "Color for seat {0}",
   "Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.": "No motion detected. You can use the Roll button.",
-  "Zum Würfeln kurz schütteln oder den Knopf antippen.": "Shake briefly or tap the Roll button.",
+  "Zum Würfeln einmal hin und her schütteln oder den Knopf antippen.": "Shake once back and forth or tap the Roll button.",
   "Dieser Browser stellt keine Bewegungssensoren bereit.": "This browser does not provide motion sensor access.",
   "Bewegungszugriff wird geprüft …": "Checking motion access …",
   "An. Gilt nur in diesem Tab bis zum Neuladen.": "On. Applies to this tab until it is reloaded.",

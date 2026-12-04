@@ -282,7 +282,7 @@ const supportsMotion=()=>isSecureContext&&'DeviceMotionEvent' in window;
 function loadShake(){
  if(globalThis.SchlagShake)return Promise.resolve(globalThis.SchlagShake);
  if(!shakeModule)shakeModule=new Promise((resolve,reject)=>{
-  const script=el('script');script.src='shake.js';
+  const script=el('script');script.src='shake.js?v=2';
   script.onload=()=>globalThis.SchlagShake?resolve(globalThis.SchlagShake):reject(Error());
   script.onerror=()=>{script.remove();reject(Error());};
   document.head.append(script);
@@ -302,12 +302,12 @@ function motionRoll(e){
   if(shakeNoData){shakeNoData=false;updateShakeHint();}
  }
  if(fingers.size){shakeDetector.reset();return;}
- if(shakeDetector.sample(e,performance.now()))drop(rollAction());
+ if(shakeDetector.sample(e,e.timeStamp))drop(rollAction());
 }
 function updateShakeHint(){
  const note=$('shake-hint');
  note.hidden=!shakeReady();
- note.textContent=shakeNoData?t('Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.'):t('Zum Würfeln kurz schütteln oder den Knopf antippen.');
+ note.textContent=shakeNoData?t('Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.'):t('Zum Würfeln einmal hin und her schütteln oder den Knopf antippen.');
 }
 function syncMotion(){
  const ready=shakeReady();updateShakeHint();
