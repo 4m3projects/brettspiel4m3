@@ -19,3 +19,4 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 
 .capture-target{cursor:pointer}
 .round-board .piece text{stroke-width:1.55}.round-board .token{stroke-width:1.5}.round-board .piece.allowed .token,.round-board .piece.piece-selected .token{stroke-width:2.6}.round-board .move-target{stroke-width:2.8;stroke-dasharray:4 2}
+.roll-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 100%;min-height:44px}.roll-top button{flex:none}.roll-turn{display:flex;align-items:center;min-width:0;overflow-wrap:anywhere;line-height:1.25}.roll-turn .dot{flex:none}.shake-toggle{display:flex;align-items:center;gap:8px;min-height:44px;flex:0 0 100%;padding:5px 8px;border:1px solid var(--line);border-radius:11px;background:var(--tile);font-size:.92rem;font-weight:650}.shake-toggle input{width:18px;height:18px;flex:none;accent-color:var(--solid)}
