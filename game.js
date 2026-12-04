@@ -2,6 +2,7 @@
 const R=globalThis.SchlagRules,localPlayers=globalThis.FourM3LocalPlayers,$=id=>document.getElementById(id);
 const {t,link:languageLink}=globalThis.SchlagI18n;
 function playerName(p,index=config.players.indexOf(p)){
+ if(relay&&index===local&&relayProfile?.name)return relayProfile.name;
  const ordinal=index+1,key=p.cpu?'Computer {0}':'Spieler {0}';
  // Keep names in invitations and move checksums identical across languages.
  return p.name===key.replace('{0}',ordinal)?t(key,ordinal):p.name;
@@ -17,7 +18,7 @@ const figureLocale=()=>document.documentElement.lang==='en'?'en':'de';
 const figureLabel=id=>figureData(id)?.[figureLocale()]||'';
 const figureName=id=>figureData(id)?.name?.[figureLocale()]||figureLabel(id);
 const figureSrc=id=>figureData(id)?'/spiele-assets/figuren/'+figureData(id).file:null;
-const figureOf=p=>OFFLINE?null:config?.figures?.[config.players.indexOf(p)];
+const figureOf=p=>{const i=config?.players.indexOf(p);return OFFLINE?null:relay&&i===local&&relayProfile?relayProfile.figure:config?.figures?.[i];};
 function showPortrait(img,id){
  const src=figureSrc(id);
  const changed=img.getAttribute('src')!==src;
@@ -92,7 +93,7 @@ const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt)a.textConten
 const btn=(txt,fn,cls)=>{const a=el('button',txt,cls);a.type='button';a.onclick=fn;return a;};
 const active=()=>config?.players[state.turn];
 const relayEnabled=!OFFLINE&&!PROFILE_PAGE;
-let relay=null, relayLoading, relayOptions=null, relayTimer, relayBusy=false, relayReady=false, relayNotice='', relayPaused=false, relayBackoff=0;
+let relay=null, relayLoading, relayOptions=null, relayProfile=null, relayTimer, relayBusy=false, relayReady=false, relayNotice='', relayPaused=false, relayBackoff=0;
 const relayStoreKey='4m3-schlag-relay-test-v1';
 function relayKit(){
  if(!relayLoading){
@@ -103,10 +104,10 @@ function relayKit(){
  }
  return relayLoading;
 }
-function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions};}
+function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions,ownProfile:relayProfile};}
 function relayConfig(o,id,names=[]){
  const seats=o.board==='classic'&&o.count===2?[0,2]:Array.from({length:o.count},(_,i)=>i);
- return {id:'online'+id,rule:o.rule,level:3,players:seats.map((seat,i)=>({seat,name:profileName(names[i])||'Spieler '+(i+1),color:colors[i],cpu:false,host:i})),
+ return {id:'online'+id,rule:o.rule,level:3,players:seats.map((seat,i)=>({seat,name:profileName(names[i])||'Spieler '+(i+1),color:o.colors?.[i]||colors[i],cpu:false,host:i})),
   ...(o.board==='classic'?{}:{board:o.board}),...(o.pieces===4?{}:{pieces:o.pieces}),...(o.dice===1?{}:{dice:o.dice}),
   ...(o.sides===6?{}:{sides:o.sides}),...(o.quick?{quick:true}:{})};
 }
@@ -114,11 +115,12 @@ function relayRestore(s){
  const snap=s.gameState;
  if(!snap?.config||!snap.state||!snap.options)throw Error('invalid_session');
  ({config,state,view,batch,journal,options:relayOptions}=snap);
+ relayProfile=snap.ownProfile?cleanProfile(snap.ownProfile):null;
  local=s.playerId-1;auto=false;archiveId=null;pending=s.pending?.data||null;
  selected=null;diceMask=0;lastError='';camera=viewCameras[view];
  relayReady=s.ready;relayPaused=false;relayBackoff=0;relayNotice='';
 }
-function relayDialog(label,action){
+function relayDialog(label,action,options,ownProfile){
  const en=document.documentElement.lang==='en';
  const a=el('a',t('Datenschutzhinweis zu Game4M3'));
  a.href=en?'https://4m3projects.github.io/en/projects/games/game4m3-privacy/':'https://4m3projects.github.io/infos/projekte/spiele/datenschutz-game4m3/';
@@ -127,43 +129,70 @@ function relayDialog(label,action){
   proceed.disabled=true;closeModal();
   try{await action();}
   catch(error){
-   setupMessage=error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
+   setupMessage=error.message==='room_already_open'?'Hier ist bereits eine andere Online-Partie gespeichert. Setze sie fort oder öffne diese Einladung in einem neuen Tab.':error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
    $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
   }
  },'primary');
- modal(t('Game4M3 · Online-Partie'),el('p',t('Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.')),a,el('div',null,'actions'));
+ const nodes=[];
+ if(options){
+  const summary=el('p',t('{0} Spieler · {1} · {2} Figuren pro Spieler · {3} Würfel (1 bis {4})',options.count,t(variants[options.rule]),options.pieces,options.dice,options.sides));
+  summary.id='online-config-summary';
+  const board=t(({classic:'Klassisch',ring:'Kreis',polygon:'Vieleck',star:'Stern'})[options.board]);
+  nodes.push(el('strong',t('Einstellungen der Spielleitung')),summary,el('p',board+' · '+t(options.quick?'Mit jeder Augenzahl raus':'Höchste Augenzahl zum Rauskommen')));
+ }
+ if(ownProfile){
+  const row=el('div',null,'actions'),show=()=>relayDialog(label,action,options,ownProfile);
+  row.append(profilePreview(ownProfile));
+  if(Object.keys(figures).length){
+   const picker=btn(t('Eigene Spielfigur ändern'),()=>openFigurePicker(null,picker,id=>{ownProfile.figure=id;},show));
+   picker.dataset.figure=ownProfile.figure;row.append(picker);
+  }
+  nodes.push(el('strong',t('Dein Spielerprofil')),row);
+ }
+ modal(t('Game4M3 · Online-Partie'),...nodes,el('p',t('Game4M3 übermittelt Zugcodes und technische Spielregeln. Dein Profil bleibt auf diesem Gerät. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,el('div',null,'actions'));
  $('modal').lastElementChild.append(proceed,btn(t('Schließen'),closeModal));
 }
-function relayEnter(kind,hash=location.hash,names=[]){
+async function relayEnter(kind,hash=location.hash){
  if(!relayEnabled||state)return;
+ let kit,inv,opts;
+ try{
+  kit=await relayKit();
+  if(kind==='join'){
+   inv=kit.parse(hash);if(!inv)throw Error('invalid_invite');
+   opts=inv.opts;
+  }else if(kind==='host'){
+   const count=+$('count').value;
+   opts=kit.settings({rule:document.querySelector('[name=rule]:checked').value,board:$('board-kind').value,
+    pieces:+$('piece-count').value,dice:+$('dice-count').value,sides:+$('dice-sides').value,quick:$('quick-exit').checked,count,
+    colors:[...$('names').querySelectorAll('input[type=color]')].map(e=>e.value.toLowerCase())});
+   if(!opts)throw Error('invalid_invite');
+  }
+ }catch{
+  setupMessage='Die Online-Einladung oder Spieleinstellung ist ungültig.';
+  closeModal();$('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;return;
+ }
+ if(state)return;
+ const ownProfile=kind==='resume'?null:readProfile();
  relayDialog(kind==='host'?'Online-Partie starten':kind==='join'?'Online-Einladung annehmen':'Online-Partie fortsetzen',async()=>{
-  const kit=await relayKit();
-  let s=kit.relay.getSession();
-  if(kind==='join'&&!s){
-   const inv=kit.parse(hash);if(!inv)throw Error('invalid_invite');
+  let session=kit.relay.getSession();
+  if(kind==='join'&&!session){
    const c=relayConfig(inv.opts,inv.gameId,inv.names);
-   s=await kit.relay.join(inv.gameId,inv.joinKey,{config:c,state:R.initial(c),options:inv.opts,view:2,batch:null,journal:[]});
-   if(s.playerId>inv.opts.count)throw Error('invalid_invite');
-  }else if(kind==='host'&&!s){
-   const opts=kit.settings({rule:document.querySelector('[name=rule]:checked').value,board:$('board-kind').value,
-    pieces:+$('piece-count').value,dice:+$('dice-count').value,sides:+$('dice-sides').value,quick:$('quick-exit').checked,count:+$('count').value});
-   if(!opts)throw Error('invalid_rules');
-   s=await kit.relay.create(opts.count,{options:opts,names});
-  }else if(kind==='join'){
-   const inv=kit.parse(hash);
-   if(!inv||inv.gameId!==s?.gameId)throw Error('room_already_open');
+   session=await kit.relay.join(inv.gameId,inv.joinKey,{config:c,state:R.initial(c),options:inv.opts,view:2,batch:null,journal:[],ownProfile});
+   if(session.playerId>inv.opts.count)throw Error('invalid_invite');
+  }else if(kind==='host'&&!session){
+   session=await kit.relay.create(opts.count,{options:opts,ownProfile});
+  }else if(kind==='join'&&inv.gameId!==session?.gameId)throw Error('room_already_open');
+  if(session?.playerId===1&&session.gameState?.options&&!session.gameState.state){
+   const {options,ownProfile}=session.gameState,c=relayConfig(options,session.gameId,session.gameState.names);
+   kit.relay.saveGameState({config:c,state:R.initial(c),options,view:2,batch:null,journal:[],ownProfile});
+   session=kit.relay.getSession();
   }
-  if(s?.playerId===1&&s.gameState?.options&&!s.gameState.state){
-   const opts=s.gameState.options,c=relayConfig(opts,s.gameId,s.gameState.names);
-   kit.relay.saveGameState({config:c,state:R.initial(c),options:opts,view:2,batch:null,journal:[]});
-   s=kit.relay.getSession();
-  }
-  if(!s?.gameState)throw Error('invalid_session');
+  if(!session?.gameState)throw Error('invalid_session');
   if(/^#smrelay=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
-  relay=kit.relay;relayRestore(s);$('setup-error').hidden=true;window.scrollTo(0,0);render();
-  if(kind==='host'&&s.playerId===1)relayShowInvite();
+  relay=kit.relay;relayRestore(session);$('setup-error').hidden=true;window.scrollTo(0,0);render();
+  if(kind==='host'&&session.playerId===1)relayShowInvite();
   relaySchedule(0);
- });
+ },opts,ownProfile);
 }
 function relaySchedule(ms=0){
  clearTimeout(relayTimer);
@@ -209,7 +238,7 @@ async function relayTick(){
 }
 function relayShowInvite(){
  const s=relay?.getSession();if(!s?.joinKey)return;
- const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,config.players.map(p=>p.name)),box=el('div',null,'qr');
+ const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions),box=el('div',null,'qr');
  const field=el('input');field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
  modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),box,feedback);
  qr(raw,box);
@@ -1606,15 +1635,7 @@ $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
 $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>{
  if(!relayEnabled)return start(true);
  let existing=false;try{existing=!!sessionStorage.getItem(relayStoreKey);}catch{}
- const startOnline=()=>{
-  const count=+$('count').value;
-  const fields=Array.from({length:count},(_,i)=>{
-   const label=el('label',t('Spieler {0}',i+1)+' '),input=el('input');
-   input.maxLength=26;input.value=profileName(setupNames[i]);label.append(input);return {label,input};
-  });
-  modal(t('Online über Game4M3'),el('p',t('Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.')),...fields.map(f=>f.label),btn(t('Weiter'),()=>relayEnter('host','',fields.map(f=>profileName(f.input.value))),'primary'));
- };
- const online=existing?btn(t('Online-Partie fortsetzen'),()=>relayEnter('resume')):btn(t('Online über Game4M3'),startOnline);
+ const online=existing?btn(t('Online-Partie fortsetzen'),()=>relayEnter('resume')):btn(t('Online über Game4M3'),()=>relayEnter('host'));
  if(+$('cpus').value&&!existing){online.disabled=true;online.title=t('Online-Partien sind nur ohne Computerspieler möglich.');}
  modal(t('Auf mehreren Geräten'),el('p',t('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),online,
   btn(t('QR- und Zugcodes ohne Server'),()=>{closeModal();start(true);}));
