@@ -30,6 +30,8 @@
   "Wartelobby verlassen?": "Leave the waiting room?",
   "Trotzdem verlassen": "Leave anyway",
   "Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.": "Optional. Your name and piece are saved for this match and in your player profile.",
+  "{0} würfelt: {1}": "{0} rolls: {1}",
+  "Wurf wird übermittelt …": "Sending roll …",
   "Game4M3 · Online-Partie": "Game4M3 · Online match",
   "Datenschutzhinweis zu Game4M3": "Game4M3 privacy notice",
   "Online-Partie starten": "Start online match",
