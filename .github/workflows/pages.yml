@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,29 +14,46 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      publish: ${{ steps.package.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
-      - name: Zentralen Figurenkatalog auschecken
+      - name: Katalog aus dem Hauptprojekt für PR-Tests auschecken
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@v4
         with:
           repository: 4m3projects/4m3projects.github.io
-          ref: d0ee9f5f35fe16fa64ff564189523a1ecb0aa906
+          ref: main
           path: .fourm3-main
           sparse-checkout: spiele-assets/figuren
           persist-credentials: false
-      - run: |
+      - name: Veröffentlichten Katalog und Bilder von der Hauptseite übernehmen
+        id: catalogue
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            node scripts/sync-figures.cjs .fourm3-main/spiele-assets/figuren --only-if-changed
+          else
+            node scripts/sync-figures.cjs .fourm3-main/spiele-assets/figuren
+          fi
+      - name: Brettspiel testen und bauen
+        id: package
+        if: github.event_name == 'pull_request' || steps.catalogue.outputs.ready == 'true'
+        run: |
           node --check game.js
-          node --test rules.test.js shake.test.js save.test.js figure-catalog.test.js
+          node --test rules.test.js shake.test.js save.test.js figure-catalog.test.js scripts/sync-figures.test.cjs
           node scripts/build.cjs public
+          echo "publish=true" >> "$GITHUB_OUTPUT"
         env:
           FOURM3_FIGURES_DIR: .fourm3-main/spiele-assets/figuren
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.package.outputs.publish == 'true'
         with:
           path: public
           name: pages-${{ github.run_id }}-${{ github.run_attempt }}
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.build.outputs.publish == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment:
