@@ -30,6 +30,8 @@ function choose(chess,level,now=()=>performance.now()){
   const checked=chess.isCheck();
   let moves=chess._moves();
   if(!moves.length)return checked?-MATE+ply:0;
+  // A mating move still wins when it reaches the draw counter.
+  if(chess.isDrawByFiftyMoves())return 0;
   if(depth===0){
    if(q<0)return evaluate(chess);
    if(!checked){
@@ -64,7 +66,7 @@ function choose(chess,level,now=()=>performance.now()){
  }
  // The search is relative to the moving side. The UI always reads a
  // white-relative score in this engine's own units, not a win probability.
- const score=side==='b'&&completedScore?-completedScore:completedScore;
+ const score=completedScore===null?null:completedScore===0?0:side==='b'?-completedScore:completedScore;
  const mate=score>MATE_THRESHOLD?'w':score<-MATE_THRESHOLD?'b':null;
  return {move:compact(best),depth:maxDepth,score,mate};
 }

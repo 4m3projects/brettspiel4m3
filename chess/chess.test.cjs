@@ -210,3 +210,20 @@ test('player material counts pieces actually on the board, never the king',()=>{
  assert.equal(R.materialTotal(R.roster(board,'w')),39);
  assert.equal(R.materialTotal(R.roster(board,'b')),38);
 });
+
+test('position evaluation counts the fifty-move draw without overriding checkmate',()=>{
+ const draw=new Chess('7k/8/8/8/8/8/Q7/4K3 w - - 99 80');
+ assert.ok(draw.moves({verbose:true}).every(move=>{
+  draw.move(move);const result=draw.isDrawByFiftyMoves()&&!draw.isCheckmate();draw.undo();return result;
+ }));
+ const neutral=E.choose(draw,2,()=>0);
+ assert.equal(neutral.score,0);
+ assert.equal(neutral.mate,null);
+ const winning=new Chess('8/8/8/8/8/5kq1/8/7K b - - 99 80');
+ const found=E.choose(winning,2,()=>0);
+ assert.equal(found.move,'g3g2');
+ assert.equal(found.mate,'b');
+ winning.move(R.toMove(found.move));
+ assert.equal(winning.isDrawByFiftyMoves(),true);
+ assert.equal(winning.isCheckmate(),true);
+});
