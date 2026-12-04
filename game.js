@@ -185,7 +185,7 @@ function animateRoll(faces,complete){
  }
  spin();
 }
-let shakeEnabled=false,shakeListening=false,shakeDetector=null,shakeModule,shakeRequest=0;
+let shakeEnabled=false,shakeListening=false,shakeDetector=null,shakeModule,shakeRequest=0,shakeBusy=false,shakeMessage='';
 let shakeNoDataTimer,shakeNoData=false;
 const supportsMotion=()=>isSecureContext&&'DeviceMotionEvent' in window;
 function loadShake(){
@@ -232,29 +232,38 @@ function syncMotion(){
   shakeNoData=false;
  }
 }
-async function setShake(enabled,checkbox,hint){
+function renderShakeControls(){
+ const available=supportsMotion(),checked=shakeEnabled||shakeBusy;
+ const settingsToggle=$('shake-settings-toggle'),settingsNote=$('shake-settings-note');
+ for(const checkbox of [$('shake-toggle'),settingsToggle])if(checkbox){checkbox.checked=checked;checkbox.disabled=!available||shakeBusy;}
+ const message=shakeMessage||(!available?'Dieser Browser stellt keine Bewegungssensoren bereit.':shakeBusy?'Bewegungszugriff wird geprüft …':'');
+ $('shake-panel-note').textContent=message;
+ $('shake-panel-note').hidden=!message;
+ if(settingsNote)settingsNote.textContent=message||(shakeEnabled?'An. Gilt nur in diesem Tab bis zum Neuladen.':'Aus. Bewegungssensoren werden nur an deinem Würfelzug genutzt.');
+}
+async function setShake(enabled){
+ if(shakeBusy)return;
  const request=++shakeRequest;
+ shakeMessage='';
  if(!enabled){
-  shakeEnabled=false;syncMotion();hint.textContent='Aus. Der Würfelknopf bleibt nutzbar.';return;
+  shakeEnabled=false;syncMotion();renderShakeControls();return;
  }
- if(!supportsMotion()){checkbox.checked=false;hint.textContent='Dieser Browser stellt keine Bewegungssensoren bereit.';return;}
- checkbox.disabled=true;
+ if(!supportsMotion()){renderShakeControls();return;}
+ shakeBusy=true;renderShakeControls();
  try{
   initAudio();
   const D=window.DeviceMotionEvent;
   if(typeof D.requestPermission==='function'){
    const permission=await D.requestPermission();
-   if(permission!=='granted'){checkbox.checked=false;hint.textContent='Bewegungszugriff nicht erlaubt. Du kannst weiter mit dem Knopf würfeln.';return;}
+   if(permission!=='granted'){shakeMessage='Bewegungszugriff nicht erlaubt. Du kannst weiter mit dem Knopf würfeln.';return;}
   }
   const motion=await loadShake();
   if(request!==shakeRequest)return;
   shakeDetector??=motion.create();shakeEnabled=true;
-  hint.textContent='An. Gilt nur in diesem Tab bis zum Neuladen.';
   syncMotion();
  }catch{
-  checkbox.checked=false;
-  hint.textContent='Schütteln ist gerade nicht verfügbar. Du kannst weiter mit dem Knopf würfeln.';
- }finally{checkbox.disabled=false;}
+  shakeMessage='Schütteln ist gerade nicht verfügbar. Du kannst weiter mit dem Knopf würfeln.';
+ }finally{shakeBusy=false;renderShakeControls();}
 }
 function rollAction(){return multi()?{t:'w',ds:Array.from({length:config.dice},randDie)}:{t:'r',d:randDie()};}
 function face(value){
@@ -308,6 +317,7 @@ function render(){
  if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
  $('player-now').replaceChildren(dot(p.color),document.createTextNode(finished?p.name+' gewinnt':p.name+' am Zug'));
+ $('roll-turn').replaceChildren(dot(p.color),document.createTextNode(finished?'Gewonnen: '+p.name:'Am Zug: '+p.name+(state.turn===local?' (du)':'')));
  $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?'Du · ':'')+a.name+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));return s;}));
  $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
@@ -665,13 +675,11 @@ $('settings').onclick=()=>{
  const remember=()=>{try{localStorage.setItem('4m3-schlag-sound',JSON.stringify({sound,volume}));}catch{}};
  on.onchange=()=>{sound=on.checked;remember();if(sound){initAudio();}};
  slider.oninput=()=>{volume=+slider.value/100;remember();};
- const shakeLabel=el('label','Zum Würfeln schütteln '),toggle=el('input');toggle.type='checkbox';toggle.checked=shakeEnabled;
- const hint=el('small',shakeEnabled?'An. Gilt nur in diesem Tab bis zum Neuladen.':'Aus. Die Bewegungssensoren werden nur an deinem Würfelzug genutzt.');
- toggle.disabled=!supportsMotion();
- if(toggle.disabled)hint.textContent='Dieser Browser stellt keine Bewegungssensoren bereit.';
- hint.id='shake-settings-note';hint.setAttribute('role','status');toggle.setAttribute('aria-describedby',hint.id);
- shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked,toggle,hint);
+ const shakeLabel=el('label','Zum Würfeln schütteln '),toggle=el('input');toggle.type='checkbox';toggle.id='shake-settings-toggle';
+ const hint=el('small');hint.id='shake-settings-note';hint.setAttribute('role','status');toggle.setAttribute('aria-describedby',hint.id);
+ shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked);
  modal('Einstellungen',el('p','Darstellung'),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
+ renderShakeControls();
 };
 $('share').onclick=()=>{const target=el('span');modal('Spiel teilen',el('p','Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.'),btn('Link kopieren',()=>copy(canonical,target)),...(navigator.share?[btn('Teilen …',()=>navigator.share({title:'Schlag mich nicht',url:canonical}).catch(()=>{}))]:[]),target);};
 $('download').onclick=()=>{
@@ -688,6 +696,8 @@ $('again').onclick=()=>{
 };
 $('view2').onclick=()=>{view=2;fingers.clear();iGesture=null;save();render();};$('view3').onclick=()=>{view=3;save();render();};
 $('roll').onclick=()=>drop(rollAction());
+$('shake-toggle').onchange=()=>setShake($('shake-toggle').checked);
+renderShakeControls();
 function exitNote(){
  $('exit-note').textContent=$('quick-exit').checked?'Jeder einzelne Würfel kann eine Figur aufs Startfeld setzen.':'Standard: Zum Raussetzen brauchst du eine '+$('dice-sides').value+'.';
 }
