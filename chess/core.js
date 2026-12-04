@@ -39,6 +39,31 @@ function captureGroups(chess){
   .map(g=>({...g,routes:[...g.routes.values()].sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to))}));
 }
 function hintedMoves(moves,aid){return aid>=2?moves:aid===1?moves.filter(m=>!m.captured):[];}
+const coachProof=(match,moves)=>hash(match+'|coach|'+moves.join('.'));
+const coachNotice=(match,moves,type)=>type==='h'?'CT1-'+type+'-'+coachProof(match,moves):null;
+function readCoachNotice(message,match,moves){
+ const m=/^CT1-(h)-([A-Z0-9]+)$/.exec(message);
+ return m&&coachNotice(match,moves,m[1])===message?m[1]:null;
+}
+const coachMoveWire=(match,moves,move,used)=>pack(match,moves,move)+(used?':T':'');
+function readCoachMove(message,match,moves,enabled){
+ const used=!!enabled&&message.endsWith(':T');
+ const move=unpack(used?message.slice(0,-2):message,match,moves);
+ return move?{move,used}:null;
+}
+function validateCoachEvents(events,plies){
+ if(!Array.isArray(events)||events.length>2*(plies+1))return null;
+ const result=[];let prior=-1,seen=new Set();
+ for(const event of events){
+  if(!Array.isArray(event)||event.length!==2)return null;
+  const [ply,kind]=event;
+  if(!Number.isInteger(ply)||ply<prior||ply<0||ply>plies||!['h','u'].includes(kind))return null;
+  if(ply!==prior){prior=ply;seen=new Set();}
+  if(seen.has(kind)||seen.has('u')||(kind==='u'&&(!seen.has('h')||ply===plies)))return null;
+  seen.add(kind);result.push([ply,kind]);
+ }
+ return result;
+}
 function validate(data){
  if(!data||data.version!==1||!['local','cpu','remote','server'].includes(data.mode)||!['w','b'].includes(data.side)||typeof data.match!=='string'||!ids.test(data.match)||!Array.isArray(data.players)||data.players.length!==2||data.players.some(x=>typeof x?.name!=='string'||typeof x.figure!=='string')||!Number.isInteger(data.level)||data.level<1||data.level>5)return null;
  // Old v1 invitations/saves may have only the global showTargets toggle.
@@ -47,24 +72,27 @@ function validate(data){
  const aidLevels=defaultAidLevels(data);
  const game=replay(data.moves);
  if(!game)return null;
+ const audit=data.mode==='server'&&data.coachAudit===true;
+ const coachEvents=audit?validateCoachEvents(data.coachEvents??[],data.moves.length):[];
+ if(!coachEvents)return null;
  const pending=data.pending||'';
  if(pending&&(data.mode!=='remote'||!data.moves.length||pending!==pack(data.match,data.moves.slice(0,-1),data.moves.at(-1))||game.turn()===data.side))return null;
- return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,aidLevels,showTargets:aidLevels.every(n=>n>=2),moves:data.moves.slice(),pending}};
+ return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,aidLevels,showTargets:aidLevels.every(n=>n>=2),moves:data.moves.slice(),pending,...(audit?{coachAudit:true,coachEvents}:{})}};
 }
 // Anonymous setup message; transport seat 1 is the host, not necessarily White.
-function relaySetup(hostSide,levels){
+function relaySetup(hostSide,levels,audit=false){
  if(!['w','b'].includes(hostSide)||!validAidLevels(levels))return null;
- return 'C1-'+hostSide+'-'+levels.join('');
+ return (audit?'C2-':'C1-')+hostSide+'-'+levels.join('');
 }
 function relayConfig(message){
- const match=/^C1-([wb])-([0-5])([0-5])$/.exec(message);
- return match?{hostSide:match[1],aidLevels:[Number(match[2]),Number(match[3])]}:null;
+ const match=/^(C1|C2)-([wb])-([0-5])([0-5])$/.exec(message);
+ return match?{hostSide:match[2],aidLevels:[Number(match[3]),Number(match[4])],...(match[1]==='C2'?{coachAudit:true}:{})}:null;
 }
 function relayBoard(gameId,seat,config){
  if(typeof gameId!=='string'||!/^[1-9][0-9]{9}$/.test(gameId)||![1,2].includes(seat)||!relaySetup(config?.hostSide,config?.aidLevels))return null;
  const hostIsWhite=config.hostSide==='w';
  return {version:1,mode:'server',side:(seat===1)===hostIsWhite?'w':'b',match:gameId,
-  level:1,aidLevels:[...config.aidLevels],players:[{name:'',figure:''},{name:'',figure:''}],moves:[],pending:''};
+  level:1,aidLevels:[...config.aidLevels],...(config.coachAudit?{coachAudit:true,coachEvents:[]}:{}),players:[{name:'',figure:''},{name:'',figure:''}],moves:[],pending:''};
 }
 const pieceOrder=['k','q','r','b','n','p'];
 function roster(chess,side){
@@ -75,7 +103,7 @@ function materialTotal(groups){
  return groups.reduce((sum,{type,squares})=>sum+(materialValues[type]??0)*squares.length,0);
 }
 function moveLog(chess){
- return chess.history({verbose:true}).map((move,index,rows)=>({move,number:Math.floor(index/2)+1,isLast:index===rows.length-1}));
+ return chess.history({verbose:true}).map((move,index,rows)=>({move,ply:index,number:Math.floor(index/2)+1,isLast:index===rows.length-1}));
 }
 function blackAtBottom(game,chess,override){
  if(typeof override==='boolean')return override;
@@ -83,7 +111,7 @@ function blackAtBottom(game,chess,override){
  // There is no next turn after the result, so keep the last mover at the bottom.
  return (chess.isGameOver()?chess.turn()==='w':chess.turn()==='b');
 }
-const api={relaySetup,relayConfig,relayBoard,roster,materialTotal,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
+const api={coachNotice,readCoachNotice,coachMoveWire,readCoachMove,relaySetup,relayConfig,relayBoard,roster,materialTotal,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
  describe:(s,t)=>s.players.map((p,i)=>p.name||t(i?'Schwarz':'Weiß')).join(' · '),openLink:id=>'schach.html#save='+id};
 root.Schach=api;
 if(typeof module!=='undefined')module.exports=api;
