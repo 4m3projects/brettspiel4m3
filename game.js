@@ -446,9 +446,12 @@ function render(){
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
  $('detail').textContent=state.last?.pass?t('{0} würfelt {1}: kein Zug möglich.',playerName(last),state.last.ds?.join(' · ')||state.last.d):state.last?.hit?t('{0} schlägt eine Figur.',playerName(last)):state.last?.remainder?t('Die übrigen Würfel passen zu keinem Zug.'):state.tries?t('Versuch {0} von 3.',state.tries+1):t(variants[config.rule])+(config.quick?' · '+t('Mit jeder Augenzahl raus'):'');
  $('roll').disabled=!playable||!!state.die;
+ $('roll').hidden=!!preview;
+ const confirm=$('confirm-move');
+ confirm.hidden=!preview;confirm.onclick=preview?()=>confirmSelection(preview):null;
  const controls=$('moves');
  controls.replaceChildren();
- controls.hidden=!playable||(!options.length&&!preview);
+ controls.hidden=!playable||options.length<2;
  if(playable&&options.length>1){
   const choices=el('div',null,'piece-buttons');
   choices.style.setProperty('--piece-columns',Math.min(4,options.length));
@@ -462,11 +465,7 @@ function render(){
   }));
   controls.append(choices);
  }
- if(preview){
-  const confirm=btn(t('Bestätigen'),()=>confirmSelection(preview),'primary');
-  confirm.id='confirm-move';confirm.setAttribute('aria-label',t('Zug bestätigen'));
-  controls.append(confirm);
- }
+
  board(playable?options:[],preview);
  $('exchange').hidden=local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
  $('out').textContent=pending||'';$('receive').hidden=local<0||animating||!!pending||localTurn()||finished||(p.cpu&&p.host===local);
