@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 
+globalThis.Game4M3Profiles=require('./shared/game4m3-profile.js');
 globalThis.Game4M3Relay={createClient:()=>({})};
 globalThis.location={href:'https://games.invalid/schlag-mich-nicht.html'};
 globalThis.document={documentElement:{lang:'de'}};
@@ -28,4 +29,12 @@ test('display data is authenticated for the matching room and seat',async()=>{
  assert.equal(await openProfile(roomKey,gameId,1,ciphertext),null);
  assert.equal(await openProfile(roomKey,'2234567890',2,ciphertext),null);
  assert.equal(await openProfile(newRoomKey(),gameId,2,ciphertext),null);
+});
+test('Chess and Schlag share a codec but authenticate separate game contexts',async()=>{
+ const roomKey=newRoomKey(), profile={name:'Schachfreund',figure:'fox'};
+ const chess=globalThis.Game4M3Profiles.create('Game4M3:Chess:profile:2','CP2');
+ const message=await chess.sealProfile(roomKey,gameId,2,profile);
+ assert.match(message,/^CP2:/);
+ assert.deepEqual(await chess.openProfile(roomKey,gameId,2,message),profile);
+ assert.equal(await openProfile(roomKey,gameId,2,message.replace(/^CP2:/,'SMP2:')),null);
 });
