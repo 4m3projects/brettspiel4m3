@@ -332,7 +332,10 @@ function start(remote=false){
  if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
  if($('quick-exit').checked)config.quick=true;
  const initial=R.initial(config);
- if(!remote&&!cpuCount)localPlayers.remember(seats.map((_,i)=>({name:fields[i*2].value,figure:ids[i]})),OFFLINE);
+ if(!remote&&!cpuCount)localPlayers.remember(seats.map((_,i)=>({
+  name:fields[i*2].value,
+  figure:setupFigures[i]!==undefined||ids[i]?ids[i]??'':undefined
+ })),OFFLINE);
  setupNames.length=setupFigures.length=0;
  diceMask=0;selected=null;archiveId=null;state=initial;journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
