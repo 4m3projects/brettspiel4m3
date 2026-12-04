@@ -192,6 +192,8 @@ async function boot(){
  else if(location.hash){setupMessage='Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.';$('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;}
  render();
 }
+const symbols={male:'<circle cx="10" cy="14" r="5"/><path d="m14 10 6-6m-5 0h5v5"/>',female:'<circle cx="12" cy="9" r="5"/><path d="M12 14v7m-3-3h6"/>',neutral:'<circle cx="12" cy="12" r="6"/><path d="M9 12h6"/>'};
+const figureTypeIcon=id=>'<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+symbols[id]+'</svg>';
 function openFigurePicker(index,launcher,onPick,onBack){
  const header=el('div',null,'figure-gallery-head'),filters=el('div',null,'figure-filters'),grid=el('div',null,'figure-grid');
  const current=launcher.dataset.figure||'',entries=Object.entries(figures);
@@ -200,18 +202,26 @@ function openFigurePicker(index,launcher,onPick,onBack){
  const set=id=>{if(onBack){onPick(id);onBack();}else{onPick(id);closeModal();launcher.focus({preventScroll:true});}};
  const plain=btn(t('Nur Farbe'),()=>set(''),'figure-clear figure-clear-head');
  plain.setAttribute('aria-pressed',String(!current));
- function field(label,options,data){
-  const wrap=el('label',t(label)),select=el('select');
-  select.dataset[data]='';
-  for(const [id,title] of options)select.append(new Option(t(title),id));
-  wrap.append(select);filters.append(wrap);return select;
+ function field(label,options,data,initial,change,withIcons=false){
+  const wrap=el('div',null,'figure-filter-group'), title=el('span',t(label),'figure-filter-label');
+  const group=el('div',null,'figure-filter-options'), buttons=new Map();
+  title.id='filter-'+data;group.setAttribute('role','group');group.setAttribute('aria-labelledby',title.id);
+  let value=initial;
+  for(const [id,title] of options){
+   const b=btn(t(title),()=>{field.value=withIcons&&value===id?'all':id;change();});
+   if(withIcons)b.insertAdjacentHTML('afterbegin',figureTypeIcon(id));
+   b.dataset[data]=id;buttons.set(id,b);group.append(b);
+  }
+  const field={group,get value(){return value;},set value(id){value=id;for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(key===value));},focus(){(buttons.get(value)||buttons.values().next().value)?.focus({preventScroll:true});}};
+  field.value=initial;wrap.append(title,group);filters.append(wrap);return field;
  }
- const category=field('Kategorie',categories,'figureCategory');
- const gender=field('Figurentyp',genders,'figureGender');
+ const currentCategory=figureData(current)?.category||'team';
+ const category=field('Kategorie',categories,'figureCategory',categories.has(currentCategory)?currentCategory:'all',draw);
+ const gender=field('Figurentyp',Object.entries(figureGenders),'figureGender','all',()=>{if(category.value!=='all'&&!matches().some(([,f])=>f.category===category.value))category.value='all';draw();},true);
  const result=el('small',null,'figure-result');
  result.setAttribute('role','status');
  const description=el('small',t('Neutral: Figuren ohne zugeordnetes Geschlecht, etwa Tiere oder Smileys.'),'figure-neutral-note');
- description.id='figure-neutral-note';gender.setAttribute('aria-describedby',description.id);
+ description.id='figure-neutral-note';gender.group.setAttribute('aria-describedby',description.id);
  const matches=()=>entries.filter(([,f])=>gender.value==='all'||f.gender===gender.value);
  function draw(){
   const rows=matches().filter(([,f])=>category.value==='all'||f.category===category.value);
@@ -231,9 +241,6 @@ function openFigurePicker(index,launcher,onPick,onBack){
   }
   $('modal').scrollTop=0;
  }
- category.value=figureData(current)?.category||'team';if(!category.value)category.value='all';
- category.onchange=draw;
- gender.onchange=()=>{if(category.value!=='all'&&!matches().some(([,f])=>f.category===category.value))category.value='all';draw();};
  header.append(filters,result,description);
  if(onBack)header.append(btn(t('Zurück zum Profil'),onBack,'figure-clear'));
  grid.setAttribute('role','group');grid.setAttribute('aria-label',t('Spielfiguren'));

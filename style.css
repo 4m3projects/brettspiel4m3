@@ -73,9 +73,14 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .figure-picker span{overflow-wrap:anywhere}
 .figure-picker .figure-thumb{width:32px;height:32px}
 .figure-gallery-head{display:grid;gap:6px;margin-bottom:8px;position:sticky;top:-12px;background:var(--card);z-index:1;padding-block:4px}
-.figure-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.figure-filters label{display:grid;gap:3px;min-width:0;font-size:.82rem;font-weight:700}
-.figure-filters select{width:100%;min-width:0;min-height:44px;padding-inline:6px;font-size:.88rem}
+.figure-filters{display:grid;gap:.45rem}
+.figure-filter-group{display:grid;min-width:0;gap:.22rem}
+.figure-filter-label{font-size:.82rem;font-weight:700}
+.figure-filter-options{display:flex;flex-wrap:wrap;gap:.26rem}
+.figure-filter-options button{display:inline-flex;align-items:center;justify-content:center;gap:.24rem;min-height:44px;min-width:44px;padding:.2rem .52rem;font:inherit;font-size:.82rem;font-weight:650;line-height:1.2;color:inherit;background:transparent;border:1px solid var(--line);border-radius:.5rem;cursor:pointer}
+.figure-filter-options button svg{flex:none}
+.figure-filter-options button[aria-pressed=true]{color:var(--ink);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.figure-filter-options button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 .figure-result{font-weight:750}.figure-neutral-note{font-size:.77rem}
 .figure-clear{font-size:.84rem;padding:5px 8px;justify-self:start}
 .dialog-head .figure-clear-head{margin-left:auto;flex:none;white-space:nowrap;min-height:44px}
