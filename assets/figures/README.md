@@ -5,3 +5,20 @@ Die fünf WebP-Dateien sind verkleinerte Fassungen der bereits öffentlich auf
 Teamillustrationen (Quelle: `4m3projects.github.io/bilder/team/*-256.webp`).
 Die Figuren-IDs `jens`, `isa`, `kai`, `andy` und `kater` bleiben für
 eingeladene Partien stabil. Die Bilder werden nicht in die Offline-Datei eingebettet.
+
+## Weitere Figuren ergänzen
+
+1. Lege eine eigene oder bereits freigegebene Illustration als quadratisches
+   SVG ohne Skripte oder als WebP (ca. 128 × 128 px) hier ab. Keine Fremd-URLs,
+   Fotos ohne Freigabe oder Dateien über 24 KiB. Wenige klare Formen sind für
+   die kleinen Spielsteine am besten.
+2. Ergänze einen Eintrag in [figure-catalog.js](../../figure-catalog.js) mit neuer,
+   stabiler ID und `category: 'team'`, `'smileys'` oder `'animals'`, dem lokalen
+   Dateinamen und deutschen/englischen Titeln (`de` und `en`). Optional kann
+   `name: {de, en}` den kürzeren Namensvorschlag festlegen (max. 26 Zeichen);
+   ein selbst eingetippter Spielername bleibt unberührt.
+3. Alte IDs nicht umbenennen oder wiederverwenden. Build und Figuren-Pop-up
+   auch auf einem schmalen Bildschirm prüfen. Die Bilder werden nur in der
+   Online-Fassung verwendet und nicht in die Download-Datei eingebettet.
+
+Die kleinen Smileys und Tiermotive sind eigens für dieses Spiel gezeichnete SVGs.
