@@ -91,9 +91,168 @@ function parseProfileQr(raw){
 const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt)a.textContent=txt;if(cls)a.className=cls;return a;};
 const btn=(txt,fn,cls)=>{const a=el('button',txt,cls);a.type='button';a.onclick=fn;return a;};
 const active=()=>config?.players[state.turn];
+const relayTest=!OFFLINE&&!PROFILE_PAGE&&new URL(location.href).searchParams.get('game4m3-test')==='1';
+let relay=null, relayLoading, relayOptions=null, relayTimer, relayBusy=false, relayReady=false, relayNotice='', relayPaused=false, relayBackoff=0;
+const relayStoreKey='4m3-schlag-relay-test-v1';
+function relayKit(){
+ if(!relayLoading){
+  const load=src=>new Promise((resolve,reject)=>{
+   const s=el('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('relay_load_failed'));};document.head.append(s);
+  });
+  relayLoading=load('shared/game4m3-relay.js').then(()=>load('schlag-relay.js')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
+ }
+ return relayLoading;
+}
+function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions};}
+function relayConfig(o,id){
+ const seats=o.board==='classic'&&o.count===2?[0,2]:Array.from({length:o.count},(_,i)=>i);
+ return {id:'online'+id,rule:o.rule,level:3,players:seats.map((seat,i)=>({seat,name:'Spieler '+(i+1),color:colors[i],cpu:false,host:i})),
+  ...(o.board==='classic'?{}:{board:o.board}),...(o.pieces===4?{}:{pieces:o.pieces}),...(o.dice===1?{}:{dice:o.dice}),
+  ...(o.sides===6?{}:{sides:o.sides}),...(o.quick?{quick:true}:{})};
+}
+function relayRestore(s){
+ const snap=s.gameState;
+ if(!snap?.config||!snap.state||!snap.options)throw Error('invalid_session');
+ ({config,state,view,batch,journal,options:relayOptions}=snap);
+ local=s.playerId-1;auto=false;archiveId=null;pending=s.pending?.data||null;
+ selected=null;diceMask=0;lastError='';camera=viewCameras[view];
+ relayReady=s.ready;relayPaused=false;relayBackoff=0;relayNotice='';
+}
+function relayDialog(label,action){
+ const en=document.documentElement.lang==='en';
+ const a=el('a',t('Datenschutzhinweis zu Game4M3'));
+ a.href=en?'https://4m3projects.github.io/en/projects/games/game4m3-privacy/':'https://4m3projects.github.io/infos/projekte/spiele/datenschutz-game4m3/';
+ a.target='_blank';a.rel='noopener noreferrer';
+ const proceed=btn(t(label),async()=>{
+  proceed.disabled=true;closeModal();
+  try{await action();}
+  catch(error){
+   setupMessage=error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Test konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
+   $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
+  }
+ },'primary');
+ modal(t('Game4M3 · Online-Test'),el('p',t('Nur für Testpartien mit Menschen. Es werden nur Zugcodes übertragen, keine Profil- oder Spielernamen. Der Webserver verarbeitet beim Verbinden auch technische Zugriffsdaten. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,el('div',null,'actions'));
+ $('modal').lastElementChild.append(proceed,btn(t('Schließen'),closeModal));
+}
+function relayEnter(kind){
+ if(!relayTest||state)return;
+ relayDialog(kind==='host'?'Online-Test starten':kind==='join'?'Online-Einladung annehmen':'Online-Partie fortsetzen',async()=>{
+  const kit=await relayKit();
+  let s=kit.relay.getSession();
+  if(kind==='join'&&!s){
+   const inv=kit.parse(location.hash);if(!inv)throw Error('invalid_invite');
+   const c=relayConfig(inv.opts,inv.gameId);
+   s=await kit.relay.join(inv.gameId,inv.joinKey,{config:c,state:R.initial(c),options:inv.opts,view:2,batch:null,journal:[]});
+   if(s.playerId>inv.opts.count)throw Error('invalid_invite');
+  }else if(kind==='host'&&!s){
+   const opts=kit.settings({rule:document.querySelector('[name=rule]:checked').value,board:$('board-kind').value,
+    pieces:+$('piece-count').value,dice:+$('dice-count').value,sides:+$('dice-sides').value,quick:$('quick-exit').checked,count:+$('count').value});
+   if(!opts)throw Error('invalid_rules');
+   s=await kit.relay.create(opts.count,{options:opts});
+  }else if(kind==='join'){
+   const inv=kit.parse(location.hash);
+   if(!inv||inv.gameId!==s?.gameId)throw Error('room_already_open');
+  }
+  if(s?.playerId===1&&s.gameState?.options&&!s.gameState.state){
+   const opts=s.gameState.options,c=relayConfig(opts,s.gameId);
+   kit.relay.saveGameState({config:c,state:R.initial(c),options:opts,view:2,batch:null,journal:[]});
+   s=kit.relay.getSession();
+  }
+  if(!s?.gameState)throw Error('invalid_session');
+  if(/^#smrelay=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+  relay=kit.relay;relayRestore(s);$('setup-error').hidden=true;window.scrollTo(0,0);render();
+  if(kind==='host'&&s.playerId===1)relayShowInvite();
+  relaySchedule(0);
+ });
+}
+function relaySchedule(ms=0){
+ clearTimeout(relayTimer);
+ if(relay&&!relayPaused)relayTimer=setTimeout(relayTick,ms);
+}
+async function relayTick(){
+ if(!relay||relayPaused||relayBusy)return;
+ if(document.hidden)return;
+ if(animating){relaySchedule(350);return;}
+ const client=relay,s=client.getSession();
+ if(!s)return;
+ relayBusy=true;
+ try{
+  if(s.pending){
+   await client.sendPending();pending=null;render();
+  }
+  const r=await client.poll();relayReady=r.ready;
+  for(const m of r.messages){
+   if(m.from!==state.turn+1)throw Error('invalid_relay_turn');
+   const accepted=R.readTurn(config,state,m.data);
+   if(!accepted)throw Error('invalid_relay_turn');
+   const nextJournal=[...journal,...accepted.events];
+   client.accept(m.id,{...relaySnapshot(),state:accepted.state,journal:nextJournal});
+   state=accepted.state;journal=nextJournal;diceMask=0;selected=null;
+  }
+  await client.ackReceived();
+  relayNotice='';relayBackoff=0;
+ }catch(error){
+  if(error.status===404||error.message==='invalid_relay_turn'){
+   relayPaused=true;relayReady=false;
+   relayNotice=error.status===404?'Diese Online-Partie ist nicht mehr verfügbar.':'Ein Online-Zug passt nicht zum Spielstand. Die Partie ist angehalten.';
+  }else{
+   relayNotice='Verbindung unterbrochen. Der Zug bleibt gespeichert und wird erneut versucht.';
+   relayBackoff=Math.min(30000,Math.max(3000,relayBackoff*2,(error.retryAfter||0)*1000));
+  }
+ }finally{
+  relayBusy=false;
+  if(relay===client){
+   render();
+   if(!relayPaused&&(relayBackoff||pending||!relayReady||!localTurn()||state.winner!==null))relaySchedule(relayBackoff||4000);
+  }
+ }
+}
+function relayShowInvite(){
+ const s=relay?.getSession();if(!s?.joinKey)return;
+ const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions);
+ const field=el('input');field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
+ modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),feedback);
+}
+function relayLeave(){
+ const s=relay?.getSession();if(!s)return;
+ modal(t('Partie beenden?'),el('p',t(s.playerId===1?'Wenn du die Online-Partie beendest, können die anderen nicht weiterspielen.':'Wenn du die Online-Partie verlässt, kann dein Platz nicht neu vergeben werden.')),
+  btn(t('Partie beenden'),async()=>{
+   if(relayBusy){relayNotice='Bitte warte, bis die aktuelle Anfrage abgeschlossen ist.';closeModal();render();return;}
+   const client=relay;relayBusy=true;clearTimeout(relayTimer);
+   try{
+    if(s.playerId===1){
+     if(state.winner!==null){
+      if(pending)throw Error('delivery_pending');
+      await client.finish();
+     }else await client.abort();
+    }else client.clear();
+    relay=null;relayPaused=false;reset();
+   }catch(error){
+    if(error.status===404){client.clear();relay=null;reset();return;}
+    relayNotice=error.message==='delivery_pending'||error.code==='delivery_pending'?'Der letzte Zug ist noch nicht bei allen angekommen. Bitte warte.':'Die Verbindung ist gestört. Die Online-Partie wurde nicht beendet.';
+    closeModal();render();relaySchedule(3000);
+   }finally{relayBusy=false;}
+  },'primary'),btn(t('Weiterspielen'),closeModal));
+}
+function setupRelayEntry(){
+ const start=$('start-relay'),guest=$('join-relay'),resume=$('resume-relay');
+ if(!relayTest)return;
+ const invitation=/^#smrelay=/.test(location.hash);
+ let existing=false;try{existing=!!sessionStorage.getItem(relayStoreKey);}catch{}
+ start.hidden=invitation||existing;guest.hidden=!invitation;resume.hidden=!existing||invitation;
+ start.onclick=()=>relayEnter('host');guest.onclick=()=>relayEnter('join');resume.onclick=()=>relayEnter('resume');
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&relay)relaySchedule(0);});
+
 const localTurn=()=>local<0||(!active().cpu&&local===state.turn);
+const canRelayPlay=()=>!relay||(relayReady&&!relayPaused&&!relayBusy);
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join('');
 function save(){
+ if(relay){
+  if(pending&&!relay.getSession().pending)relay.queue(pending,relaySnapshot());
+  else relay.saveGameState(relaySnapshot());
+  return;
+ }
  const snapshot={config,state,local,view,auto,pending,batch};
  try{sessionStorage.setItem(storeKey,JSON.stringify({...snapshot,archiveId,archiveWritten:true}));}catch{}
  try{sessionStorage.setItem(logKey,JSON.stringify({id:config.id,local,events:journal}));}catch{}
@@ -197,6 +356,8 @@ function inviteLink(seat){
  return OFFLINE?'SMI:'+payload:languageLink(canonical,false)+'#sm1='+payload;
 }
 async function boot(){
+ setupRelayEntry();
+ if(relayTest&&/^#smrelay=/.test(location.hash)){render();return;}
  const requested=!OFFLINE&&/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
  if(requested){
   const before=location.hash;
@@ -431,7 +592,7 @@ function currentOptions(){
  return sum?R.preferredRelease(state,config,R.moves(state,config,sum,(diceMask&(diceMask-1))===0)):[];
 }
 function canChooseMove(){
- return !!state&&!animating&&!pending&&state.winner===null&&localTurn()&&!active().cpu;
+ return !!state&&!animating&&!pending&&state.winner===null&&canRelayPlay()&&localTurn()&&!active().cpu;
 }
 function selectPiece(i,source='controls'){
  if(!canChooseMove()||!currentOptions().some(m=>m.i===i))return;
@@ -614,17 +775,21 @@ function renderDice(playable){
  $('roll-result').textContent=rollingFaces?t('Würfel rollen …'):values.some(Boolean)?t('Gewürfelt: {0}',values.join(' · ')):t('Noch nicht gewürfelt');
 }
 function act(a,fromCpu=false){
- if(!state||animating||pending||(fromCpu?!active().cpu:!localTurn()||active().cpu))return;
+ if(!state||animating||pending||!canRelayPlay()||(fromCpu?!active().cpu:!localTurn()||active().cpu))return;
  if(local>=0&&fromCpu&&active().host!==local)return;
  const previous=state,next=R.apply(config,state,a);if(!next)return;
+ const journalLength=journal.length,previousBatch=relay?structuredClone(batch):null;
  selected=null;diceMask=0;
  if(local>=0){if(!batch)batch={base:state,actions:[]};batch.actions.push(a);}
  state=next;lastError='';journal.push({...R.historyEntry(config,previous,next),time:Date.now()});
  if(batch&&!state.die&&(state.winner!==null||!active().cpu)){
   pending=R.code(config,batch.base,batch.actions);batch=null;
  }
- save();
- const done=()=>render();
+ try{save();}catch{
+  state=previous;batch=previousBatch;pending=null;journal.length=journalLength;
+  relayPaused=true;relayNotice='Der Browser kann diese Online-Partie nicht speichern.';render();return;
+ }
+ const done=()=>{render();if(relay&&(pending||!localTurn()||state.winner!==null))relaySchedule(0);};
  if(a.t==='r'||a.t==='w')animateRoll(a.ds||[a.d],done);
  else animateMove(previous,a,next.last.seat,next.last.to,done);
 }
@@ -643,7 +808,7 @@ function render(){
  if(!pending)lastShownTurnCode=null;
  const playing=!!state;
  $('setup').hidden=playing;$('game').hidden=!playing;$('part-actions').hidden=!playing;$('dice-tray').hidden=!playing;
- if(!playing){resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
+ if(!playing){setupRelayEntry();resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
  const turnLabel=finished?t('Gewonnen'):state.turn===local?t('Du bist dran'):t('Am Zug');
  $('roll-turn').style.setProperty('--player',p.color);
@@ -662,17 +827,18 @@ function render(){
   s.append(chip,document.createTextNode((i===local?t('Du ·')+' ':'')+playerName(a,i)+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));
   return s;
  }));
- $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!finished||!!pending||local>0;
+ $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!!relay||!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
- const options=currentOptions(), playable=!animating&&!pending&&localTurn()&&!p.cpu&&!finished;
+ const options=currentOptions(), playable=!animating&&!pending&&canRelayPlay()&&localTurn()&&!p.cpu&&!finished;
  // A single legal piece is a preview, never an action. Dice selection still determines distance.
  if(playable&&options.length===1)selected=options[0].i;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- const actionHint=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished||pending?'':!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t(state.pieces[p.seat][preview.i]<0?'Figur {0} raussetzen?':'Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
+ const relayHint=relay&&(relayNotice||(!relayReady?t('Warte, bis alle Online-Mitspieler da sind.'):pending?t('Online-Zug wird übermittelt …'):!localTurn()&&!finished?t('Warte auf den Online-Zug.'):''));
+ const actionHint=relayHint?t(relayHint):animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished||pending?'':!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t(state.pieces[p.seat][preview.i]<0?'Figur {0} raussetzen?':'Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
  const status=$('status');status.hidden=!actionHint;
  if(status.textContent!==actionHint)status.textContent=actionHint;
- $('reopen-turn-code').hidden=!pending||animating;
+ $('reopen-turn-code').hidden=!!relay||!pending||animating;
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
  $('detail').textContent=state.last?.pass?t('{0} würfelt {1}: kein Zug möglich.',playerName(last),state.last.ds?.join(' · ')||state.last.d):state.last?.hit?t('{0} schlägt eine Figur.',playerName(last)):state.last?.remainder?t('Die übrigen Würfel passen zu keinem Zug.'):state.tries?t('Versuch {0} von 3.',state.tries+1):t(variants[config.rule])+(config.quick?' · '+t('Mit jeder Augenzahl raus'):'');
  $('roll').disabled=!playable||!!state.die;
@@ -697,7 +863,7 @@ function render(){
  }
 
  board(playable?options:[],preview);
- $('exchange').hidden=local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
+ $('exchange').hidden=!!relay||local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
  $('out').textContent=pending||'';$('receive').hidden=local<0||animating||!!pending||localTurn()||finished||(p.cpu&&p.host===local);
  $('message').textContent=t(lastError);
  historyRefresh?.();syncMotion();
@@ -1150,7 +1316,7 @@ function showInvites(){
  modal(t('Persönliche Einladungen'),el('p',t(OFFLINE?'Öffne dieses Spiel auf dem anderen Gerät und wähle „QR-Einladung scannen“. Der Code enthält die Partie, keinen Internet-Link.':'Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.')),...rows);
 }
 function maybeShowTurnCode(){
- if(pending&&!animating&&pending!==lastShownTurnCode&&!$('dialog').open)showCode(auto);
+ if(!relay&&pending&&!animating&&pending!==lastShownTurnCode&&!$('dialog').open)showCode(auto);
 }
 function showCode(preferQr=auto){
  if(!pending||animating)return;
@@ -1391,7 +1557,7 @@ function renderFullscreenLabel(){
 }
 document.addEventListener('fullscreenchange',renderFullscreenLabel);
 $('history').onclick=()=>showHistory();$('active-info').onclick=()=>showPlayerInfo(state.turn);
-$('help').onclick=showHelp;$('end').onclick=()=>modal(t('Partie beenden?'),el('p',t(OFFLINE||archiveNotice?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später in der Speicherverwaltung der Brettspiele wieder öffnen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
+$('help').onclick=showHelp;$('end').onclick=()=>relay?relayLeave():modal(t('Partie beenden?'),el('p',t(OFFLINE||archiveNotice?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später in der Speicherverwaltung der Brettspiele wieder öffnen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
 $('again').onclick=()=>{
  if(!state||state.winner===null||pending)return;
  if(local===0){archiveId=null;config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();showInvites();}
@@ -1413,7 +1579,7 @@ function exitNote(){
 }
 $('dice-sides').onchange=exitNote;
 $('quick-exit').onchange=exitNote;
-$('dice-count').onchange=()=>{$('dice-setup-note').hidden=$('dice-count').value==='1';};$('invites').onclick=showInvites;
+$('dice-count').onchange=()=>{$('dice-setup-note').hidden=$('dice-count').value==='1';};$('invites').onclick=()=>relay?relayShowInvite():showInvites();
 $('board-kind').onchange=()=>{
  const kind=$('board-kind').value,max=kind==='classic'?4:8,min=['polygon','star'].includes(kind)?3:2;
  const count=Math.max(min,Math.min(+$('count').value,max));
@@ -1448,7 +1614,7 @@ document.addEventListener('schlag-languagechange',()=>{
  if(!$('setup-error').hidden)$('setup-error').textContent=t(setupMessage);
  renderFullscreenLabel();renderShakeControls();render();
 });
-window.addEventListener('hashchange',()=>{if(location.hash&&!PROFILE_PAGE)boot();});
+window.addEventListener('hashchange',()=>{if(location.hash&&!PROFILE_PAGE&&!relay)boot();});
 if(PROFILE_PAGE){
  $('open-profile-page').onclick=()=>showProfileEditor();
  $('open-profile-page').focus();
