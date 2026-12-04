@@ -27,13 +27,13 @@
   url.hash='smrelay='+encode(roomKey?[boardDice?4:liveDice?3:2,session.gameId,session.joinKey,settings(opts),roomKey]:[1,session.gameId,session.joinKey,settings(opts)]);
   return url.href;
  }
- function parse(hash){
+ function parse(hash,boardDice=false){
   try{
    const extracted=/^#smrelay=([a-zA-Z0-9_-]{1,2048})$/.exec(hash);
    if(!extracted)return null;
    const [version,gameId,joinKey,opts,extra]=JSON.parse(decoder.decode(textToBytes(extracted[1])));
    if(!idOk(gameId)||!joinKeyOk(joinKey)||!settings(opts))return null;
-   if([2,3,4].includes(version)&&roomKeyOk(extra))return {gameId,joinKey,opts:settings(opts),names:[],roomKey:extra,...(version>=3?{liveDice:true}:{}),...(version===4?{boardDice:true}:{})};
+   if((version===2||version===3||(version===4&&boardDice))&&roomKeyOk(extra))return {gameId,joinKey,opts:settings(opts),names:[],roomKey:extra,...(version>=3?{liveDice:true}:{}),...(version===4?{boardDice:true}:{})};
    const names=extra??[];
    if(version===1&&Array.isArray(names)&&(names.length===0||names.length===opts.count)&&names.every(n=>typeof n==='string'&&n.length<=26))return {gameId,joinKey,opts:settings(opts),names};
   }catch{}
