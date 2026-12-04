@@ -4,24 +4,31 @@
 const TRACK=[[0,4],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[4,0],[5,0],[6,0],[6,1],[6,2],[6,3],[6,4],[7,4],[8,4],[9,4],[10,4],[10,5],[10,6],[9,6],[8,6],[7,6],[6,6],[6,7],[6,8],[6,9],[6,10],[5,10],[4,10],[4,9],[4,8],[4,7],[4,6],[3,6],[2,6],[1,6],[0,6],[0,5]];
 const LANES=[[[1,5],[2,5],[3,5],[4,5]],[[5,1],[5,2],[5,3],[5,4]],[[9,5],[8,5],[7,5],[6,5]],[[5,9],[5,8],[5,7],[5,6]]];
 const MODES=['capture','short','block'];
-const initial=()=>({pieces:Array.from({length:4},()=>[-1,-1,-1,-1]),turn:0,die:0,tries:0,winner:null,step:0,last:null});
-const at=(seat,p)=>p<0||p>=40?-1:(seat*10+p)%40;
+const BOARDS=['classic','ring','polygon','star'];
+const boardKind=c=>c?.board||'classic';
+const pieceCount=c=>c?.pieces||4;
+const armLength=c=>Math.max(4,pieceCount(c));
+const startGap=c=>boardKind(c)==='classic'?2*armLength(c)+2:10+2*Math.ceil(Math.max(0,pieceCount(c)-4)/2);
+const seatSlots=c=>boardKind(c)==='classic'?4:c.players.length;
+const trackLength=c=>seatSlots(c)*startGap(c);
+const initial=c=>({pieces:Array.from({length:seatSlots(c)},()=>Array(pieceCount(c)).fill(-1)),turn:0,die:0,tries:0,winner:null,step:0,last:null});
+const at=(seat,p,c)=>{const n=trackLength(c);return p<0||p>=n?-1:(seat*startGap(c)+p)%n;};
 function moves(s,c,d=s.die,releaseWithDie=true){
  if(!d||s.winner!==null)return [];
- const seat=c.players[s.turn].seat, own=s.pieces[seat];
- const enemy=p=>{const x=at(seat,p);if(x<0)return null;
-  for(const a of c.players)if(a.seat!==seat){const j=s.pieces[a.seat].findIndex(k=>at(a.seat,k)===x);if(j>=0)return [a.seat,j];}
+ const seat=c.players[s.turn].seat, own=s.pieces[seat], length=trackLength(c);
+ const enemy=p=>{const x=at(seat,p,c);if(x<0)return null;
+  for(const a of c.players)if(a.seat!==seat){const j=s.pieces[a.seat].findIndex(k=>at(a.seat,k,c)===x);if(j>=0)return [a.seat,j];}
   return null;};
  const options=[];
  own.forEach((p,i)=>{
   if(p<0&&(c.quick?!releaseWithDie:d!==diceSides(c)))return;
   let to=p<0?0:p+d;
-  if(to>43||own.includes(to))return;
-  if(to>=40&&own.some(v=>v>=40&&v>p&&v<to))return;
+  if(to>=length+pieceCount(c)||own.includes(to))return;
+  if(to>=length&&own.some(v=>v>=length&&v>p&&v<to))return;
   let hit=enemy(to);
   if(c.rule!=='capture'){
    if(hit&&c.rule==='short'&&p>=0&&d>1){to--;if(own.includes(to))return;hit=enemy(to);}
-   if(hit||(to<40&&at(seat,to)%10===0&&to!==0))return;
+   if(hit||(to<length&&at(seat,to,c)%startGap(c)===0&&to!==0))return;
   }
   options.push({i,to,hit});
  });
@@ -62,7 +69,7 @@ function multiApply(c,s,a){
   n.pieces[seat][m.i]=m.to;if(m.hit)n.pieces[m.hit[0]][m.hit[1]]=-1;
   n.dice=n.dice.map((d,i)=>a.mask&(1<<i)?0:d);
   n.last={...a,seat,to:m.to,hit:m.hit,d:sum};
-  if(n.pieces[seat].every(p=>p>=40)){n.winner=s.turn;n.die=0;}
+  if(n.pieces[seat].every(p=>p>=trackLength(c))){n.winner=s.turn;n.die=0;}
   else if(!hasMove()){
    n.last.remainder=n.dice.some(Boolean);advance();
   }
@@ -88,14 +95,14 @@ function apply(c,s,a){
   n.pieces[seat][m.i]=m.to;if(m.hit)n.pieces[m.hit[0]][m.hit[1]]=-1;
   n.last={...a,seat,to:m.to,hit:m.hit,d:s.die};
   n.die=0;n.tries=0;
-  if(n.pieces[seat].every(p=>p>=40))n.winner=s.turn;
+  if(n.pieces[seat].every(p=>p>=trackLength(c)))n.winner=s.turn;
   else if(s.die!==diceSides(c))advance();
  }else return null;
  n.step++;return n;
 }
 function cpu(c,s,rng=Math.random){
  const ms=diceCount(c)>1?multiMoves(s,c):moves(s,c);if(!ms.length)return null;
- const rank=m=>(m.hit?36:0)+(m.to>=40?45:0)+(s.pieces[c.players[s.turn].seat][m.i]<0?28:0)+m.to*.55+(m.mask?m.mask.toString(2).replace(/0/g,'').length*.15:0);
+ const rank=m=>(m.hit?36:0)+(m.to>=trackLength(c)?45:0)+(s.pieces[c.players[s.turn].seat][m.i]<0?28:0)+m.to*.55+(m.mask?m.mask.toString(2).replace(/0/g,'').length*.15:0);
  const level=c.level||3;
  if(level===1||rng()>([0,0,.4,.7,.9,1][level]))return ms[Math.floor(rng()*ms.length)];
  return [...ms].sort((a,b)=>rank(b)-rank(a))[0];
@@ -106,6 +113,8 @@ function proof(c,s){
  if(diceCount(c)>1)v.push(c.dice,s.dice||[],s.rolled||[]);
  if(diceSides(c)!==6)v.push(diceSides(c));
  if(c.quick)v.push('quick');
+ if(boardKind(c)!=='classic')v.push(boardKind(c));
+ if(pieceCount(c)!==4)v.push('pieces',pieceCount(c));
  return checksum(v);
 }
 function encodeAction(a){
@@ -120,12 +129,12 @@ function decodeActions(text){
   const t=text[i++];
   if(t==='r'&&/[1-6]/.test(text[i]||''))a.push({t,d:+text[i++]});
   else if(t==='s'&&/[7-9a-l]/.test(text[i]||''))a.push({t:'r',d:parseInt(text[i++],36)});
-  else if(t==='m'&&/[0-3]/.test(text[i]||''))a.push({t,i:+text[i++]});
+  else if(t==='m'&&/[0-7]/.test(text[i]||''))a.push({t,i:+text[i++]});
   else if((t==='w'||t==='z')&&/[2-4]/.test(text[i]||'')){
    const n=+text[i++],values=text.slice(i,i+n);
    if(values.length!==n||!(t==='w'?/^[1-6]+$/:/^[1-9a-l]+$/).test(values))return null;
    a.push({t:'w',ds:[...values].map(d=>parseInt(d,36))});i+=n;
-  }else if(t==='p'&&/[0-3]/.test(text[i]||'')&&/[1-9a-f]/.test(text[i+1]||''))a.push({t,i:+text[i++],mask:parseInt(text[i++],16)});
+  }else if(t==='p'&&/[0-7]/.test(text[i]||'')&&/[1-9a-f]/.test(text[i+1]||''))a.push({t,i:+text[i++],mask:parseInt(text[i++],16)});
   else return null;
   if(a.length>160)return null;
  }
@@ -148,7 +157,7 @@ function read(c,s,raw){
  if(s.die||(s.winner===null&&c.players[s.turn].cpu))return null;
  return s;
 }
-const R={TRACK,LANES,MODES,initial,at,moves,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read};
+const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 
