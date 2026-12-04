@@ -14,10 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Zentralen Figurenkatalog auschecken
+        uses: actions/checkout@v4
+        with:
+          repository: 4m3projects/4m3projects.github.io
+          ref: d0ee9f5f35fe16fa64ff564189523a1ecb0aa906
+          path: .fourm3-main
+          sparse-checkout: spiele-assets/figuren
+          persist-credentials: false
       - run: |
           node --check game.js
           node --test rules.test.js shake.test.js save.test.js figure-catalog.test.js
           node scripts/build.cjs public
+        env:
+          FOURM3_FIGURES_DIR: .fourm3-main/spiele-assets/figuren
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

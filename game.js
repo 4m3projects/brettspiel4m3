@@ -16,7 +16,7 @@ const figureData=id=>validFigure(id)?figures[id]:null;
 const figureLocale=()=>document.documentElement.lang==='en'?'en':'de';
 const figureLabel=id=>figureData(id)?.[figureLocale()]||'';
 const figureName=id=>figureData(id)?.name?.[figureLocale()]||figureLabel(id);
-const figureSrc=id=>figureData(id)?'assets/figures/'+figureData(id).file:null;
+const figureSrc=id=>figureData(id)?'/spiele-assets/figuren/'+figureData(id).file:null;
 const figureOf=p=>OFFLINE?null:config?.figures?.[config.players.indexOf(p)];
 function showPortrait(img,id){
  const src=figureSrc(id);

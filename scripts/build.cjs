@@ -1,19 +1,22 @@
 const fs=require('node:fs');
+const path=require('node:path');
 const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
 for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','game.js','saved-games.js','schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
-require('../figure-catalog.js');
-const figures=globalThis.SchlagFigures;
+const catalogDir=process.env.FOURM3_FIGURES_DIR||'../4m3projects.github.io/spiele-assets/figuren';
+const figures=JSON.parse(fs.readFileSync(path.join(catalogDir,'katalog.json'),'utf8'));
 fs.mkdirSync(out+'/assets/figures',{recursive:true});
 for(const [id,f] of Object.entries(figures)){
  if(!/^[a-z0-9-]+$/.test(id)||!['team','smileys','animals','adults','children','jobs','sports','fantasy','space'].includes(f.category)||!['male','female','neutral'].includes(f.gender)||typeof f.de!=='string'||typeof f.en!=='string'||!f.de||!f.en||
   (f.name&&(!f.name.de||!f.name.en||f.name.de.length>26||f.name.en.length>26))||
   (!f.name&&(f.de.length>26||f.en.length>26))||!/^[-a-z0-9]+\.(webp|svg)$/.test(f.file))throw Error('Ungültiger Figurenkatalog: '+id);
- const src='assets/figures/'+f.file;
+ const src=path.join(catalogDir,f.file);
  if(fs.statSync(src).size>24576)throw Error('Figurenbild ist zu groß: '+f.file);
- fs.copyFileSync(src,out+'/'+src);
+ // Compatibility for cached pre-migration pages. New pages load from the central URL.
+ fs.copyFileSync(src,out+'/assets/figures/'+f.file);
 }
-fs.copyFileSync('figure-catalog.js',out+'/figure-catalog.js');
+const catalogSource='globalThis.SchlagFigures=Object.freeze('+JSON.stringify(figures)+');';
+fs.writeFileSync(out+'/figure-catalog.js',catalogSource); // Compatibility for old direct script URLs.
 const read=f=>fs.readFileSync(f,'utf8');
 const inline=src=>src.replace(/<\/script/gi,'<\\/script');
 const script=f=>'<script>'+inline(read(f))+'</script>';
@@ -21,7 +24,7 @@ const setupScripts=/<script src="i18n\.js"><\/script><script src="rules\.js"><\/
 const source=read('schlag-mich-nicht.html');
 if(!setupScripts.test(source))throw Error('Startskripte im Spiel-Einstieg fehlen');
 const withStyles=source.replace(/<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">/,()=>'<style>'+read('style.css')+'</style>');
-const live=withStyles.replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','figure-catalog.js','saved-games.js','schlag-save.js','game.js'].map(script).join(''));
+const live=withStyles.replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','figure-catalog.js','saved-games.js','schlag-save.js','game.js'].map(f=>f==='figure-catalog.js'?'<script>'+inline(catalogSource)+'</script>':script(f)).join(''));
 if(/<script src=|rel="stylesheet"/.test(live))throw Error('Externe Abhängigkeit beim Spielstart');
 fs.writeFileSync(out+'/schlag-mich-nicht.html',live);
 const profile=live.replace('<html lang="de">','<html lang="de" data-profile-page>')

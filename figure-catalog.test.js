@@ -1,7 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-require('./figure-catalog.js');
-const figures=globalThis.SchlagFigures;
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const figures=JSON.parse(readFileSync(join(process.env.FOURM3_FIGURES_DIR||'../4m3projects.github.io/spiele-assets/figuren','katalog.json'),'utf8'));
 const matches=(category,gender)=>Object.values(figures).filter(f=>f.category===category&&f.gender===gender);
 test('existing pairs share a category but retain IDs and distinct filter values',()=>{
  for(const [a,b] of [['job-doctor','job-doctor-woman'],['job-electrician','job-electrician-woman'],['job-carpenter-man','job-carpenter']]){
