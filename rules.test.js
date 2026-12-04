@@ -215,3 +215,14 @@ test('release preference preserves track choices and dice masks',()=>{
  assert.ok(options.every(x=>x.i<=1));
  assert.equal(R.cpu(cfg,s,()=>.5).i,1);
 });
+test('a valid old-format move code yields the same state and a complete roll/action log',()=>{
+ const cfg=c(),s=R.initial(cfg),actions=[r(6),m(0),r(2),m(0)];
+ const raw=R.code(cfg,s,actions),decoded=R.readTurn(cfg,s,raw);
+ assert.deepEqual(decoded.state,R.read(cfg,s,raw));
+ assert.deepEqual(decoded.events.map(e=>e.step),[1,2,3,4]);
+ assert.deepEqual(decoded.events[0],{step:1,seat:0,roll:[6],pass:false});
+ assert.deepEqual(decoded.events[1],{step:2,seat:0,i:0,from:-1,to:0,d:6,hit:null,winner:false});
+ assert.equal(decoded.events[3].to,2);
+ assert.equal(R.readTurn(cfg,decoded.state,raw),null);
+ assert.equal(R.readTurn(cfg,s,raw+'z'),null);
+});

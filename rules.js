@@ -149,23 +149,31 @@ function decodeActions(text){
  return a;
 }
 const code=(c,s,actions)=>'SM1-'+proof(c,s)+'-'+actions.map(encodeAction).join('')+'-'+checksum([proof(c,s),actions]);
-function read(c,s,raw){
+function historyEntry(c,before,after){
+ const last=after.last,seat=c.players[before.turn].seat;
+ if(last.t==='r'||last.t==='w')return {step:after.step,seat,roll:last.ds||[last.d],pass:!!last.pass};
+ return {step:after.step,seat,i:last.i,from:before.pieces[seat][last.i],to:last.to,d:last.d,
+  hit:last.hit||null,winner:after.winner!==null};
+}
+function readTurn(c,s,raw,log=true){
  const match=/^SM1-([a-z0-9]+)-([a-z0-9]{2,1000})-([a-z0-9]+)$/i.exec(raw.trim());
  if(!match||match[1].toLowerCase()!==proof(c,s))return null;
  const a=decodeActions(match[2].toLowerCase());
  if(!a||checksum([proof(c,s),a])!==match[3].toLowerCase())return null;
  if(c.players[s.turn].cpu)return null;
- const actor=s.turn;
+ const actor=s.turn,events=[];
  for(let i=0;i<a.length;i++){
   const p=c.players[s.turn];
   if(s.turn!==actor&&(!p.cpu||p.host!==actor))return null;
-  s=apply(c,s,a[i]);if(!s)return null;
+  const before=s;s=apply(c,s,a[i]);if(!s)return null;
+  if(log)events.push(historyEntry(c,before,s));
   if(s.turn!==actor&&!c.players[s.turn].cpu&&i!==a.length-1)return null;
  }
  if(s.die||(s.winner===null&&c.players[s.turn].cpu))return null;
- return s;
+ return {state:s,events};
 }
-const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read};
+function read(c,s,raw){return readTurn(c,s,raw,false)?.state??null;}
+const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read,readTurn,historyEntry};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 

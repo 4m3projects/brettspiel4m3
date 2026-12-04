@@ -80,3 +80,27 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .figure-tile{display:grid;place-items:center;align-content:start;gap:5px;text-align:center;padding:6px 3px;font-size:.82rem;line-height:1.18;min-width:0;min-height:98px}
 .figure-tile img{width:56px;height:56px;object-fit:contain}
 .figure-tile span{overflow-wrap:anywhere}
+.game-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin-inline-start:auto}
+.game-tools button{padding-inline:7px}
+.scores .score-player{display:inline-flex;align-items:center;text-align:start;justify-content:flex-start;min-width:0;max-width:100%;padding:4px 8px;line-height:1.2;font-size:inherit;overflow-wrap:anywhere;border-radius:20px}
+.scores .score-player .dot{flex:none}
+.scores .score-player.active,.scores .score-player:hover{border-color:var(--solid);background:var(--tile)}
+#dice-tray .roll-turn{display:block;padding:0 6px 0 2px}
+.active-info{display:flex;align-items:center;gap:6px;max-width:100%;width:100%;padding:2px 3px;text-align:start;line-height:inherit;border:0;background:transparent;color:inherit}
+.active-info .roll-turn-copy{display:block;border:0;padding:0}
+.roll-turn #status{margin:0 3px 4px}
+#dialog:has(.history-panel){width:min(700px,calc(100% - 20px))}
+.history-player{display:grid;grid-template-columns:104px minmax(0,1fr);column-gap:12px;align-items:center;margin-bottom:12px;overflow-wrap:anywhere}
+.history-player strong{font-size:clamp(1.05rem,4.4vw,1.42rem)}
+.history-player:not(:has(.history-portrait:not([hidden]))){grid-template-columns:1fr}
+.history-portrait{grid-row:span 2;width:104px;height:104px;object-fit:contain;background:var(--tile);border-radius:18px}
+.player-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:5px;margin:0 0 12px}
+.player-stats>div{background:var(--tile);border-radius:9px;padding:4px 8px}
+.player-stats dt{font-size:.84rem;color:var(--muted)}
+.player-stats dd{margin:0;font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums}
+.history-panel h3{margin:8px 0 4px;font-size:1rem}
+.history-note{color:var(--muted);font-size:.87rem;margin:0 0 8px}
+.history-list{list-style:none;padding:0;margin:0 0 8px}
+.history-entry{border-top:1px solid var(--line);padding:6px 0;overflow-wrap:anywhere}
+.history-entry-head{display:flex;justify-content:space-between;align-items:baseline;gap:3px 10px;flex-wrap:wrap}
+.history-entry-head small{font-variant-numeric:tabular-nums}
