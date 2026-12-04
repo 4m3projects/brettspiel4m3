@@ -178,3 +178,43 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .catalog + .catalog{margin-top:1rem}
 
 .game4m3-privacy-link{display:inline-block;margin-block:8px 18px;text-underline-offset:.18em}
+
+/* Only the server game's wide play view: use the space alongside the board. */
+@media(min-width:930px) and (min-height:480px){
+ html[data-schlag-online-wide] body:has(#game-bottom) main{
+  width:min(calc(100% - 32px),1500px);
+  padding-top:10px;
+  padding-bottom:calc(var(--game-bottom-height,56px) + 10px);
+ }
+ html[data-schlag-online-wide] #game:not([hidden]){
+  --schlag-desk-space:calc(100dvh - var(--schlag-top-height,56px) - var(--game-bottom-height,56px) - 22px);
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(820px,var(--schlag-desk-space),calc(100% - 450px))) minmax(0,1fr);
+  gap:12px;align-items:start;
+ }
+ html[data-schlag-online-wide] #board-wrap{width:100%;max-width:none;margin:0;}
+ html[data-schlag-online-wide] #board{width:100%;max-height:none;}
+ .online-desktop-rail,html[data-schlag-online-wide] #game > #dice-tray{
+  min-width:0;max-height:var(--schlag-desk-space);overflow-y:auto;overscroll-behavior:contain;
+  border:1px solid var(--line);border-radius:14px;background:var(--card);
+  scrollbar-width:thin;
+ }
+ .online-desktop-rail{display:grid;gap:8px;padding:8px;}
+ .online-desktop-rail .game-head,.online-desktop-rail #summary,.online-desktop-rail #camera-tools{margin:0;}
+ .online-desktop-rail #summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;}
+ .online-desktop-rail #summary .score-player{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2;padding:4px 6px;}
+ .online-desktop-rail #camera-tools{padding-block:4px;max-width:none;min-width:0;}
+ .online-desktop-rail .camera-direction,.online-desktop-rail .camera-zoom{flex-wrap:wrap;}
+ .online-desktop-rail .card.play{padding:7px;box-shadow:none;border-radius:8px;}
+ html[data-schlag-online-wide] #game > #dice-tray .dice-tray{width:100%;gap:8px;padding:8px;}
+ html[data-schlag-online-wide] #dice-tray .turn-line{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:6px;min-height:0;}
+ html[data-schlag-online-wide] #dice-tray .move-controls:not([hidden]){display:block;}
+ html[data-schlag-online-wide] #dice-tray .piece-buttons{justify-content:start;}
+ html[data-schlag-online-wide] #dice-tray .dice-line{
+  grid-template-areas:"dice dice" "shake action";grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;
+ }
+ html[data-schlag-online-wide] #dice-visual{grid-area:dice;justify-content:center;flex-wrap:wrap;}
+ html[data-schlag-online-wide] #dice-tray .die-wrap{width:44px;min-height:44px;}
+ html[data-schlag-online-wide] #shake-toggle{grid-area:shake;justify-self:start;}
+ html[data-schlag-online-wide] #dice-tray .dice-action{grid-area:action;justify-self:end;}
+ html[data-schlag-online-wide] #dice-tray .dice-readout{flex-wrap:wrap;justify-content:start;}
+}
