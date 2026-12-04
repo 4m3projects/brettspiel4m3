@@ -1,8 +1,28 @@
-# Brettspiel4M3
+# Brettspiel4M3: Regeln für KI-Agenten
 
-Gemeinsame Standards: [4M3-Projektstandard](https://github.com/4m3projects/4m3projects.github.io/blob/main/docs/4m3-projektstandard.md). Beachte ihn vor UI- und Veröffentlichungsänderungen.
+Lies vor Änderungen den gemeinsamen [4M3-Projektstandard](https://github.com/4m3projects/4m3projects.github.io/blob/main/docs/4m3-projektstandard.md). Innerhalb dieser Sammlung sind der [Katalog](index.html) und [Schlag mich nicht](schlag-mich-nicht.html) die Referenzen. Übernimm deren Aufbau, nicht deren Spielregeln.
 
-- `index.html` ist die Sammlung, `schlag-mich-nicht.html` der Einstieg des ersten Spiels. `rules.js` ist die von allen Ansichten geteilte Spiellogik. Neue Spiele bekommen einen eigenen Einstieg und eigenen Offline-Download.
-- `docs/help/topics.json` erklärt Regeln und Bedienung im Hilfe-Dialog. Wenn sich die Bedienung ändert, aktualisiere die Hilfe und ergänze bei Bedarf kleine, neutrale lokale Screenshots. Dialoge behalten das feste × und scrollen nur innen.
-- Kamera und QR-Bilder bleiben auf dem Gerät. Zugcodes sind kein moderierter Online-Dienst; sie erkennen Abweichungen zwischen den Spielständen, aber schützen nicht vor absichtlich manipulierten Browsern.
-- Prüfe Regelvarianten, Tastatur, 2D/3D-Wechsel, QR und Reload in getrennten Browser-Kontexten sowie die Einzeldatei unter `file:`. Benutze keine echten Einladungen oder privaten Namen in Tests. Release erst nach Freigabe und Liveprüfung.
+## Ein neues Spiel hinzufügen
+
+- Verlinke es als eigene Karte im Katalog. Gib ihm eine eigene Einstiegsseite, verständliche Hilfe und einen eigenständigen Offline-Download. Benenne die heruntergeladene HTML-Datei nach dem Spiel. Veröffentliche nicht die gesamte Sammlung als einen Download.
+- Trenne Spiellogik, Darstellung und optionale Funktionen. Die Spiellogik prüft Aktionen, bevor sie den Spielstand ändert. 2D und 3D verwenden denselben Spielstand. Zoomen, Drehen und ein Wechsel der Ansicht sind keine Spielzüge.
+- Zeige zuerst Regeln und Spielerwahl, dann die Partie. Biete Menschen am selben Gerät und Computergegner an, wo sinnvoll. Wähle die Defaults pro Spiel. Bei „Schlag mich nicht“ bleiben sie: klassisch mit Schlagen, vier Menschen am selben Brett, ein Würfel von 1 bis 6.
+- Erkläre Abweichungen von den klassischen Regeln in der Auswahl und in der Hilfe. Benenne neue Modi nach ihrem Verhalten, nicht nach internen Kürzeln.
+
+## Einheitliche Bedienung und Gestaltung
+
+- Nutze dieselben Farben, Abstände, Bedienelemente und SVG-Symbole wie in der Sammlung. Die untere Leiste hat links 4M3 und Einstellungen, in der geometrischen Mitte den Download, rechts Vollbild und Teilen. Nicht unterstützte Aktionen weglassen, ohne andere Grundpositionen willkürlich zu verschieben. Der Download startet erst nach dem erklärenden Dialog und Bestätigung.
+- Zeige oben Brotkrümel und die Hilfe `?`. Während der Partie stehen Zugstatus und „Beenden“ gut erreichbar. Hilfe und andere Dialoge haben ein festes `×` oben rechts, schließen auch mit Escape, scrollen nur innen und geben den Fokus an den Auslöser zurück.
+- Halte die Oberfläche auch bei 320 px Breite gut bedienbar: keine horizontale Bildlaufleiste, ausreichend große Tippflächen und klare Fokusmarkierungen. Kennzeichne den aktiven Spieler durch Text oder Symbol zusätzlich zur Farbe. Biete bei Gesten auch sichtbare Knöpfe und eine Standardansicht an. Ziehen oder Zoomen darf keinen Spielzug auslösen.
+- Wenn ein Spiel würfelt, bleibt das Ergebnis nach der Animation gut lesbar, bis ein neuer Wurf kommt. Ton ist abschaltbar; respektiere den Wunsch nach reduzierter Bewegung. Schreibe Zahlenbereiche aus, etwa „1 bis 6“, statt nur „W6“.
+
+## Geschwindigkeit, Offline und mehrere Geräte
+
+- Halte den ersten Spielstart frei von optionalen Netzwerk-Anfragen. Bündle beim Pages-Build die zum Spielen nötigen Dateien; lade QR-Funktionen und Hilfe erst bei Bedarf. Die Offline-Datei enthält nur das gewählte Spiel und funktioniert unter `file:` für lokales Spielen und gegen den Computer ohne Netz.
+- Verwendet ein Spiel mehrere Geräte, verwende persönliche Einladungen und überprüfbare Zugcodes für QR und Messenger. Prüfe Spielerrolle, Reihenfolge und Übereinstimmung des Spielstands; doppelte oder falsche Codes ändern nichts. Bewahre laufende Partien beim Neuladen im selben Tab. Kündige keinen Spielserver oder Live-Sync an, wenn nur Codes getauscht werden. Kamera und QR-Bilder bleiben auf dem Gerät.
+- Verwende vorhandene gemeinsame Bausteine, wenn sie passen. Füge keine externen Dienste oder Tracking hinzu, nur um eine lokale Spielfunktion anzubieten.
+
+## Vor der Veröffentlichung prüfen
+
+- Teste Spielregeln getrennt von der Oberfläche. Prüfe den tatsächlichen Einstieg auf schmalem Handy und Desktop, mit Tastatur, Neu laden und zugesetzter Netzverzögerung. Prüfe den Download unter `file:`, 2D/3D ohne Zustandsänderung und bei Mehrgerätepartien gültige, doppelte und falsche QR- und Textcodes in getrennten Browser-Kontexten.
+- Halte Hilfe und Beschriftungen im selben Pull Request aktuell. Verwende für Tests und Screenshots neutrale Namen und keine echten Einladungslinks. Dokumentiere, was geprüft wurde und was nicht. Veröffentliche erst mit Freigabe und prüfe anschließend die öffentliche Spielseite.
