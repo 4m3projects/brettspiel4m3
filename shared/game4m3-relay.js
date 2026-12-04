@@ -132,6 +132,13 @@
      if(current.receivedThrough===receivedThrough)put({...current,ackPending:false});
     }
    },
+   async startWithJoined(joined){
+    const s=requireSession();
+    if(s.playerId!==1||!Number.isInteger(joined)||joined<2||joined>8)throw problem('invalid_player_count');
+    const r=await action('start',{joined});
+    if(r.ready!==true||r.joined!==joined||r.players!==joined)throw problem('invalid_response');
+    put(status(requireSession(),r));return r;
+   },
    async finish(){const r=await action('finish');if(r.deleted!==true)throw problem('invalid_response');put(null);},
    async abort(){const r=await action('abort');if(r.deleted!==true)throw problem('invalid_response');put(null);},
    clear(){if(inFlight)throw problem('request_in_flight');put(null);highestOffered=0;}
