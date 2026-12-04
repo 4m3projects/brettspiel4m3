@@ -15,15 +15,41 @@ function decode(x){if(typeof x!=='string'||x.length>18000||!/^[a-zA-Z0-9_-]+$/.t
 const hash=x=>{let h=2166136261;for(let i=0;i<x.length;i++)h=Math.imul(h^x.charCodeAt(i),16777619);return (h>>>0).toString(36).toUpperCase()};
 const pack=(match,moves,move)=>'S1-'+move+'-'+hash(match+'|'+moves.concat(move).join('.'));
 function unpack(value,match,moves){const code=String(value).trim();const m=/^S1-([a-h][1-8][a-h][1-8][qrbn]?)-[A-Z0-9]+$/.exec(code);return m&&pack(match,moves,m[1])===code?m[1]:null;}
+function validAidLevels(levels){
+ return Array.isArray(levels)&&levels.length===2&&[levels[0],levels[1]].every(n=>Number.isInteger(n)&&n>=0&&n<=5);
+}
+function defaultAidLevels(data){
+ if(validAidLevels(data?.aidLevels))return [...data.aidLevels];
+ const legacy=data?.showTargets===false?0:2;
+ return [legacy,legacy];
+}
+const materialValues=Object.freeze({p:1,n:3,b:3,r:5,q:9,k:null});
+function victimSquare(move){return move.flags.includes('e')?move.to[0]+move.from[1]:move.to;}
+function captureGroups(chess){
+ const groups=new Map();
+ for(const move of chess.moves({verbose:true})){
+  if(!move.captured)continue;
+  const square=victimSquare(move);
+  if(!groups.has(square))groups.set(square,{square,type:move.captured,routes:new Map()});
+  const group=groups.get(square),route=move.from+move.to;
+  // Promotions of the same pawn to the same target are chosen only after confirmation.
+  if(!group.routes.has(route))group.routes.set(route,{from:move.from,to:move.to,piece:move.piece});
+ }
+ return [...groups.values()].sort((a,b)=>a.square.localeCompare(b.square))
+  .map(g=>({...g,routes:[...g.routes.values()].sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to))}));
+}
+function hintedMoves(moves,aid){return aid>=2?moves:aid===1?moves.filter(m=>!m.captured):[];}
 function validate(data){
  if(!data||data.version!==1||!['local','cpu','remote'].includes(data.mode)||!['w','b'].includes(data.side)||typeof data.match!=='string'||!ids.test(data.match)||!Array.isArray(data.players)||data.players.length!==2||data.players.some(x=>typeof x?.name!=='string'||typeof x.figure!=='string')||!Number.isInteger(data.level)||data.level<1||data.level>5)return null;
- // Invitations and saves made before this option have hints enabled.
+ // Old v1 invitations/saves may have only the global showTargets toggle.
  if(data.showTargets!==undefined&&typeof data.showTargets!=='boolean')return null;
+ if(data.aidLevels!==undefined&&!validAidLevels(data.aidLevels))return null;
+ const aidLevels=defaultAidLevels(data);
  const game=replay(data.moves);
  if(!game)return null;
  const pending=data.pending||'';
  if(pending&&(data.mode!=='remote'||!data.moves.length||pending!==pack(data.match,data.moves.slice(0,-1),data.moves.at(-1))||game.turn()===data.side))return null;
- return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,showTargets:data.showTargets??true,moves:data.moves.slice(),pending}};
+ return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,aidLevels,showTargets:aidLevels.every(n=>n>=2),moves:data.moves.slice(),pending}};
 }
 const pieceOrder=['k','q','r','b','n','p'];
 function roster(chess,side){
@@ -39,7 +65,7 @@ function blackAtBottom(game,chess,override){
  // There is no next turn after the result, so keep the last mover at the bottom.
  return (chess.isGameOver()?chess.turn()==='w':chess.turn()==='b');
 }
-const api={roster,moveLog,blackAtBottom,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
+const api={roster,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
  describe:(s,t)=>s.players.map((p,i)=>p.name||t(i?'Schwarz':'Weiß')).join(' · '),openLink:id=>'schach.html#save='+id};
 root.Schach=api;
 if(typeof module!=='undefined')module.exports=api;

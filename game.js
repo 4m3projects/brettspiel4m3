@@ -52,16 +52,28 @@ function readProfile(){
   return old;
  }catch{return cleanProfile();}
 }
-let myProfile=readProfile(),setupRefresh=[];
-const setupNames=[],setupFigures=[];
+let myProfile=readProfile(),setupRefresh=[],setupProfileRows=[];
+const setupNames=[],setupFigures=[],setupProfileChoices=[];
 function refreshLocalDefaults(){
  if(state)return;
- const players=localPlayers.read();
- setupRefresh.forEach((apply,i)=>apply(localPlayers.defaults(players,i,myProfile)));
+ const numbered=localPlayers.read(),localHumans=+$('cpus').value===0;
+ const options=localHumans?localPlayers.profileOptions(myProfile):[];
+ // An explicit choice takes that identity out of the automatic rotation for
+ // the other seats. Changing one seat need not relabel an already chosen one.
+ const reserved=new Set(setupProfileChoices.slice(0,setupRefresh.length).filter(Boolean));
+ const automatic=options.filter(p=>!reserved.has(p.id));
+ setupProfileRows=setupRefresh.map((_,i)=>{
+  const fallback=localPlayers.defaults(numbered,i,myProfile),choice=setupProfileChoices[i];
+  return (choice===undefined?automatic.shift():options.find(p=>p.id===choice))||{id:'',...fallback};
+ });
+ setupRefresh.forEach((apply,i)=>{
+  const used=new Set(setupProfileRows.filter((_,seat)=>i!==seat).map(p=>p.id).filter(Boolean));
+  apply(setupProfileRows[i],options.filter(p=>!used.has(p.id)),options.length>0);
+ });
 }
 function adoptProfile(next){myProfile=next;refreshLocalDefaults();}
 function reloadLocalDefaults(){adoptProfile(readProfile());}
-window.addEventListener('storage',e=>{if(e.key===null||[localPlayers.key,profileKey].includes(e.key))reloadLocalDefaults();});
+window.addEventListener('storage',e=>{if(e.key===null||[localPlayers.key,localPlayers.profilesKey,profileKey].includes(e.key))reloadLocalDefaults();});
 window.addEventListener('focus',reloadLocalDefaults);
 window.addEventListener('pageshow',reloadLocalDefaults);
 const profileQrCode=profile=>'SMP1:'+enc([profile.name||profileName(figureName(profile.figure)),profile.figure]);
@@ -261,17 +273,33 @@ function openFigurePicker(index,launcher,onPick,onBack){
  close.before(plain);
  draw();category.focus({preventScroll:true});
 }
+let activeProfileCard=null;
+function revealLocalProfile(card){
+ if(activeProfileCard&&activeProfileCard!==card)activeProfileCard.querySelector('.local-profile-select').hidden=true;
+ activeProfileCard=card;
+ const select=card?.querySelector('.local-profile-select');
+ if(select)select.hidden=select.dataset.available!=='true';
+}
+function dismissLocalProfile(event){
+ if(!activeProfileCard)return;
+ const name=activeProfileCard.querySelector('.local-profile-name');
+ const select=activeProfileCard.querySelector('.local-profile-select');
+ if(event.target!==name&&!select.contains(event.target))revealLocalProfile(null);
+}
+document.addEventListener('click',dismissLocalProfile);
+document.addEventListener('focusin',dismissLocalProfile);
 function setupRows(preserve=true){
  const before=preserve?[...$('names').querySelectorAll('input')].map(n=>n.value):[];
  const count=+$('count').value, prev=Math.min(+$('cpus').value,count-1);
  $('cpus').replaceChildren(...Array.from({length:count},(_,i)=>new Option(String(i),String(i))));
  $('cpus').value=String(preserve?prev:0);
+ revealLocalProfile(null);
  $('names').replaceChildren();$('names').dataset.count=String(count);setupRefresh=[];
  for(let i=0;i<count;i++){
   const human=i<count-(+$('cpus').value);
   const label=el('label',t(human?'Spieler {0}':'Computer {0}',i+1));
   const row=el('span',null,'name-row'), name=el('input'),color=el('input');
-  name.maxLength=26;name.placeholder=label.textContent;name.value=setupNames[i]??'';
+  name.className='local-profile-name';name.maxLength=26;name.placeholder=label.textContent;name.value=setupNames[i]??'';
   name.oninput=()=>{setupNames[i]=name.value;};
   let applyFigure=()=>{};
   color.type='color';color.value=before[i*2+1]||colors[$('board-kind').value==='classic'&&count===2&&i===1?2:i];color.setAttribute('aria-label',t('Farbe für Platz {0}',i+1));
@@ -304,10 +332,38 @@ function setupRows(preserve=true){
    }
    card.append(actions);
   }
+  const profileSelect=el('select',null,'local-profile-select');
+  profileSelect.hidden=true;
+  profileSelect.setAttribute('aria-label',t('Gespeichertes Profil für Platz {0}',i+1));
+  profileSelect.onchange=()=>{
+   setupProfileRows.forEach((profile,seat)=>{
+    if(seat!==i&&setupProfileChoices[seat]===undefined)setupProfileChoices[seat]=profile.id;
+   });
+   setupProfileChoices[i]=profileSelect.value;
+   setupNames[i]=setupFigures[i]=undefined;
+   refreshLocalDefaults();
+  };
+  if(human){
+   const anchor=el('div',null,'local-profile-anchor');
+   anchor.append(profileSelect);label.after(anchor);
+   name.addEventListener('focus',()=>revealLocalProfile(card));
+   name.addEventListener('click',()=>revealLocalProfile(card));
+  }
   $('names').append(card);
-  setupRefresh.push(defaults=>{
+  let profileItems='';
+  setupRefresh.push((defaults,options,hasProfiles)=>{
    if(setupNames[i]===undefined)name.value=human?defaults.name:'';
    if(setupFigures[i]===undefined)applyFigure(human?defaults.figure:'');
+   profileSelect.dataset.available=String(human&&hasProfiles);
+   profileSelect.hidden=activeProfileCard!==card||!hasProfiles;
+   if(!human||!hasProfiles)return;
+   const items=JSON.stringify(options);
+   if(items!==profileItems){
+    profileItems=items;
+    profileSelect.replaceChildren(new Option(t('Platzvorgabe'),''),...options.map(profile=>
+     new Option(profile.id===localPlayers.selfId?t('Mein Profil')+(profile.name?' · '+profile.name:''):profile.name,profile.id)));
+   }
+   profileSelect.value=defaults.id;
   });
  }
  // Rebuilding controls during language/layout changes should not swap out the
@@ -320,11 +376,20 @@ function start(remote=false){
  const count=+$('count').value,cpuCount=+$('cpus').value, humans=count-cpuCount;
  if(remote&&humans<2)return;
  const fields=[...$('names').querySelectorAll('input')];
- const ids=[...$('names').querySelectorAll('.figure-picker')].map(b=>validFigure(b.dataset.figure)?b.dataset.figure:'');
+ const catalogPickers=[...$('names').querySelectorAll('.figure-picker')];
+ const numbered=localPlayers.read(),namedLocal=!remote&&!cpuCount;
+ const pickName=i=>namedLocal?fields[i*2].value:
+  setupNames[i]??(i<humans?localPlayers.defaults(numbered,i,myProfile).name:'');
+ const pickFigure=i=>{
+  const id=namedLocal?catalogPickers[i]?.dataset.figure:
+   setupFigures[i]??(i<humans?localPlayers.defaults(numbered,i,myProfile).figure:'');
+  return id&&validFigure(id)?id:'';
+ };
+ const ids=Array.from({length:count},(_,i)=>pickFigure(i));
  const kind=$('board-kind').value;
  const seats=kind==='classic'&&count===2?[0,2]:Array.from({length:count},(_,i)=>i);
  config={id:randomId(),rule:document.querySelector('[name=rule]:checked').value,level:+$('level').value,
-  players:seats.map((seat,i)=>({seat,name:profileName(fields[i*2].value)||profileName(figureName(ids[i]))||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
+  players:seats.map((seat,i)=>({seat,name:profileName(pickName(i))||profileName(figureName(ids[i]))||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
  if(ids.some(Boolean))config.figures=ids;
  if(kind!=='classic')config.board=kind;
  if(+$('piece-count').value!==4)config.pieces=+$('piece-count').value;
@@ -332,11 +397,14 @@ function start(remote=false){
  if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
  if($('quick-exit').checked)config.quick=true;
  const initial=R.initial(config);
- if(!remote&&!cpuCount)localPlayers.remember(seats.map((_,i)=>({
-  name:fields[i*2].value,
-  figure:setupFigures[i]!==undefined||ids[i]?ids[i]??'':undefined
- })),OFFLINE);
- setupNames.length=setupFigures.length=0;
+ // Named identities are only for this match; never duplicate them into the
+ // numbered fallback, otherwise a later invitation would inherit them.
+ if(namedLocal&&setupProfileRows.some(p=>!p.id))localPlayers.remember(seats.map((_,i)=>
+  setupProfileRows[i]?.id?localPlayers.clean(numbered[i]):{
+   name:fields[i*2].value,
+   figure:setupFigures[i]!==undefined||ids[i]?ids[i]??'':undefined
+  }),OFFLINE);
+ setupNames.length=setupFigures.length=setupProfileChoices.length=0;
  diceMask=0;selected=null;archiveId=null;state=initial;journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }

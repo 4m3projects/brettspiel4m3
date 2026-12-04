@@ -21,8 +21,11 @@ const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1';
 const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
 let revision=0;
 let sound=read(soundKey)!=='off',audio=null;
-const setupFigure=['',''],setupNames=[],chosenFigures=[];
-let chess=null,game=null,archive=null,selected='',viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
+const setupFigure=['',''],setupNames=[],chosenFigures=[],selectedProfiles=[],appliedProfiles=[];
+const sideIds=['w','b'];
+let editingProfileSeat=-1,hasProfileOptions=false;
+let chess=null,game=null,archive=null,selected='',captureChoice=null,viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
+let coachRequest=null,coachMove=null,coachFailed=false;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
 function open(title,...body){
@@ -34,16 +37,76 @@ function open(title,...body){
  dialogBody.scrollTop=0;dialog.querySelector('button').focus({preventScroll:true});
 }
 dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopScanner=null;if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
-const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level'),setupTargets=$('chess-show-targets');
-try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';if(typeof p?.showTargets==='boolean')setupTargets.checked=p.showTargets;}catch{}
+const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level');
+const setupAids=['w','b'].map(c=>$('chess-aid-'+c));
+const aidNames=['Aus','Freie Zielfelder','Auch Schlagziele','Alle Schlagzüge','Figurenwerte','Zugvorschlag'];
+const aidHelp=[
+ 'Keine Zughinweise. Die normalen Schachregeln gelten weiterhin.',
+ 'Zeigt die freien Felder, auf die die ausgewählte Figur legal ziehen darf. Schlagen bleibt möglich, wird aber noch nicht markiert.',
+ 'Markiert nun auch Schlagzüge der ausgewählten Figur, einschließlich en passant.',
+ 'Listet zusätzlich alle legalen Schlagzüge der Person am Zug. Wähle eine eigene Figur neben dem Schlagziel und bestätige erst dann den Zug.',
+ 'Zeigt zusätzlich die ungefähren Materialwerte: Bauer 1, Springer und Läufer 3, Turm 5, Dame 9. Der König hat keinen Tauschwert. Das sind keine Spielpunkte.',
+ 'Auf Wunsch sucht der Computer einen legalen Vorschlag. Du entscheidest selbst, ob du ihn spielst. Die Suche läuft auf diesem Gerät und findet nicht immer den besten Zug.'
+];
+function aidOptions(values){
+ setupAids.forEach((select,i)=>{
+  select.replaceChildren(...aidNames.map((name,n)=>new Option(n+' · '+t(name),String(n))));
+  select.value=String(values[i]);
+ });
+}
+function showAidHelp(c){
+ const list=el('ol',null,'chess-aid-help');
+ list.start=0;
+ for(const [i,name] of aidNames.entries()){
+  const li=el('li');li.append(el('strong',t(name)),el('p',t(aidHelp[i])));list.append(li);
+ }
+ const blocks=[el('p',t('Jede Stufe enthält die Hilfen der niedrigeren Stufen. Die Auswahl für Weiß und Schwarz bleibt bis zum Ende der Partie fest.')),list];
+ if(!offline){
+  const source=el('a',t('Quelle zu den Materialwerten: US Chess'));
+  source.href='https://new.uschess.org/sites/default/files/media/documents/2018-stlcc-curriculum-lesson3-2.pdf#page=2';
+  source.target='_blank';source.rel='noopener';blocks.push(source);
+ }
+ open(t('Lernstufen für {0}',color(c)),...blocks);
+}
+for(const c of ['w','b'])$('chess-aid-help-'+c).onclick=()=>showAidHelp(c);
+let initialAids=[2,2];
+try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';initialAids=R.defaultAidLevels(p);}catch{}
+aidOptions(initialAids);
 if(offline)$('chess-download').hidden=true;
-const names=()=>['w','b'].map(c=>$('chess-name-'+c));
-names().forEach((input,i)=>input.addEventListener('input',()=>{setupNames[i]=input.value;}));
+const names=()=>sideIds.map(c=>$('chess-name-'+c));
+function pinProfile(i){
+ if(mode.value==='local'&&selectedProfiles[i]===undefined&&appliedProfiles[i])selectedProfiles[i]=appliedProfiles[i];
+}
+const editorFor=i=>$('chess-name-editor-'+sideIds[i]);
+function showProfilePickers(){
+ sideIds.forEach((c,i)=>{$('chess-local-profile-row-'+c).hidden=mode.value!=='local'||!hasProfileOptions||editingProfileSeat!==i;});
+}
+function finishProfileEdit(e){
+ if(editingProfileSeat>=0&&!editorFor(editingProfileSeat).contains(e.target)){
+  editingProfileSeat=-1;showProfilePickers();
+ }
+}
+document.addEventListener('pointerdown',finishProfileEdit,true);
+document.addEventListener('focusin',finishProfileEdit,true);
+names().forEach((input,i)=>{
+ const startEdit=()=>{editingProfileSeat=i;showProfilePickers();};
+ input.addEventListener('focus',startEdit);
+ input.addEventListener('click',startEdit);
+ input.addEventListener('input',()=>{pinProfile(i);setupNames[i]=input.value;});
+});
+for(const [i,c] of sideIds.entries())$('chess-local-profile-'+c).onchange=e=>{
+ const value=e.target.value;
+ if(value&&appliedProfiles.some((id,j)=>i!==j&&id===value)){refreshSetup();return;}
+ selectedProfiles[i]=value;
+ setupNames[i]=value?undefined:'';
+ chosenFigures[i]=value?undefined:'';
+ refreshSetup();
+};
 function refreshLocalDefaults(){
  if(!game)refreshSetup();
 }
 window.addEventListener('storage',e=>{
- if(e.key===null||[localPlayers.key,'4m3-player-profile-v1','4m3-schlag-profile-v1','4m3-schlag-offline-profile-v1'].includes(e.key))refreshLocalDefaults();
+ if(e.key===null||[localPlayers.key,localPlayers.profilesKey,'4m3-player-profile-v1','4m3-schlag-profile-v1','4m3-schlag-offline-profile-v1'].includes(e.key))refreshLocalDefaults();
 });
 window.addEventListener('focus',refreshLocalDefaults);
 window.addEventListener('pageshow',refreshLocalDefaults);
@@ -51,18 +114,41 @@ function refreshSetup(){
  $('chess-cpu').hidden=mode.value!=='cpu';
  $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
- const nameInputs=names(),p=profile(),roster=localPlayers.read();
- ['w','b'].forEach((c,i)=>{
-  const pick=$('chess-figure-'+c);
-  const isComputer=mode.value==='cpu'&&i!==human;
-  const defaults=mode.value==='cpu'?localPlayers.clean(i===human?p:{}):localPlayers.defaults(roster,i,p);
-  if(setupNames[i]===undefined)nameInputs[i].value=defaults.name;
-  setupFigure[i]=offline?'':chosenFigures[i]??defaults.figure;
+ const nameInputs=names(),p=profile(),roster=localPlayers.read(),isLocal=mode.value==='local';
+ const options=isLocal?localPlayers.profileOptions(p):[];
+ hasProfileOptions=options.length>0;
+ const hasNamedProfiles=options.some(x=>x.id!==localPlayers.selfId);
+ const available=new Map(options.map(x=>[x.id,x]));
+ const planned=[null,null],used=new Set();
+ const assign=(i,person)=>{if(person&&!used.has(person.id)){planned[i]=person;used.add(person.id);}};
+ // Explicit choices win; retain each untouched seat's ranked default where possible.
+ sideIds.forEach((_,i)=>assign(i,available.get(selectedProfiles[i])));
+ if(hasNamedProfiles){
+  sideIds.forEach((_,i)=>{if(!planned[i]&&selectedProfiles[i]!=='')assign(i,options[i]);});
+  sideIds.forEach((_,i)=>{if(!planned[i]&&selectedProfiles[i]!=='')assign(i,options.find(x=>!used.has(x.id)));});
+ }
+ sideIds.forEach((c,i)=>{
+  const pick=$('chess-figure-'+c),person=planned[i],select=$('chess-local-profile-'+c);
+  const isComputer=!isLocal&&i!==human;
+  appliedProfiles[i]=person?.id||'';
+  if(hasProfileOptions){
+   const rows=options.filter(x=>x.id===person?.id||!used.has(x.id));
+   const menu=[{id:'',name:t('Name frei eingeben')},...rows.map(x=>({id:x.id,name:x.name||t('Mein Profil')}))];
+   const signature=JSON.stringify(menu);
+   if(select.dataset.options!==signature){select.replaceChildren(...menu.map(x=>new Option(x.name,x.id)));select.dataset.options=signature;}
+   select.value=person?.id||'';
+  }
+  let fallback=localPlayers.defaults(roster,i,p);
+  if(selectedProfiles[i]===''||planned.some(x=>x&&x.name===fallback.name&&x.figure===fallback.figure))fallback={};
+  const defaults=isLocal?(person||fallback):localPlayers.clean(i===human?p:{});
+  if(setupNames[i]===undefined)nameInputs[i].value=defaults.name||'';
+  setupFigure[i]=offline?'':(chosenFigures[i]??defaults.figure??'');
   nameInputs[i].disabled=isComputer;nameInputs[i].placeholder=t(isComputer?'Computer':c==='w'?'Weiß':'Schwarz');
   pick.hidden=offline||isComputer||!Object.keys(figures).length;
   pick.textContent=figureLabel(setupFigure[i])||t('Profilfigur auswählen');
   pick.onclick=()=>figurePicker(i);
  });
+ showProfilePickers();
 
 }
 function figurePicker(i){
@@ -83,7 +169,7 @@ function figurePicker(i){
    b.setAttribute('aria-pressed',String(current===id));return b;
   }));
  }
- const choose=id=>{chosenFigures[i]=id;refreshSetup();dialog.close();};
+ const choose=id=>{pinProfile(i);chosenFigures[i]=id;refreshSetup();dialog.close();};
  const clear=btn(t('Nur Farbe'),()=>choose(''));clear.className='figure-clear figure-clear-head';
  clear.setAttribute('aria-pressed',String(!current));
  for(const [entries,isType,label] of [[groups,false,'Kategorie'],[types,true,'Figurentyp']]){
@@ -105,10 +191,10 @@ function figurePicker(i){
 }
 const id=()=>D?.randomId()||Math.random().toString(36).slice(2);
 function begin(snapshot,restore=null,restoredRevision=0,restoredView=null){
- cancelComputer();
+ cancelComputer();stopCoach();
  const v=R.validate(snapshot);
  if(!v)return false;
- chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';viewOverride=restoredView;squareFocus=R.blackAtBottom(game,chess,viewOverride)?'e7':'e2';
+ chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';captureChoice=null;viewOverride=restoredView;squareFocus=R.blackAtBottom(game,chess,viewOverride)?'e7':'e2';
  $('chess-setup').hidden=true;$('chess-play').hidden=false;$('part-actions').hidden=false;$('chess-tray').hidden=false;
  globalThis.ChessView.home(2);
  $('chess-game-status').textContent='';
@@ -117,8 +203,13 @@ function begin(snapshot,restore=null,restoredRevision=0,restoredView=null){
 }
 function buildConfig(remoteSide){
  const side=remoteSide||(mode.value==='cpu'?$('chess-cpu-side').value:'w'),gameMode=remoteSide?'remote':mode.value;
- return {version:1,mode:gameMode,side,match:id(),level:Number(level.value),showTargets:setupTargets.checked,players:names().map((n,i)=>{
+ return {version:1,mode:gameMode,side,match:id(),level:Number(level.value),aidLevels:setupAids.map(s=>Number(s.value)),players:names().map((n,i)=>{
   const c=i?'b':'w',cpu=gameMode==='cpu'&&c!==side;
+  if(remoteSide){
+   // The ranked local roster is never added to a remote invitation implicitly.
+   const own=side===c?localPlayers.clean(profile()):{name:'',figure:''};
+   return {name:R.string(setupNames[i]??own.name),figure:offline?'':(chosenFigures[i]??own.figure)};
+  }
   return {name:cpu?'':R.string(n.value),figure:cpu?'':setupFigure[i]};
  }),moves:[],pending:''};
 }
@@ -139,13 +230,17 @@ function inviteLink(){
  const link=new URL(canonical);link.searchParams.set('lang',I.lang);link.hash='chess='+payload;return link.href;
 }
 function notice(msg){$('chess-game-status').textContent=msg;}
-function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value,showTargets:setupTargets.checked}));}
-for(const input of [mode,styles,level,$('chess-cpu-side'),setupTargets])input.onchange=()=>{configSave();refreshSetup();};
+function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value,aidLevels:setupAids.map(s=>Number(s.value))}));}
+for(const input of [mode,styles,level,$('chess-cpu-side'),...setupAids])input.onchange=()=>{configSave();refreshSetup();};
 function beginSetup(remoteSide){
  const next=buildConfig(remoteSide);
  if(!begin(next))return false;
- if(next.mode==='local')localPlayers.remember(next.players,offline);
- setupNames.length=chosenFigures.length=0;
+ if(next.mode==='local'&&appliedProfiles.some(id=>!id)){
+  const old=localPlayers.read();
+  localPlayers.remember(next.players.map((player,i)=>appliedProfiles[i]?old[i]||{}:player),offline);
+ }
+ editingProfileSeat=-1;
+ setupNames.length=chosenFigures.length=selectedProfiles.length=0;
  return true;
 }
 $('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);beginSetup();};
@@ -158,10 +253,12 @@ $('chess-multiplayer').onclick=()=>{
  open(t('Auf mehreren Geräten'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
 };
 function canPlay(){return !!game&&!thinking&&!chess.isGameOver()&&!game.pending&&(game.mode==='local'||chess.turn()===game.side);}
+function activeAid(){return canPlay()?game.aidLevels[chess.turn()==='w'?0:1]:0;}
 function apply(move,remote=false,cpu=false){
  if(!game||chess.isGameOver()||(!remote&&!cpu&&!canPlay()))return false;
  const prefix=game.moves.slice();
  try{chess.move(R.toMove(move));}catch{return false;}
+ stopCoach();captureChoice=null;
  game.moves.push(move);if(game.mode==='remote'&&!remote)game.pending=R.pack(game.match,prefix,move);
  selected='';squareFocus=move.slice(2,4);notice('');playSound();
  if(game.mode==='local')viewOverride=null;
@@ -169,21 +266,23 @@ function apply(move,remote=false,cpu=false){
  if(game.pending&&!remote)showPending();
  return true;
 }
+function playChoices(matching){
+ if(!matching.length)return false;
+ if(matching.length===1)return apply(matching[0].lan);
+ const options=el('div',null,'actions');
+ for(const item of matching)options.append(btn(t(pieceNames[item.promotion]),()=>{dialog.close();apply(item.lan);}));
+ open(t('Bauernumwandlung'),el('p',t('Wähle die neue Figur.')),options);
+ return true;
+}
 function playSquare(s){
  if(!canPlay())return;
  const matching=selected?chess.moves({square:selected,verbose:true}).filter(x=>x.to===s):[];
- if(matching.length){
-  if(matching.length===1){apply(matching[0].lan);return;}
-  const options=el('div',null,'actions');
-  for(const item of matching)options.append(btn(t(pieceNames[item.promotion]),()=>{dialog.close();apply(item.lan);}));
-  open(t('Bauernumwandlung'),el('p',t('Wähle die neue Figur.')),options);return;
- }
- selectPiece(s,true);
+ if(!playChoices(matching))selectPiece(s,true);
 }
 function selectPiece(s,focus=false){
  if(!canPlay())return;
  selected=chess.get(s)?.color===chess.turn()&&selected!==s?s:'';
- squareFocus=s;renderBoard(focus);refreshPicker();refreshConfirm();
+ captureChoice=null;squareFocus=s;renderBoard(focus);refreshPicker();refreshCaptureAids();refreshConfirm();
 }
 function pieceGlyph(p){
  if(styles.value!=='letters')return pieces[p];
@@ -198,14 +297,17 @@ function refreshPicker(){
  row.hidden=!canPlay();
  if(row.hidden)return;
  const groups=R.roster(chess,active);
- const key=I.lang+':'+styles.value+':'+active+':'+groups.map(g=>g.type+g.squares.join('')).join(',');
+ const material=activeAid()>=4;
+ const key=I.lang+':'+styles.value+':'+active+':'+material+':'+groups.map(g=>g.type+g.squares.join('')).join(',');
  if(row.dataset.roster!==key){
   const focused=row.contains(document.activeElement);
   const items=groups.flatMap(g=>g.squares.map(square=>{
    const b=btn('',()=>selectPiece(square));
    b.dataset.pickSquare=square;
-   b.setAttribute('aria-label',t(pieceNames[g.type])+' · '+square);
-   b.append(pieceIcon(g.type,active),el('span',square));return b;
+   b.setAttribute('aria-label',t(pieceNames[g.type])+' · '+square+(material?' · '+materialLabel(g.type):''));
+   b.append(pieceIcon(g.type,active),el('span',square));
+   if(material)b.append(materialChip(g.type));
+   return b;
   }));
   row.replaceChildren(...items);row.dataset.roster=key;
   if(row.dataset.side!==active)row.scrollLeft=0;
@@ -222,29 +324,81 @@ function refreshPicker(){
   }
  }
 }
+function materialLabel(type){
+ const value=R.materialValues[type];
+ return value===null?t('Kein Tauschwert'):t('Materialrichtwert: {0}',value);
+}
+function materialChip(type){
+ const chip=el('small',String(R.materialValues[type]??'–'),'chess-material');
+ chip.title=materialLabel(type);chip.setAttribute('aria-hidden','true');return chip;
+}
+function refreshCaptureAids(){
+ const box=$('chess-capture-aids'),list=$('chess-capture-list'),aid=activeAid();
+ if(aid<3){box.hidden=true;list.replaceChildren();delete list.dataset.position;return;}
+ const position=[chess.fen(),I.lang,styles.value,aid].join('|');
+ if(list.dataset.position!==position){
+  const groups=R.captureGroups(chess),myColor=chess.turn();
+  const total=groups.reduce((n,g)=>n+g.routes.length,0);
+  list.dataset.position=position;box.hidden=total===0;
+  $('chess-capture-summary').textContent=t('Schlagzüge ({0})',total);
+  list.replaceChildren(...groups.map(({square,type,routes})=>{
+   const row=el('li'),target=el('span',null,'chess-capture-target');
+   target.append(pieceIcon(type,opposite(myColor)),el('span',square));
+   target.title=t('Schlagziel: {0} auf {1}',t(pieceNames[type]),square)+(aid>=4?' · '+materialLabel(type):'');
+   const label=el('span',target.title,'chess-sr');target.append(label);
+   if(aid>=4)target.append(materialChip(type));
+   row.append(target);
+   const actions=el('div',null,'chess-capture-routes');
+   for(const route of routes){
+    const special=route.to!==square;
+    const b=btn('',()=>{
+     if(activeAid()<3)return;
+     selected=route.from;squareFocus=route.to;captureChoice=route;
+     renderBoard();refreshPicker();refreshCaptureAids();refreshConfirm();
+    });
+    b.dataset.capture=route.from+route.to;
+    b.setAttribute('aria-label',t('{0} von {1} nach {2} auswählen',t(pieceNames[route.piece]),route.from,route.to)+(special?' · '+t('En passant'):''));
+    b.append(pieceIcon(route.piece,myColor),el('span',special?route.from+' → '+route.to:route.from));
+    if(aid>=4)b.append(materialChip(route.piece));
+    actions.append(b);
+   }
+   row.append(actions);return row;
+  }));
+ }
+ for(const b of list.querySelectorAll('button[data-capture]'))b.setAttribute('aria-pressed',String(!!captureChoice&&b.dataset.capture===captureChoice.from+captureChoice.to));
+}
 function refreshConfirm(){
- const button=$('chess-confirm');
- const legal=game.showTargets&&selected&&canPlay()?chess.moves({square:selected,verbose:true}):[];
- const move=legal.length===1?legal[0]:legal.filter(m=>m.to===squareFocus).length===1?legal.find(m=>m.to===squareFocus):null;
- button.hidden=!move;
- button.onclick=move?()=>apply(move.lan):null;
+ const button=$('chess-confirm'),aid=activeAid();
+ const candidates=aid&&selected?R.hintedMoves(chess.moves({square:selected,verbose:true}),aid):[];
+ const to=captureChoice?.from===selected?captureChoice.to:squareFocus;
+ const explicit=candidates.filter(m=>m.to===to);
+ const sameSquare=candidates.every(m=>m.to===candidates[0]?.to);
+ const matches=explicit.length?explicit:sameSquare?candidates:[];
+ button.hidden=!matches.length;
+ button.onclick=matches.length?()=>playChoices(matches):null;
 }
 function renderBoard(focus=false){
  const board=$('chess-board'),flipped=R.blackAtBottom(game,chess,viewOverride),all=flipped?'hgfedcba':'abcdefgh',rank=flipped?'12345678':'87654321';
- const moves=selected?chess.moves({square:selected,verbose:true}):[],last=game.moves.at(-1)||'';
+ const aid=activeAid(),moves=selected?chess.moves({square:selected,verbose:true}):[];
+ const viewer=game.mode==='local'?chess.turn():game.side;
+ const sideAid=game.aidLevels[viewer==='w'?0:1],last=sideAid?game.moves.at(-1)||'':'';
  const legal=new Map(moves.map(m=>[m.to,m]));
- const enPassantVictims=game.showTargets?new Set(moves.filter(m=>m.flags.includes('e')).map(m=>m.to[0]+m.from[1])):new Set();
+ const visible=new Map(R.hintedMoves(moves,aid).map(m=>[m.to,m]));
+ const enPassantVictims=aid>=2?new Set(moves.filter(m=>m.flags.includes('e')).map(R.victimSquare)):new Set();
  const output=[];
  board.toggleAttribute('data-black-at-bottom',flipped);
  for(let y=0;y<8;y++){
   const row=el('div',null,'chess-rank');row.setAttribute('role','row');
   for(let x=0;x<8;x++){
    const s=all[x]+rank[y],p=chess.get(s),b=btn('',()=>playSquare(s));
-   const destination=game.showTargets?legal.get(s):null,victim=enPassantVictims.has(s);
+   const destination=visible.get(s),victim=enPassantVictims.has(s);
+   const chosen=aid>=3&&captureChoice?.to===s;
+   const proposal=aid===5&&coachMove?(coachMove.slice(0,2)===s?'coach-from':coachMove.slice(2,4)===s?'coach-to':''):'';
+
    b.className='chess-square'+((x+y)%2?' dark':'')+(last&&(last.slice(0,2)===s||last.slice(2,4)===s)?' last':'')+
-    (destination?' target'+(destination.captured?' capture':''):'')+(victim?' capture-victim':'');
+    (destination?' target'+(destination.captured?' capture':''):'')+(victim?' capture-victim':'')+(chosen?' chess-target-selected':'')+(proposal?' '+proposal:'');
    b.dataset.square=s;b.toggleAttribute('data-legal-destination',legal.has(s));b.setAttribute('role','gridcell');b.setAttribute('aria-selected',String(s===selected));
-   b.setAttribute('aria-label',s+(p?' · '+color(p.color)+' · '+t(pieceNames[p.type]):'')+(destination?' · '+t(destination.captured?'Schlagziel':'Mögliches Zielfeld'):victim?' · '+t('En passant schlagbar'):''));
+   b.setAttribute('aria-label',s+(p?' · '+color(p.color)+' · '+t(pieceNames[p.type]):'')+(destination?' · '+t(destination.captured?'Schlagziel':'Mögliches Zielfeld'):victim?' · '+t('En passant schlagbar'):'')+(proposal?' · '+t(proposal==='coach-from'?'Vorschlag: Startfeld':'Vorschlag: Zielfeld'):''));
    b.tabIndex=s===squareFocus?0:-1;
    if(p){b.dataset.piece=p.type;b.dataset.color=p.color;const glyph=el('span',pieceGlyph(p.type),'chess-piece'+(p.color==='w'?' white':''));glyph.setAttribute('aria-hidden','true');b.append(glyph);}
    if(y===7||x===0){const coord=el('small',(x===0?rank[y]:'')+(y===7?all[x]:''),'chess-coord');coord.setAttribute('aria-hidden','true');b.append(coord);}
@@ -300,8 +454,47 @@ function render(){
   $('chess-send').replaceChildren(el('strong',t('Dein Zugcode')),el('p',game.pending),copy,qr,btn(t('✓ Gesendet'),finishSharing));
  }
  renderBoard($('chess-board').contains(document.activeElement));
- refreshPicker();refreshConfirm();
+ refreshPicker();refreshCaptureAids();refreshConfirm();refreshCoach();
 }
+function newEngineWorker(){
+ const js=$('chess-vendor').textContent+'\n'+$('chess-engine').textContent+'\nonmessage=e=>{const c=new globalThis.BoardChess(e.data.fen);postMessage(globalThis.SchachEngine.choose(c,e.data.level));};';
+ const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
+ try{return new Worker(url);}finally{URL.revokeObjectURL(url);}
+}
+function stopCoach(){
+ if(coachRequest){clearTimeout(coachRequest.timer);coachRequest.worker?.terminate();}
+ coachRequest=null;coachMove=null;coachFailed=false;
+}
+function refreshCoach(){
+ const panel=$('chess-coach'),status=$('chess-coach-status'),button=$('chess-coach-start');
+ panel.hidden=activeAid()!==5;
+ button.disabled=!!coachRequest;
+ if(panel.hidden){status.textContent='';return;}
+ status.textContent=coachRequest?t('Zug wird gesucht …'):coachFailed?t('Gerade ist kein Zugvorschlag verfügbar.'):
+  coachMove?t('Vorschlag: {0} → {1}',coachMove.slice(0,2),coachMove.slice(2,4))+(coachMove[4]?' · '+t('Umwandlung: {0}',t(pieceNames[coachMove[4]])):''):'';
+}
+$('chess-coach-start').onclick=()=>{
+ if(activeAid()!==5||coachRequest)return;
+ stopCoach();
+ const request={game,fen:chess.fen(),turn:chess.turn(),worker:null,timer:null};
+ coachRequest=request;renderBoard();refreshCoach();
+ const receive=value=>{
+  if(coachRequest!==request)return;
+  const valid=game===request.game&&activeAid()===5&&chess.turn()===request.turn&&chess.fen()===request.fen;
+  stopCoach();
+  if(!valid){refreshCoach();return;}
+  if(typeof value==='string'&&R.fields.test(value)&&chess.moves({square:value.slice(0,2),verbose:true}).some(m=>m.lan===value))coachMove=value;
+  else coachFailed=true;
+  renderBoard($('chess-board').contains(document.activeElement));refreshCoach();
+ };
+ try{
+  request.worker=newEngineWorker();
+  request.worker.onmessage=e=>receive(e.data?.move);
+  request.worker.onerror=()=>receive(null);
+  request.timer=setTimeout(()=>receive(null),2500);
+  request.worker.postMessage({fen:request.fen,level:5});
+ }catch{receive(null);}
+};
 function cancelComputer(){clearTimeout(workerTimer);if(worker)worker.terminate();worker=null;thinking=false;}
 function queueComputer(){
  if(!game||game.mode!=='cpu'||chess.turn()===game.side||chess.isGameOver()||thinking)return;
@@ -309,16 +502,14 @@ function queueComputer(){
  thinking=true;render();
  const go=move=>{if(!thinking)return;cancelComputer();if(!apply(move,false,true))apply(fallback,false,true);};
  try{
-  const js=$('chess-vendor').textContent+'\n'+$('chess-engine').textContent+'\nonmessage=e=>{const c=new globalThis.BoardChess(e.data.fen);postMessage(globalThis.SchachEngine.choose(c,e.data.level));};';
-  const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
-  worker=new Worker(url);URL.revokeObjectURL(url);
+  worker=newEngineWorker();
   worker.onmessage=e=>go(e.data?.move||fallback);worker.onerror=()=>go(fallback);
   worker.postMessage({fen:chess.fen(),level:game.level});workerTimer=setTimeout(()=>go(fallback),2400);
  }catch{workerTimer=setTimeout(()=>go(fallback),90);}
 }
 $('chess-undo').onclick=()=>{
  if(!game||game.mode==='remote'||!game.moves.length)return;
- cancelComputer();
+ cancelComputer();stopCoach();captureChoice=null;
  do{game.moves.pop();chess.undo();}while(game.mode==='cpu'&&game.moves.length&&chess.turn()!==game.side);
  selected='';if(game.mode==='local')viewOverride=null;
  persist();render();queueComputer();
@@ -355,7 +546,7 @@ $('chess-flip').onclick=()=>{viewOverride=!R.blackAtBottom(game,chess,viewOverri
 $('chess-rematch').onclick=()=>begin({...game,match:id(),moves:[],pending:''});
 $('chess-end').onclick=()=>{
  const end=btn(t('Zurück zur Auswahl'),()=>{
-  cancelComputer();put(resumeKey,'');history.replaceState(null,'',location.pathname+location.search);
+  cancelComputer();stopCoach();put(resumeKey,'');history.replaceState(null,'',location.pathname+location.search);
   dialog.close();game=chess=null;$('chess-play').hidden=true;$('chess-setup').hidden=false;$('part-actions').hidden=true;$('chess-tray').hidden=true;refreshSetup();$('chess-start').focus();
  });
  open(t('Partie beenden'),el('p',t('Der Spielstand bleibt in der Speicherverwaltung.')),end);
@@ -486,7 +677,7 @@ $('chess-settings').onclick=()=>{
  theme.value=read(themeKey)||'system';theme.onchange=()=>{put(themeKey,theme.value);applyTheme();};
  const toggle=btn(t(sound?'Ton ausschalten':'Ton einschalten'),()=>{sound=!sound;put(soundKey,sound?'on':'off');toggle.textContent=t(sound?'Ton ausschalten':'Ton einschalten');});
  const options=el('select');options.setAttribute('aria-label',t('Figurenstil'));options.add(new Option(t('Klassisch'),'classic'));options.add(new Option(t('Buchstaben'),'letters'));options.value=styles.value;
- options.onchange=()=>{styles.value=options.value;configSave();if(game){renderBoard();refreshPicker();}};
+ options.onchange=()=>{styles.value=options.value;configSave();if(game){renderBoard();refreshPicker();refreshCaptureAids();}};
  const profile=el('a',t('Mein Spielerprofil'),'action');profile.href=I.link('spielerprofil.html');profile.target='_blank';profile.rel='noopener';
  const saves=el('a',t('Speicherverwaltung'),'action');saves.href=I.link('./?settings=storage');
  const presets=el('a',t('Vorgaben für lokale Spieler'),'action');presets.href=localPlayers.settingsLink(I.lang);presets.target='_blank';presets.rel='noopener';
@@ -501,12 +692,12 @@ $('chess-download').onclick=()=>{
  const a=el('a',t('Jetzt herunterladen'),'primary action');a.href='Schach.html';a.download='Schach.html';
  open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.')),a);
 };
-$('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Der Spielleiter legt vor dem Start fest, ob alle Zughinweise sehen. Schlagziele haben eine eigene Markierung. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
+$('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Vor dem Start legt der Spielleiter die Lernstufe für Weiß und Schwarz getrennt fest. Über die Fragezeichen erfährst du, was die Stufen anzeigen. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
  el('p',t('Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.')),
  el('p',t('Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.')),
  el('p',t('Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt. Tippe auf einen Spielernamen, um seine Figuren und Züge zu sehen.')),
  el('p',t('Auf zwei Geräten: Einladung in der jeweiligen App scannen, danach Zugcodes per Text oder QR austauschen. Das geht auch ohne Internet, wenn beide die HTML-Datei geöffnet haben. Wenn die Kamera nicht verfügbar ist, nutze ein QR-Bild oder den Textcode. Höhere Computerstufen suchen länger und tiefer, solange das Zeitlimit reicht.')));
-document.addEventListener('schlag-languagechange',()=>{if(dialog.open)dialog.close();refreshSetup();render();});
+document.addEventListener('schlag-languagechange',()=>{if(dialog.open)dialog.close();aidOptions(setupAids.map(s=>Number(s.value)));refreshSetup();render();});
 const reserveBottom=()=>document.documentElement.style.setProperty('--game-bottom-height',Math.ceil($('game-bottom').getBoundingClientRect().height)+'px');
 if(typeof ResizeObserver==='function')new ResizeObserver(reserveBottom).observe($('game-bottom'));
 addEventListener('resize',reserveBottom);reserveBottom();

@@ -126,3 +126,37 @@ test('the host’s target hint choice survives invitation and saved-game validat
  assert.equal(R.validate({...created,moves:['e2e4']}).snapshot.showTargets,false);
  assert.equal(R.validate({...created,showTargets:'false'}),null);
 });
+
+test('aid settings are strict, separate per side and backwards-compatible',()=>{
+ const old=s();
+ assert.deepEqual(R.validate(old).snapshot.aidLevels,[2,2]);
+ assert.deepEqual(R.validate({...old,showTargets:false}).snapshot.aidLevels,[0,0]);
+ const newer=R.validate({...old,aidLevels:[1,5],showTargets:true}).snapshot;
+ assert.deepEqual(newer.aidLevels,[1,5]);
+ assert.equal(newer.showTargets,false); // Old clients never disclose captures in a 0/1 match.
+ assert.deepEqual(R.validate(R.decode(R.encode(newer))).snapshot.aidLevels,[1,5]);
+ assert.equal(R.validate({...old,aidLevels:[3,2],showTargets:false}).snapshot.showTargets,true);
+ for(const invalid of [null,[],[1],[1,2,3],['1',2],[NaN,0],[1,5.1],[-1,2],[6,0],Array(2)]){
+  assert.equal(R.validate({...old,aidLevels:invalid}),null);
+ }
+});
+
+test('quiet aids hide captures even when their landing square is empty (en passant)',()=>{
+ const chess=R.replay(['e2e4','a7a5','e4e5','d7d5']);
+ const moves=chess.moves({square:'e5',verbose:true});
+ assert.deepEqual(R.hintedMoves(moves,0),[]);
+ assert.deepEqual(R.hintedMoves(moves,1).map(m=>m.to),['e6']);
+ assert.deepEqual(R.hintedMoves(moves,2).map(m=>m.to).sort(),['d6','e6']);
+ assert.deepEqual(R.captureGroups(chess),[{square:'d5',type:'p',routes:[{from:'e5',to:'d6',piece:'p'}]}]);
+});
+
+test('capture lists group legal sources, omit pinned moves and deduplicate promotion choices',()=>{
+ const both=new Chess('4k3/8/8/3p4/2P1P3/8/8/4K3 w - - 0 1');
+ assert.deepEqual(R.captureGroups(both),[{square:'d5',type:'p',routes:[{from:'c4',to:'d5',piece:'p'},{from:'e4',to:'d5',piece:'p'}]}]);
+ const pin=new Chess('4r1k1/8/8/8/5p2/4P3/8/4K3 w - - 0 1');
+ assert.deepEqual(R.captureGroups(pin),[]);
+ const promotion=new Chess('1rk5/P7/8/8/8/8/8/4K3 w - - 0 1');
+ assert.equal(promotion.moves({square:'a7',verbose:true}).filter(m=>m.to==='b8').length,4);
+ assert.deepEqual(R.captureGroups(promotion),[{square:'b8',type:'r',routes:[{from:'a7',to:'b8',piece:'p'}]}]);
+ assert.deepEqual(R.materialValues,{p:1,n:3,b:3,r:5,q:9,k:null});
+});

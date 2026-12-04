@@ -50,3 +50,31 @@ test('an unavailable implicit figure survives a name update, but an explicit cle
  assert.deepEqual(L.read(storage)[1],snapshot[1]);
  assert.deepEqual(L.read(storage)[7],snapshot[7]);
 });
+
+test('reusable profiles validate IDs, normalize names, preserve unknown figure IDs and never write',()=>{
+ const data={version:1,profiles:[
+  {id:'isa',name:' Isa ',figure:'future-portrait'},
+  {id:'isa',name:'Duplicate',figure:'jens'},
+  {id:'bad id',name:'Invalid'},
+  {id:'__self__',name:'Not the personal profile'},
+  {id:'blank',name:'\t'},
+  {id:'andy',name:'Andy',figure:'/anything.webp'}
+ ]};
+ const storage={getItem(key){assert.equal(key,L.profilesKey);return JSON.stringify(data);},setItem(){throw Error('must not write');}};
+ assert.deepEqual(L.profiles(storage),[{id:'isa',name:'Isa',figure:'future-portrait'},{id:'andy',name:'Andy',figure:''}]);
+ assert.deepEqual(L.profiles({getItem(){throw Error();}}),[]);
+ assert.deepEqual(L.profileOptions(null,{getItem(){return '{"version":2,"profiles":[]}';}}),[]);
+});
+test('reusable lineup follows central priority before falling back to numbered seats',()=>{
+ const own={name:'Jens',figure:'jens'};
+ const profiles=[{id:'isa',name:'Isa',figure:'isa'},{id:'andy',name:'Andy',figure:'andy'}];
+ const storage=order=>({getItem(){return JSON.stringify({version:1,profiles,order});}});
+ const roster=[{name:'Previous first',figure:''},{name:'Previous second',figure:''},null,{name:'Hana',figure:'fox'}];
+ assert.deepEqual(L.lineup(roster,2,own,storage()).map(x=>x.id),['__self__','isa']);
+ assert.deepEqual(L.lineup(roster,2,null,storage()).map(x=>x.id),['isa','andy']);
+ const prioritized=L.lineup(roster,4,own,storage(['isa','unknown','isa','__self__']));
+ assert.deepEqual(prioritized.map(x=>x.id),['isa','__self__','andy','']);
+ assert.equal(prioritized[3].name,'Hana');
+ assert.deepEqual(L.lineup(roster,2,null,storage(['__self__','andy'])).map(x=>x.id),['andy','isa']);
+ assert.deepEqual(L.lineup(roster,2,null,{getItem:()=>null}).map(x=>x.name),['Previous first','Previous second']);
+});
