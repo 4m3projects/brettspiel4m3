@@ -28,6 +28,9 @@ const colors=['#d44550','#326dce','#00805b','#d58607','#773ab4','#00818b','#c051
 const variants={capture:'Klassisch',short:'Ein Feld davor',block:'Zielfeld blockiert'};
 const storeKey='4m3-schlag-v1', logKey='4m3-schlag-history-v1', themeKey='4m3-theme';
 let config,state,local=-1,view=2,auto=false,pending=null,batch=null,timer,stream,frame,scanNonce=0,lastError='',qrPromise;
+const saveDb=globalThis.FourM3Saves, saveAdapter=globalThis.SchlagSave;
+let setupMessage='';
+let archiveId=null,archiveNotice=false;
 let journal=[],historyRefresh=null,lastShownTurnCode=null;
 let selected=null,diceMask=0,rollingFaces=null,animating=false,visual=null,generation=0,audio,sound=true,volume=.55;
 const enc=v=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
@@ -57,8 +60,29 @@ const active=()=>config?.players[state.turn];
 const localTurn=()=>local<0||(!active().cpu&&local===state.turn);
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join('');
 function save(){
- try{sessionStorage.setItem(storeKey,JSON.stringify({config,state,local,view,auto,pending,batch}));}catch{}
+ const snapshot={config,state,local,view,auto,pending,batch};
+ try{sessionStorage.setItem(storeKey,JSON.stringify({...snapshot,archiveId,archiveWritten:true}));}catch{}
  try{sessionStorage.setItem(logKey,JSON.stringify({id:config.id,local,events:journal}));}catch{}
+ if(OFFLINE||!saveDb)return;
+ const data=structuredClone({version:1,...snapshot,journal});
+ const id=archiveId||config.id+'-'+(local<0?'local':local);
+ saveDb.write({project:saveAdapter.project,game:saveAdapter.game,id,updated:Date.now(),finished:state.winner!==null&&!pending,revision:state.step,data},{trim:true}).then(()=>{
+  archiveNotice=false;$('archive-warning').hidden=true;
+ },()=>{
+  archiveNotice=true;$('archive-warning').textContent=t('Der Browser konnte diese Partie nicht dauerhaft speichern.');$('archive-warning').hidden=false;
+ });
+}
+async function resumeSaved(id){
+ try{
+  const entry=await saveDb.read(saveAdapter.project,saveAdapter.game,id);
+  const saved=saveAdapter.validate(entry?.data);
+  if(!saved)throw Error('Missing save');
+  ({config,state,local,view,auto,pending,batch,journal}=saved.snapshot);
+  archiveId=id;camera=viewCameras[view];save();
+ }catch{
+  setupMessage='Dieser Spielstand ist nicht mehr verfügbar.';
+  $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
+ }
 }
 function restoreJournal(){
  journal=[];
@@ -129,16 +153,24 @@ function inviteLink(seat){
  else if(R.diceCount(config)>1)settings.push(config.dice);
  return languageLink(canonical,false)+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
 }
-function boot(){
+async function boot(){
+ const requested=!OFFLINE&&/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
+ if(requested){
+  const before=location.hash;
+  await resumeSaved(requested[1]);
+  if(location.hash===before)history.replaceState(null,'',location.pathname+location.search);
+  if(state){render();return;}
+ }
  let prev;try{prev=JSON.parse(sessionStorage.getItem(storeKey));}catch{}
  const own=location.hash?parseInvite(canonical+location.hash):null;
  if(prev?.state&&(!own||(prev.config?.id===own.config.id&&prev.local===own.local))){
-  ({config,state,local,view,auto,pending,batch}=prev);restoreJournal();
+  ({config,state,local,view,auto,pending,batch}=prev);archiveId=prev.archiveId||null;camera=viewCameras[view];restoreJournal();
+  if(!OFFLINE&&!prev.archiveWritten)save();
  }else if(own){
   generation++;animating=false;visual=rollingFaces=selected=null;diceMask=0;
-  pending=batch=null;lastError='';config=own.config;local=own.local;state=R.initial(config);journal=[];save();
+  pending=batch=archiveId=null;lastError='';config=own.config;local=own.local;state=R.initial(config);journal=[];save();
  }
- else if(location.hash){$('setup-error').textContent=t('Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.');$('setup-error').hidden=false;}
+ else if(location.hash){setupMessage='Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.';$('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;}
  render();
 }
 function openFigurePicker(index,launcher,onPick,onBack){
@@ -232,12 +264,12 @@ function start(remote=false){
  if(+$('dice-count').value>1)config.dice=+$('dice-count').value;
  if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
  if($('quick-exit').checked)config.quick=true;
- diceMask=0;selected=null;state=R.initial(config);journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
+ diceMask=0;selected=null;archiveId=null;state=R.initial(config);journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }
 function reset(){
  clearTimeout(timer);generation++;animating=false;visual=selected=rollingFaces=null;diceMask=0;
- config=state=pending=batch=null;journal=[];local=-1;lastError='';
+ config=state=pending=batch=archiveId=null;journal=[];archiveNotice=false;$('archive-warning').hidden=true;local=-1;lastError='';
  try{sessionStorage.removeItem(storeKey);sessionStorage.removeItem(logKey);}catch{}
  if(location.hash){try{history.replaceState(null,'',location.pathname+location.search);}catch{location.hash='';}}
  closeModal();render();window.scrollTo(0,0);
@@ -955,7 +987,7 @@ function showCode(preferQr=auto){
 function acceptQr(txt,kind){
  if(kind==='invite'){
   const inv=parseInvite(txt);if(!inv)return false;
-  ({config,local}=inv);state=R.initial(config);journal=[];pending=batch=null;lastError='';
+  ({config,local}=inv);archiveId=null;state=R.initial(config);journal=[];pending=batch=null;lastError='';
   try{history.replaceState(null,'',location.pathname+location.search+new URL(txt).hash);}catch{}
   save();closeModal();render();return true;
  }
@@ -1109,7 +1141,9 @@ function showSettings(){
  shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked);
  const profile=btn(t('Mein Spielerprofil'),()=>showProfileEditor(),'profile-settings');
  profile.setAttribute('aria-haspopup','dialog');
- modal(t('Einstellungen'),profile,el('hr'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
+ const storage=el('a',t('Speicherverwaltung der Brettspiele'),'action');
+ if(!OFFLINE)storage.href=languageLink('./?settings=storage');
+ modal(t('Einstellungen'),profile,...(OFFLINE?[]:[storage]),el('hr'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
  renderShakeControls();
 }
 $('settings').onclick=showSettings;
@@ -1162,11 +1196,11 @@ function renderFullscreenLabel(){
 }
 document.addEventListener('fullscreenchange',renderFullscreenLabel);
 $('history').onclick=()=>showHistory();$('active-info').onclick=()=>showPlayerInfo(state.turn);
-$('help').onclick=showHelp;$('end').onclick=()=>modal(t('Partie beenden?'),el('p',t('Der Spielstand in diesem Tab wird verworfen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
+$('help').onclick=showHelp;$('end').onclick=()=>modal(t('Partie beenden?'),el('p',t(OFFLINE||archiveNotice?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später in der Speicherverwaltung der Brettspiele wieder öffnen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
 $('again').onclick=()=>{
  if(!state||state.winner===null||pending)return;
- if(local===0){config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();showInvites();}
- else if(local<0){state=R.initial(config);journal=[];save();render();}
+ if(local===0){archiveId=null;config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();showInvites();}
+ else if(local<0){archiveId=null;config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();}
 };
 function setView(next){for(const id of fingers.keys())try{boardSurface.releasePointerCapture(id);}catch{} fingers.clear();iGesture=null;view=next;camera=viewCameras[view];save();render();}
 $('view2').onclick=()=>setView(2);$('view3').onclick=()=>setView(3);
@@ -1213,13 +1247,15 @@ function diceSideOptions(value){
  $('dice-sides').value=value;
 }
 diceSideOptions('6');
-setupRows(false);renderFullscreenLabel();boot();
+setupRows(false);renderFullscreenLabel();
 document.addEventListener('schlag-languagechange',()=>{
  diceSideOptions($('dice-sides').value);exitNote();boardNote();setupRows();
- if(!$('setup-error').hidden)$('setup-error').textContent=t('Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.');
+ if(!$('setup-error').hidden)$('setup-error').textContent=t(setupMessage);
  renderFullscreenLabel();renderShakeControls();render();
 });
 window.addEventListener('hashchange',()=>{if(location.hash)boot();});
-$('start-local').disabled=false;
-$('join').disabled=false;
-$('boot-note').hidden=true;
+boot().finally(()=>{
+ $('start-local').disabled=false;
+ $('join').disabled=false;
+ $('boot-note').hidden=true;
+});
