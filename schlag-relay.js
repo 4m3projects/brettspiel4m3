@@ -9,19 +9,20 @@
  const boards=['classic','ring','polygon','star'];
  const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
  function settings(value){
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==keys.length||
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k)&&k!=='colors')||
    !keys.every(key=>Object.hasOwn(value,key))||!['capture','short','block'].includes(value.rule)||!boards.includes(value.board)||
    !int(value.count,['polygon','star'].includes(value.board)?3:2,value.board==='classic'?4:8)||
    !int(value.pieces,1,8)||!int(value.dice,1,4)||!int(value.sides,2,21)||typeof value.quick!=='boolean')return null;
-  return Object.fromEntries(keys.map(key=>[key,value[key]]));
+  if(Object.hasOwn(value,'colors')&&(!Array.isArray(value.colors)||value.colors.length!==value.count||!value.colors.every(c=>typeof c==='string'&&/^#[a-f0-9]{6}$/.test(c))))return null;
+  return {...Object.fromEntries(keys.map(key=>[key,value[key]])),...(value.colors?{colors:[...value.colors]}:{})};
  }
  function encode(value){
   return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
  }
- function invite(session,opts,names=[]){
+ function invite(session,opts){
   if(!idOk(session?.gameId)||!joinKeyOk(session?.joinKey)||!settings(opts))throw Error('invalid_invite');
   const url=new URL(location.href);url.search=new URLSearchParams(document.documentElement.lang==='en'?{lang:'en'}:{});
-  url.hash='smrelay='+encode([1,session.gameId,session.joinKey,settings(opts),names]);
+  url.hash='smrelay='+encode([1,session.gameId,session.joinKey,settings(opts)]);
   return url.href;
  }
  function parse(hash){
