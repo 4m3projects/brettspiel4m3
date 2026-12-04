@@ -126,12 +126,21 @@ function relayRestore(s){
  selected=null;diceMask=0;lastError='';camera=viewCameras[view];
  relayJoined=s.joined;relayEarly=false;relayReady=s.ready&&s.joined===config.players.length;relayPaused=false;relayBackoff=0;relayNotice='';
 }
-function relayDialog(label,action,options,ownProfile,sharesProfile){
+function relayDialog(label,action,options,ownProfile,sharesProfile,offerName=!!ownProfile&&!ownProfile.name){
  const en=document.documentElement.lang==='en';
  const a=el('a',t('Datenschutzhinweis zu Game4M3'),'game4m3-privacy-link');
  a.href=en?'https://4m3projects.github.io/en/projects/games/game4m3-privacy/':'https://4m3projects.github.io/infos/projekte/spiele/datenschutz-game4m3/';
  a.target='_blank';a.rel='noopener noreferrer';
+ const profileStatus=el('p',null,'profile-status');profileStatus.setAttribute('role','status');profileStatus.hidden=true;
  const proceed=btn(t(label),async()=>{
+  if(offerName){
+   const next=cleanProfile(ownProfile);Object.assign(ownProfile,next);
+   if(next.name||next.figure){
+    try{localStorage.setItem(profileKey,JSON.stringify(next));}
+    catch{profileStatus.textContent=t('Das Profil konnte in diesem Browser nicht gespeichert werden.');profileStatus.hidden=false;return;}
+    adoptProfile(next);
+   }
+  }
   proceed.disabled=true;closeModal();
   try{await action();}
   catch(error){
@@ -147,13 +156,21 @@ function relayDialog(label,action,options,ownProfile,sharesProfile){
   nodes.push(el('strong',t('Einstellungen der Spielleitung')),summary,el('p',board+' · '+t(options.quick?'Mit jeder Augenzahl raus':'Höchste Augenzahl zum Rauskommen')));
  }
  if(ownProfile){
-  const row=el('div',null,'actions'),show=()=>relayDialog(label,action,options,ownProfile,sharesProfile);
+  const row=el('div',null,'actions'),show=()=>relayDialog(label,action,options,ownProfile,sharesProfile,offerName);
   row.append(profilePreview(ownProfile));
   if(Object.keys(figures).length){
    const picker=btn(t('Eigene Spielfigur ändern'),()=>openFigurePicker(null,picker,id=>{ownProfile.figure=id;},show));
    picker.dataset.figure=ownProfile.figure;row.append(picker);
   }
-  nodes.push(el('strong',t('Dein Spielerprofil')),row);
+  nodes.push(el('strong',t('Dein Spielerprofil')));
+  if(offerName){
+   const edit=el('div',null,'profile-editor'),field=el('label',t('Dein Spielername')),name=el('input');
+   name.id='online-player-name';name.maxLength=26;name.autocomplete='nickname';name.value=ownProfile.name;
+   name.oninput=()=>{ownProfile.name=name.value;profileStatus.hidden=true;};
+   field.append(name);edit.append(field,el('small',t('Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.')));
+   nodes.push(edit);
+  }
+  nodes.push(row,profileStatus);
  }
  modal(t('Game4M3 · Online-Partie'),...nodes,el('p',t(sharesProfile?'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Spielfigur werden verschlüsselt an die Mitspielenden übertragen. Teile die Einladung nur mit ihnen. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,el('div',null,'actions'));
  $('modal').lastElementChild.append(proceed,btn(t('Schließen'),closeModal));
