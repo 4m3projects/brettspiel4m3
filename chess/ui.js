@@ -25,20 +25,22 @@ let chess=null,game=null,archive=null,selected='',flipped=false,squareFocus='e2'
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
 function open(title,...body){
+ dialog.querySelector('.figure-clear-head')?.remove();
  const already=dialog.open;
  if(!already)dialogTrigger=document.activeElement;
  $('chess-dialog-title').textContent=title;dialogBody.replaceChildren(...body);
  if(!already)dialog.showModal();
  dialogBody.scrollTop=0;dialog.querySelector('button').focus({preventScroll:true});
 }
-dialog.addEventListener('close',()=>{stopScanner?.();stopScanner=null;if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopScanner=null;if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
 const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level');
-try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu','remote'].includes(p.mode))mode.value=offline&&p.mode==='remote'?'local':p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';}catch{}
-if(offline){mode.querySelector('[value=remote]').remove();$('chess-join').hidden=$('chess-saves').hidden=$('chess-download').hidden=$('chess-share').hidden=true;}
+try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';}catch{}
+if(offline)$('chess-download').hidden=true;
 $('chess-name-w').value=R.string(profile().name);
 const names=()=>['w','b'].map(c=>$('chess-name-'+c));
 function refreshSetup(){
- $('chess-cpu').hidden=mode.value!=='cpu';$('chess-host').hidden=mode.value!=='remote';
+ $('chess-cpu').hidden=mode.value!=='cpu';
+ $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
  const nameInputs=names(),p=profile();
  if(human!==setupProfileSide){
@@ -49,27 +51,50 @@ function refreshSetup(){
  ['w','b'].forEach((c,i)=>{
   const pick=$('chess-figure-'+c);
   const isComputer=mode.value==='cpu'&&i!==human;
-  nameInputs[i].disabled=isComputer;
+  nameInputs[i].disabled=isComputer;nameInputs[i].placeholder=t(isComputer?'Computer':c==='w'?'Weiß':'Schwarz');
   pick.hidden=offline||isComputer||!Object.keys(figures).length;
   pick.textContent=figureLabel(setupFigure[i])||t('Profilfigur auswählen');
   pick.onclick=()=>figurePicker(i);
  });
- $('chess-saves').href=I.link('./?settings=storage');
+
 }
 function figurePicker(i){
- const category=el('select'),grid=el('div',null,'chess-portrait-grid');
- category.setAttribute('aria-label',t('Kategorie'));
- const groupNames={team:'4M3-Team',jobs:'Berufe',adults:'Erwachsene',children:'Kinder',animals:'Tiere',smileys:'Smileys',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
- for(const [key,name] of Object.entries(groupNames))category.add(new Option(t(name),key));
- category.value=figures[setupFigure[i]]?.category||'team';
- function choose(id){setupFigure[i]=id;refreshSetup();dialog.close();}
- const draw=()=>grid.replaceChildren(...Object.entries(figures).filter(([,f])=>f.category===category.value).map(([id,f])=>{
-  const b=btn(f[I.lang],()=>choose(id)),img=el('img');
-  img.alt='';img.src=figureUrl(id);img.loading='lazy';b.prepend(img);
-  b.setAttribute('aria-pressed',String(setupFigure[i]===id));return b;
- }));
- category.onchange=draw;draw();
- open(t('Profilfigur auswählen'),btn(t('Ohne Figur'),()=>choose('')),category,grid);
+ const current=setupFigure[i],grid=el('div',null,'figure-grid');
+ const filters=el('div',null,'figure-filters'),result=el('small',null,'figure-result');
+ let category=figures[current]?.category||'team',type='all';
+ const groups={all:'Alle Kategorien',team:'4M3-Team',jobs:'Berufe',adults:'Erwachsene',children:'Kinder',animals:'Tiere',smileys:'Smileys',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
+ const types={all:'Alle',male:'Männlich',female:'Weiblich',neutral:'Neutral'};
+ const symbols={male:'<circle cx="10" cy="14" r="5"/><path d="m14 10 6-6m-5 0h5v5"/>',female:'<circle cx="12" cy="9" r="5"/><path d="M12 14v7m-3-3h6"/>',neutral:'<circle cx="12" cy="12" r="6"/><path d="M9 12h6"/>'};
+ const selected=()=>Object.entries(figures).filter(([,f])=>(category==='all'||category===f.category)&&(type==='all'||type===f.gender));
+ function render(){
+  const rows=selected();
+  result.textContent=t(rows.length===1?'1 Figur':'{0} Figuren',rows.length);
+  for(const node of filters.querySelectorAll('button[data-filter]'))node.setAttribute('aria-pressed',String(node.dataset.filter===(node.dataset.type==='true'?type:category)));
+  grid.replaceChildren(...rows.map(([id,f])=>{
+   const b=btn(f[I.lang],()=>choose(id)),img=el('img');b.className='figure-tile';
+   img.alt='';img.src=figureUrl(id);img.loading='lazy';b.prepend(img);
+   b.setAttribute('aria-pressed',String(current===id));return b;
+  }));
+ }
+ const choose=id=>{setupFigure[i]=id;refreshSetup();dialog.close();};
+ const clear=btn(t('Nur Farbe'),()=>choose(''));clear.className='figure-clear figure-clear-head';
+ clear.setAttribute('aria-pressed',String(!current));
+ for(const [entries,isType,label] of [[groups,false,'Kategorie'],[types,true,'Figurentyp']]){
+  const wrap=el('div',null,'figure-filter-group'),line=el('div',null,'figure-filter-options');
+  line.setAttribute('role','group');line.setAttribute('aria-label',t(label));
+  wrap.append(el('span',t(label),'figure-filter-label'),line);
+  for(const [key,name] of Object.entries(entries)){
+   const control=btn(t(name),()=>{if(isType)type=type===key?'all':key;else category=key;render();});
+   control.dataset.filter=key;control.dataset.type=String(isType);
+   if(isType&&symbols[key])control.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+symbols[key]+'</svg>');
+   line.append(control);
+  }
+  filters.append(wrap);
+ }
+ result.setAttribute('role','status');render();
+ open(t(i===0?'Figur für Weiß':'Figur für Schwarz'),filters,result,grid);
+ dialog.querySelector('.dialog-head form').before(clear);
+ dialog.addEventListener('close',()=>clear.remove(),{once:true});
 }
 const id=()=>D?.randomId()||Math.random().toString(36).slice(2);
 function begin(snapshot,restore=null,restoredRevision=0){
@@ -77,15 +102,16 @@ function begin(snapshot,restore=null,restoredRevision=0){
  const v=R.validate(snapshot);
  if(!v)return false;
  chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';flipped=game.mode!=='local'&&game.side==='b';squareFocus=flipped?'e7':'e2';
- $('chess-setup').hidden=true;$('chess-play').hidden=false;
+ $('chess-setup').hidden=true;$('chess-play').hidden=false;$('part-actions').hidden=false;$('chess-tray').hidden=false;
+ globalThis.ChessView.home(2);
  $('chess-game-status').textContent='';
  render();persist();queueComputer();
  return true;
 }
-function buildConfig(){
- const side=mode.value==='cpu'?$('chess-cpu-side').value:mode.value==='remote'?$('chess-host-side').value:'w';
- return {version:1,mode:mode.value,side,match:id(),level:Number(level.value),players:names().map((n,i)=>{
-  const c=i?'b':'w',cpu=mode.value==='cpu'&&c!==side;
+function buildConfig(remoteSide){
+ const side=remoteSide||(mode.value==='cpu'?$('chess-cpu-side').value:'w'),gameMode=remoteSide?'remote':mode.value;
+ return {version:1,mode:gameMode,side,match:id(),level:Number(level.value),players:names().map((n,i)=>{
+  const c=i?'b':'w',cpu=gameMode==='cpu'&&c!==side;
   return {name:cpu?'':R.string(n.value),figure:cpu?'':setupFigure[i]};
  }),moves:[],pending:''};
 }
@@ -98,14 +124,22 @@ function persist(){
  D.write({id:archive,project:R.project,game:R.game,updated:Date.now(),finished:chess.isGameOver()&&!game.pending,revision,data},{trim:true}).catch(()=>{});
 }
 function inviteLink(){
- const link=new URL(canonical);link.searchParams.set('lang',I.lang);
- link.hash='chess='+R.encode({...game,side:opposite(game.side),moves:[],pending:''});
- return link.href;
+ const payload=R.encode({...game,side:opposite(game.side),moves:[],pending:''});
+ if(offline)return 'SMC:'+payload;
+ const link=new URL(canonical);link.searchParams.set('lang',I.lang);link.hash='chess='+payload;return link.href;
 }
 function notice(msg){$('chess-game-status').textContent=msg;}
 function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value}));}
 for(const input of [mode,styles,level,$('chess-cpu-side')])input.onchange=()=>{configSave();refreshSetup();};
-$('chess-start').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);const snapshot=buildConfig();if(begin(snapshot)&&game.mode==='remote')showInvite();};
+$('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);begin(buildConfig());};
+$('chess-multiplayer').onclick=()=>{
+ const actions=el('div',null,'actions');
+ for(const colorChoice of ['w','b'])actions.append(btn(color(colorChoice),()=>{
+  dialog.close();history.replaceState(null,'',location.pathname+location.search);
+  if(begin(buildConfig(colorChoice)))showInvite();
+ }));
+ open(t('Auf mehreren Geräten'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
+};
 function canPlay(){return !!game&&!thinking&&!chess.isGameOver()&&!game.pending&&(game.mode==='local'||chess.turn()===game.side);}
 function apply(move,remote=false,cpu=false){
  if(!game||chess.isGameOver()||(!remote&&!cpu&&!canPlay()))return false;
@@ -113,6 +147,7 @@ function apply(move,remote=false,cpu=false){
  try{chess.move(R.toMove(move));}catch{return false;}
  game.moves.push(move);if(game.mode==='remote'&&!remote)game.pending=R.pack(game.match,prefix,move);
  selected='';squareFocus=move.slice(2,4);notice('');playSound();persist();render();queueComputer();
+ if(game.pending&&!remote)showPending();
  return true;
 }
 function playSquare(s){
@@ -125,7 +160,14 @@ function playSquare(s){
   open(t('Bauernumwandlung'),el('p',t('Wähle die neue Figur.')),options);return;
  }
  selected=chess.get(s)?.color===chess.turn()&&selected!==s?s:'';
- squareFocus=s;renderBoard(true);
+ squareFocus=s;renderBoard(true);refreshConfirm();
+}
+function refreshConfirm(){
+ const button=$('chess-confirm');
+ const legal=selected&&canPlay()?chess.moves({square:selected,verbose:true}):[];
+ const move=legal.length===1?legal[0]:legal.filter(m=>m.to===squareFocus).length===1?legal.find(m=>m.to===squareFocus):null;
+ button.hidden=!move;
+ button.onclick=move?()=>apply(move.lan):null;
 }
 function renderBoard(focus=false){
  const board=$('chess-board'),all=flipped?'hgfedcba':'abcdefgh',rank=flipped?'12345678':'87654321';
@@ -145,7 +187,7 @@ function renderBoard(focus=false){
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
     const nx=x+d[0],ny=y+d[1];if(nx<0||nx>7||ny<0||ny>7)return;
     e.preventDefault();b.tabIndex=-1;squareFocus=all[nx]+rank[ny];
-    const next=board.querySelector('[data-square="'+squareFocus+'"]');next.tabIndex=0;next.focus();
+    const next=board.querySelector('[data-square="'+squareFocus+'"]');next.tabIndex=0;next.focus();refreshConfirm();
    };
    row.append(b);
   }output.push(row);
@@ -162,13 +204,25 @@ function result(){
 }
 function render(){
  if(!game)return;
+ const active=chess.turn();
+ const swatch=c=>c==='w'?'#d5e0f1':'#25374e';
  const players=['w','b'].map((c,i)=>{
-  const p=el('span',null,'chess-person'),src=figureUrl(game.players[i].figure);
-  if(src){const img=el('img');img.src=src;img.alt='';p.append(img);}
-  p.append(el('span',(c==='w'?'○ ':'● ')+player(c)));return p;
+  const p=btn('',()=>showPlayer(c)),src=figureUrl(game.players[i].figure);
+  p.className='score-player'+(c===active&&!chess.isGameOver()?' active':'');
+  if(src){const img=el('img',null,'figure-thumb');img.src=src;img.alt='';p.append(img);}
+  else{const dot=el('i',null,'dot');dot.style.setProperty('--player',swatch(c));dot.setAttribute('aria-hidden','true');p.append(dot);}
+  p.append(document.createTextNode(player(c)+(game.players[i].name?' · '+color(c):'')));return p;
  });
  $('chess-players').replaceChildren(...players);
- $('chess-turn').textContent=result()||(thinking?t('Der Computer denkt …'):t('{0} ist am Zug.',player(chess.turn()))+(chess.isCheck()?' '+t('Schach!'):''));
+ $('chess-active').style.setProperty('--player',swatch(active));
+ $('chess-turn-name').textContent=player(active);
+ $('chess-turn-label').textContent=t(chess.isGameOver()?'Partie beendet':'Am Zug');
+ const portrait=$('chess-active-portrait'),src=figureUrl(game.players[active==='w'?0:1].figure);
+ if(src){if(portrait.getAttribute('src')!==src)portrait.src=src;}else portrait.removeAttribute('src');
+ portrait.hidden=!src;
+ $('chess-turn').classList.toggle('chess-status-quiet',!thinking&&!chess.isGameOver()&&!chess.isCheck());
+ $('chess-turn').textContent=result()||(thinking?t('Der Computer denkt …'):t('{0} ist am Zug.',player(active))+(chess.isCheck()?' '+t('Schach!'):''));
+ $('chess-reopen').hidden=!game.pending;
  $('chess-undo').hidden=game.mode==='remote';$('chess-undo').disabled=!game.moves.length;
  $('chess-invite').hidden=game.mode!=='remote'||game.moves.length!==0;
  $('chess-rematch').hidden=!chess.isGameOver()||game.mode==='remote';
@@ -178,9 +232,10 @@ function render(){
  if(game.pending){
   const copy=btn(t('Code kopieren'),()=>copyText(game.pending,$('chess-game-status')));
   const qr=btn(t('QR anzeigen'),()=>sharing(t('Dein Zugcode'),game.pending));
-  $('chess-send').replaceChildren(el('strong',t('Dein Zugcode')),el('p',game.pending),copy,qr,btn(t('Weitergegeben'),()=>{game.pending='';persist();render();}));
+  $('chess-send').replaceChildren(el('strong',t('Dein Zugcode')),el('p',game.pending),copy,qr,btn(t('✓ Gesendet'),finishSharing));
  }
  renderBoard($('chess-board').contains(document.activeElement));
+ refreshConfirm();
 }
 function cancelComputer(){clearTimeout(workerTimer);if(worker)worker.terminate();worker=null;thinking=false;}
 function queueComputer(){
@@ -217,7 +272,7 @@ $('chess-rematch').onclick=()=>begin({...game,match:id(),moves:[],pending:''});
 $('chess-end').onclick=()=>{
  const end=btn(t('Zurück zur Auswahl'),()=>{
   cancelComputer();put(resumeKey,'');history.replaceState(null,'',location.pathname+location.search);
-  dialog.close();game=chess=null;$('chess-play').hidden=true;$('chess-setup').hidden=false;$('chess-start').focus();
+  dialog.close();game=chess=null;$('chess-play').hidden=true;$('chess-setup').hidden=false;$('part-actions').hidden=true;$('chess-tray').hidden=true;$('chess-start').focus();
  });
  open(t('Partie beenden'),el('p',t('Der Spielstand bleibt in der Speicherverwaltung.')),end);
 };
@@ -229,7 +284,7 @@ function qrSvg(value){
  const paths=bits.flatMap((row,y)=>Array.from(row,(v,x)=>v?'M'+x+' '+y+'h1v1h-1z':'')).join('');
  const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths);svg.append(p);return svg;
 }
-function sharing(title,value){
+function sharing(title,value,showInitially=false){
  const box=el('textarea',null,'chess-code-text'),state=el('p'),qr=el('div');
  box.readOnly=true;box.value=value;box.setAttribute('aria-label',title);state.setAttribute('role','status');
  const show=btn(t('QR anzeigen'),()=>{
@@ -237,8 +292,28 @@ function sharing(title,value){
  });
  open(title,box,btn(t('Code kopieren'),()=>copyText(value,state)),show,qr,state);
  if(navigator.share){dialogBody.append(btn(t('Teilen'),()=>navigator.share({text:value}).catch(()=>{})));}
+ if(showInitially)show.click();
 }
-function showInvite(){sharing(t('Einladung teilen'),inviteLink());}
+function showInvite(){
+ sharing(t('Einladung teilen'),inviteLink(),offline);
+ if(offline){
+  dialogBody.prepend(el('p',t('Öffne dieses Spiel auf dem anderen Gerät und wähle „QR-Einladung scannen“. Der Code enthält die Partie, keinen Internet-Link.')));
+ }
+}
+function finishSharing(){game.pending='';if(dialog.open)dialog.close();persist();render();}
+function showPending(){
+ if(!game?.pending)return;
+ sharing(t('Dein Zugcode ist bereit'),game.pending);
+ dialogBody.append(btn(t('✓ Gesendet'),finishSharing));
+}
+function showPlayer(c){
+ const record=game.players[c==='w'?0:1],src=figureUrl(record.figure),blocks=[];
+ if(src){const img=el('img',null,'player-info-portrait');img.src=src;img.alt='';img.width=88;img.height=88;blocks.push(img);}
+ const moves=chess.history({verbose:true}).filter(m=>m.color===c).length;
+ blocks.push(el('p',color(c)+' · '+t('{0} Züge',moves)));open(player(c),...blocks);
+}
+$('chess-active-info').onclick=()=>showPlayer(chess.turn());
+$('chess-reopen').onclick=showPending;
 $('chess-invite').onclick=showInvite;
 function accept(raw){
  const value=raw.trim(),m=R.unpack(value,game.match,game.moves);
@@ -248,9 +323,14 @@ function accept(raw){
 $('chess-receive').onsubmit=e=>{e.preventDefault();accept($('chess-incoming').value);};
 function invitation(raw){
  try{
-  const url=new URL(raw.trim());
-  if(url.origin!==new URL(canonical).origin||url.pathname!==new URL(canonical).pathname||!url.hash.startsWith('#chess='))return null;
-  const s=R.decode(url.hash.slice(7));
+  const value=String(raw).trim();
+  let payload=/^SMC:([A-Za-z0-9_-]{1,10000})$/.exec(value)?.[1];
+  if(!payload){
+   const url=new URL(value);
+   if(url.origin!==new URL(canonical).origin||url.pathname!==new URL(canonical).pathname||!url.hash.startsWith('#chess='))return null;
+   payload=url.hash.slice(7);
+  }
+  const s=R.decode(payload);
   if(s.mode!=='remote'||s.moves?.length!==0||s.pending||!R.validate(s))return null;
   return s;
  }catch{return null;}
@@ -258,7 +338,7 @@ function invitation(raw){
 function join(raw){
  const snapshot=invitation(raw);
  if(!snapshot)return false;
- history.replaceState(null,'',location.pathname+location.search+'#chess='+R.encode(snapshot));
+ try{const here=new URL(location.href);here.hash='chess='+R.encode(snapshot);history.replaceState(null,'',here.href);}catch{}
  if(dialog.open)dialog.close();return begin(snapshot);
 }
 $('chess-join').onclick=()=>{
@@ -323,20 +403,23 @@ document.addEventListener('fullscreenchange',()=>{$('exit-full').hidden=!documen
 $('chess-share').onclick=()=>sharing(t('Schach teilen'),canonical);
 $('chess-download').onclick=()=>{
  const a=el('a',t('Jetzt herunterladen'),'primary action');a.href='Schach.html';a.download='Schach.html';
- open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft offline am selben Gerät und gegen den Computer. Einladungen und Profilbilder benötigen die Online-Version.')),a);
+ open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.')),a);
 };
 $('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur und dann eines ihrer markierten Zielfelder. Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt.')),
- el('p',t('Auf zwei Geräten: Einladung teilen, danach Zugcodes per Text oder QR austauschen. Jeder spielt nur seine Farbe. Der Computer rechnet im Hintergrund. Höhere Stufen suchen länger und tiefer, solange das Zeitlimit reicht.')));
+ el('p',t('Auf zwei Geräten: Einladung in der jeweiligen App scannen, danach Zugcodes per Text oder QR austauschen. Das geht auch ohne Internet, wenn beide die HTML-Datei geöffnet haben. Wenn die Kamera nicht verfügbar ist, nutze ein QR-Bild oder den Textcode. Höhere Computerstufen suchen länger und tiefer, solange das Zeitlimit reicht.')));
 document.addEventListener('schlag-languagechange',()=>{if(dialog.open)dialog.close();refreshSetup();render();});
+const reserveBottom=()=>document.documentElement.style.setProperty('--game-bottom-height',Math.ceil($('game-bottom').getBoundingClientRect().height)+'px');
+if(typeof ResizeObserver==='function')new ResizeObserver(reserveBottom).observe($('game-bottom'));
+addEventListener('resize',reserveBottom);reserveBottom();
 applyTheme();refreshSetup();
 (async()=>{
  const saved=/^#save=([a-z0-9-]{1,96})$/.exec(startHash);
  const gameInvite=startHash.startsWith('#chess=')?invitation(canonical+startHash):null;
- if(saved&&D&&!offline){try{const row=await D.read(R.project,R.game,saved[1]);if(row&&begin(row.data,row.id,row.revision||0))return;}catch{} $('chess-setup-status').textContent=t('Dieser Spielstand wurde nicht gefunden.');return;}
+ if(saved&&D&&!offline){try{const row=await D.read(R.project,R.game,saved[1]);if(row&&begin(row.data,row.id,row.revision||0))return;}catch{} $('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Dieser Spielstand wurde nicht gefunden.');return;}
  try{
   const last=JSON.parse(read(resumeKey));
-  if((!startHash.startsWith('#chess=')||gameInvite)&&last?.game&&(!offline||last.game.mode!=='remote')&&(!gameInvite||last.game.match===gameInvite.match&&last.game.side===gameInvite.side)&&begin(last.game,last.archive,last.revision||0))return;
+  if((!startHash.startsWith('#chess=')||gameInvite)&&last?.game&&(!gameInvite||last.game.match===gameInvite.match&&last.game.side===gameInvite.side)&&begin(last.game,last.archive,last.revision||0))return;
  }catch{}
- if(gameInvite&&!offline)begin(gameInvite);else if(startHash.startsWith('#chess='))$('chess-setup-status').textContent=t('Diese Einladung ist ungültig.');
+ if(gameInvite)begin(gameInvite);else if(startHash.startsWith('#chess=')){$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Diese Einladung ist ungültig.');}
 })();
 })();

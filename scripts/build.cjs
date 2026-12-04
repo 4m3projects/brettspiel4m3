@@ -42,15 +42,29 @@ const offline=withStyles
 if(/<script src=|rel="stylesheet"/.test(offline))throw Error('Externe Abhängigkeit im Offline-Build');
 fs.writeFileSync(out+'/Schlag-mich-nicht.html',offline);
 
-const chessPage=read('chess/page.html');
+function remapIds(html,map){
+ return html.replace(/id="([^"]+)"/g,(full,id)=>map[id]?'id="'+map[id]+'"':full);
+}
+const grab=(pattern,label)=>{
+ const match=source.match(pattern);
+ if(!match)throw Error('Gemeinsamer Brettspiel-Baustein fehlt: '+label);
+ return match[0];
+};
+const boardHeader=remapIds(grab(/<header class="bar" id="top">[^]*?<\/header>/,'Kopf'),{end:'chess-end',history:'chess-history'});
+const boardDock=remapIds(grab(/<footer class="dock game-dock">[^]*?<\/footer>/,'Symbolleiste'),{settings:'chess-settings',download:'chess-download',full:'chess-full',share:'chess-share'});
+const boardCamera=grab(/<div id="camera-tools"[^]*?(?=<div class="card play">)/,'Brettsteuerung');
+const chessPage=read('chess/page.html')
+ .replace('<!--BOARD-HEADER-->',()=>boardHeader)
+ .replace('<!--BOARD-DOCK-->',()=>boardDock)
+ .replace('<!--BOARD-CAMERA-->',()=>boardCamera);
 function chessBundle(offline){
  const source=offline?chessPage.replace('<html lang="de">','<html lang="de" data-offline>'):chessPage;
- const assets=offline?'':script('saved-games.js')+script('qr-code.js')+'<script>'+inline(catalogSource)+'</script>';
+ const assets=offline?script('qr-code.js')+script('qr-reader.js'):script('saved-games.js')+script('qr-code.js')+'<script>'+inline(catalogSource)+'</script>';
  const vendor='<script id="chess-vendor">'+inline(read('chess/vendor.js'))+'</script>';
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.
  const engine='<script type="text/plain" id="chess-engine">'+inline(read('chess/engine.js'))+'</script>';
  const html=source.replace('<!--STYLES-->',()=>'<style>'+read('style.css')+read('chess/style.css')+'</style>')
- .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+assets+engine+script('chess/ui.js'));
+ .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+assets+engine+script('chess/camera.js')+script('chess/ui.js'));
  if(/<script src=|rel="stylesheet"/.test(html))throw Error('Externe Abhängigkeit beim Schachstart');
  return html;
 }

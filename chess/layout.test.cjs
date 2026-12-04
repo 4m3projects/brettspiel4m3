@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const out=process.argv[2]||'public';
+const read=f=>fs.readFileSync(path.join(out,f),'utf8');
+const schlag=read('schlag-mich-nicht.html');
+const chess=read('schach.html');
+const pick=(s,re)=>{const a=s.match(re);assert.ok(a);return a[0];};
+function shape(s){
+ return s.replace(/id="(?:chess-)?(history|end|settings|download|full|share)"/g,'id="$1"');
+}
+for(const block of [/<header class="bar" id="top">[^]*?<\/header>/,/<footer class="dock game-dock">[^]*?<\/footer>/]){
+ assert.equal(shape(pick(schlag,block)),shape(pick(chess,block)));
+}
+const camera=/<div id="camera-tools"[^]*?<div class="camera-zoom"[^]*?<\/div>\s*<\/div>/;
+assert.equal(pick(chess,camera),pick(schlag,camera));
+const order=(s,ids)=>ids.map(id=>s.indexOf('id="'+id+'"')).every((n,i,a)=>n>=0&&(i===0||n>a[i-1]));
+assert.ok(order(chess,['chess-start','chess-multiplayer','chess-join','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-share']));
+for(const file of ['Schach.html','Schlag-mich-nicht.html']){
+ const offline=read(file);
+ assert.ok(offline.includes('data-offline'));
+ assert.ok(offline.includes('QR Model 2 encoder'));
+ assert.ok(offline.includes('jsQR'));
+ assert.doesNotMatch(offline,/<script src=|rel="stylesheet"/);
+}
+console.log('Shared top/footer/camera markup, ordered actions, and bundled QR source in both offline games.');
