@@ -140,6 +140,7 @@
   "Andy (Hamster)": "Andy (hamster)",
   "KAT(er) der Erste": "KAT(er) the First",
   "Figur wählen": "Choose a piece",
+  "Figur {0} raussetzen?": "Bring out piece {0}?",
   "Figur {0}: Bitte Zug bestätigen.": "Piece {0}: Confirm the move.",
   "Andere Würfel wählen.": "Choose different dice.",
   "Warte auf den Zugcode.": "Waiting for the move code.",

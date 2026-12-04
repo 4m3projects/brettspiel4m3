@@ -220,9 +220,9 @@ function drop(a){
 }
 const multi=()=>R.diceCount(config)>1;
 function currentOptions(){
- if(!multi())return R.moves(state,config);
+ if(!multi())return R.preferredRelease(state,config,R.moves(state,config));
  const sum=state.die&&diceMask?R.selection(state,diceMask):0;
- return sum?R.moves(state,config,sum,(diceMask&(diceMask-1))===0):[];
+ return sum?R.preferredRelease(state,config,R.moves(state,config,sum,(diceMask&(diceMask-1))===0)):[];
 }
 function canChooseMove(){
  return !!state&&!animating&&!pending&&state.winner===null&&localTurn()&&!active().cpu;
@@ -426,7 +426,7 @@ function render(){
  if(playable&&options.length===1)selected=options[0].i;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- const actionHint=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished?'':pending?t('Dein Zugcode ist bereit.'):!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t('Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
+ const actionHint=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished?'':pending?t('Dein Zugcode ist bereit.'):!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t(state.pieces[p.seat][preview.i]<0?'Figur {0} raussetzen?':'Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
  const status=$('status');status.hidden=!actionHint;
  if(status.textContent!==actionHint)status.textContent=actionHint;
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
