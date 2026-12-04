@@ -1,6 +1,18 @@
 'use strict';
 // Stable game IDs; category and labels can change without altering old invitations.
 globalThis.SchlagFigures=Object.freeze({
+ "job-doctor":{"category":"jobs","file":"job-doctor.svg","de":"Arzt","en":"Doctor (man)"},
+ "job-doctor-woman":{"category":"jobs","file":"job-doctor-woman.svg","de":"Ärztin","en":"Doctor (woman)"},
+ "job-firefighter":{"category":"jobs","file":"job-firefighter.svg","de":"Feuerwehr","en":"Firefighter"},
+ "job-teacher":{"category":"jobs","file":"job-teacher.svg","de":"Lehrkraft","en":"Teacher"},
+ "job-carpenter":{"category":"jobs","file":"job-carpenter.svg","de":"Tischlerin","en":"Carpenter"},
+ "job-electrician":{"category":"jobs","file":"job-electrician.svg","de":"Elektriker","en":"Electrician"},
+ "job-cook":{"category":"jobs","file":"job-cook.svg","de":"Koch","en":"Cook"},
+ "job-gardener":{"category":"jobs","file":"job-gardener.svg","de":"Gärtnerin","en":"Gardener"},
+ "job-pilot":{"category":"jobs","file":"job-pilot.svg","de":"Pilotin","en":"Pilot"},
+ "job-mail-carrier":{"category":"jobs","file":"job-mail-carrier.svg","de":"Postbote","en":"Mail carrier"},
+ "job-vet":{"category":"jobs","file":"job-vet.svg","de":"Tierärztin","en":"Veterinarian"},
+ "job-astronaut":{"category":"jobs","file":"job-astronaut.svg","de":"Astronaut","en":"Astronaut"},
  jens:{category:'team',file:'jens.webp',de:'Jens',en:'Jens'},
  isa:{category:'team',file:'isa.webp',de:'Isa',en:'Isa'},
  kai:{category:'team',file:'kai.webp',de:'Kai',en:'Kai'},
