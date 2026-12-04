@@ -753,6 +753,7 @@ function pickUpBoardDice(){
  }
  boardDice=null;
  $('board').querySelector('[data-board-dice]')?.remove();
+ $('board').removeAttribute('data-dice-pickup');
  $('board').toggleAttribute('data-roll-ready',canBoardRoll());
  // Do not queue a game action or replace the tapped pawn.
  try{save();}catch{}
@@ -1152,7 +1153,7 @@ function drawBoardDice(b,project,scale,three){
   const top=(Math.floor(i/2)-(values.length>2?.5:0))*(size+3)-size/2;
   const d=svg('g',{transform:'translate('+left+' '+top+')','data-board-die':v},placement);
   svg('rect',{x:0,y:three?4:2,width:size,height:size,rx:size*.16,fill:'#536780',stroke:'#182c40'},d);
-  svg('rect',{x:0,y:0,width:size,height:size,rx:size*.16,fill:'#fff9eb',stroke:'#182c40','stroke-width':1.4},d);
+  svg('rect',{x:0,y:0,width:size,height:size,rx:size*.16,fill:'#fff9eb',stroke:'#182c40','stroke-width':1.4,'data-die-hit':''},d);
   if(R.diceSides(config)===6){
    for(const p of boardDicePips[v]||[])svg('circle',{cx:size*(.25+.25*(p%3)),cy:size*(.25+.25*Math.floor(p/3)),r:size*.069,fill:'#152638'},d);
   }else{
@@ -1174,6 +1175,7 @@ function board(options,preview){
  for(const id of ['rotate-left','rotate-right'])$(id).disabled=!!axes&&!axes.x.moves;
  for(const id of ['camera-up','camera-down'])$(id).disabled=!!axes&&!axes.y.moves;
  b.toggleAttribute('data-roll-ready',canBoardRoll()&&!boardDice);
+ b.toggleAttribute('data-dice-pickup',!!boardDice);
  b.replaceChildren();b.classList.toggle('view3',three);b.classList.toggle('round-board',!shape.classic);b.setAttribute('viewBox',three?'0 0 550 415':'0 0 550 550');
  const c=Math.cos(camera.yaw),sin=Math.sin(camera.yaw),k=34*camera.zoom;
  const scale2D=three?1:boardExtent(shape).scale;
@@ -1316,7 +1318,7 @@ const freeRollSurface=node=>!!node?.closest?.('[data-roll-surface]')&&boardSurfa
 function resetBoardRollPress(){rollPress=null;}
 function boardRollDown(e){
  if(!e.isPrimary||e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||fingers.size||(!boardDice&&(!canBoardRoll()||!freeRollSurface(e.target)))){resetBoardRollPress();return;}
- rollPress={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),state,view};
+ rollPress={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),state,view,die:!!e.target.closest?.('[data-die-hit]')};
 }
 function boardRollUp(e){
  const press=rollPress;
@@ -1326,7 +1328,11 @@ function boardRollUp(e){
  if(iGesture?.moved||fingers.size!==1||now-press.time>380||press.state!==state||press.view!==view||
     Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)return;
  const canRoll=canBoardRoll()&&freeRollSurface(at);
- if(boardDice){if(!at?.closest?.('.piece.allowed,[data-preview],[data-capture-target]'))pickUpBoardDice();return;}
+ if(boardDice){
+  if(press.die){ignoreClickUntil=now+350;pickUpBoardDice();}
+  else if(!at?.closest?.('.piece.allowed,[data-preview],[data-capture-target]'))pickUpBoardDice();
+  return;
+ }
  if(!canRoll)return;
  if(now-lastBoardRoll<260)return;
  lastBoardRoll=now;ignoreClickUntil=now+350;
