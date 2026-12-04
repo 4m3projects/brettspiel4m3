@@ -1,3 +1,13 @@
 # Brettspiel4M3
 
-Brettspielsammlung für den Browser. Das erste Spiel ist **Schlag mich nicht**.
+Brettspielsammlung für den Browser. Erstes Spiel: **Schlag mich nicht**. Die Grafik und Texte wurden eigenständig erstellt.
+
+- **Klassisch** ist der Standard: fremde Figuren werden geschlagen.
+- **Ein Feld davor**: Ein fremd belegtes Zielfeld verkürzt einen legalen Laufzug um genau ein Feld, wenn dort Platz ist.
+- **Zielfeld blockiert**: Ein fremd belegtes Zielfeld macht den Zug unmöglich. In beiden Varianten ohne Schlagen sind fremde Startfelder als Zielfelder geschützt.
+- In allen Varianten gewinnt der erste Spieler mit vier eigenen Figuren im Ziel. 2D und 3D verwenden denselben Spielstand.
+- Zwei bis vier Plätze mit mindestens einem Menschen. Auf mehreren Geräten mindestens zwei Menschen. Computer werden vom vorherigen Menschen mitgespielt und in Zugcodes gebündelt. Persönliche Einladungen und Zugcodes sind per Link, Text oder QR teilbar. Es gibt keinen Spielserver.
+
+`node --test rules.test.js` testet die Regeln. `node scripts/build.cjs public` baut die GitHub-Pages-Ausgabe samt eigenständiger Datei `Schlag-mich-nicht.html`. Lokal z. B. mit `python3 -m http.server 8000 -d public` öffnen. GitHub Pages veröffentlicht per [Workflow](.github/workflows/pages.yml).
+
+Die QR-Erzeugung stammt aus Vier4m3. Der lokale QR-Decoder ist jsQR 1.4.0, lizenziert unter Apache-2.0; der Lizenztext steht im Quellkopf von `qr-reader.js` und bleibt in der Einzeldatei enthalten. Keine externen Kamera- oder Bildanfragen.

@@ -1,0 +1,82 @@
+/* Rules shared by 2D, 3D and offline play. */
+(function(root){
+'use strict';
+const TRACK=[[0,4],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[4,0],[5,0],[6,0],[6,1],[6,2],[6,3],[6,4],[7,4],[8,4],[9,4],[10,4],[10,5],[10,6],[9,6],[8,6],[7,6],[6,6],[6,7],[6,8],[6,9],[6,10],[5,10],[4,10],[4,9],[4,8],[4,7],[4,6],[3,6],[2,6],[1,6],[0,6],[0,5]];
+const LANES=[[[1,5],[2,5],[3,5],[4,5]],[[5,1],[5,2],[5,3],[5,4]],[[9,5],[8,5],[7,5],[6,5]],[[5,9],[5,8],[5,7],[5,6]]];
+const MODES=['capture','short','block'];
+const initial=()=>({pieces:Array.from({length:4},()=>[-1,-1,-1,-1]),turn:0,die:0,tries:0,winner:null,step:0,last:null});
+const at=(seat,p)=>p<0||p>=40?-1:(seat*10+p)%40;
+function moves(s,c,d=s.die){
+ if(!d||s.winner!==null)return [];
+ const seat=c.players[s.turn].seat, own=s.pieces[seat];
+ const enemy=p=>{const x=at(seat,p);if(x<0)return null;
+  for(const a of c.players)if(a.seat!==seat){const j=s.pieces[a.seat].findIndex(k=>at(a.seat,k)===x);if(j>=0)return [a.seat,j];}
+  return null;};
+ const options=[];
+ own.forEach((p,i)=>{
+  if(p<0&&d!==6)return;
+  let to=p<0?0:p+d;
+  if(to>43||own.includes(to))return;
+  if(to>=40&&own.some(v=>v>=40&&v>p&&v<to))return;
+  let hit=enemy(to);
+  if(c.rule!=='capture'){
+   if(hit&&c.rule==='short'&&p>=0&&d>1){to--;if(own.includes(to))return;hit=enemy(to);}
+   if(hit||(to<40&&at(seat,to)%10===0&&to!==0))return;
+  }
+  options.push({i,to,hit});
+ });
+ return options.some(m=>own[m.i]<0)?options.filter(m=>own[m.i]<0):options;
+}
+function apply(c,s,a){
+ if(s.winner!==null)return null;
+ const n=structuredClone(s), seat=c.players[s.turn].seat;
+ const advance=()=>{n.turn=(n.turn+1)%c.players.length;n.tries=0;};
+ if(a.t==='r'){
+  if(s.die||!Number.isInteger(a.d)||a.d<1||a.d>6)return null;
+  n.die=a.d;n.last={...a,seat,pass:false};
+  if(!moves(n,c).length){n.die=0;n.last.pass=true;
+   if(a.d===6)n.tries=0;
+   else if(s.pieces[seat].every(p=>p===-1)&&s.tries<2)n.tries++;
+   else advance();
+  }
+ }else if(a.t==='m'){
+  const m=moves(s,c).find(x=>x.i===a.i);
+  if(!m)return null;
+  n.pieces[seat][m.i]=m.to;if(m.hit)n.pieces[m.hit[0]][m.hit[1]]=-1;
+  n.last={...a,seat,to:m.to,hit:m.hit,d:s.die};
+  n.die=0;n.tries=0;
+  if(n.pieces[seat].every(p=>p>=40))n.winner=s.turn;
+  else if(s.die!==6)advance();
+ }else return null;
+ n.step++;return n;
+}
+function cpu(c,s,rng=Math.random){
+ const ms=moves(s,c);if(!ms.length)return null;
+ const rank=m=>(m.hit?36:0)+(m.to>=40?45:0)+(s.pieces[c.players[s.turn].seat][m.i]<0?28:0)+m.to*.55;
+ const level=c.level||3;
+ if(level===1||rng()>([0,0,.4,.7,.9,1][level]))return ms[Math.floor(rng()*ms.length)];
+ return [...ms].sort((a,b)=>rank(b)-rank(a))[0];
+}
+function checksum(v){let h=2166136261;for(const c of JSON.stringify(v))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(36);}
+function proof(c,s){return checksum([c.id,c.rule,c.players,c.level,s.step,s.turn,s.die,s.tries,s.pieces,s.winner]);}
+const code=(c,s,actions)=>'SM1-'+proof(c,s)+'-'+actions.map(a=>a.t+(a.t==='r'?a.d:a.i)).join('')+'-'+checksum([proof(c,s),actions]);
+function read(c,s,raw){
+ const match=/^SM1-([a-z0-9]+)-((?:r[1-6]|m[0-3]){1,160})-([a-z0-9]+)$/i.exec(raw.trim());
+ if(!match||match[1].toLowerCase()!==proof(c,s))return null;
+ const a=match[2].toLowerCase().match(/../g).map(x=>x[0]==='r'?{t:'r',d:+x[1]}:{t:'m',i:+x[1]});
+ if(checksum([proof(c,s),a])!==match[3].toLowerCase())return null;
+ if(c.players[s.turn].cpu)return null;
+ const actor=s.turn;
+ for(let i=0;i<a.length;i++){
+  const p=c.players[s.turn];
+  if(s.turn!==actor&&(!p.cpu||p.host!==actor))return null;
+  s=apply(c,s,a[i]);if(!s)return null;
+  if(s.turn!==actor&&!c.players[s.turn].cpu&&i!==a.length-1)return null;
+ }
+ if(s.die||(s.winner===null&&c.players[s.turn].cpu))return null;
+ return s;
+}
+const R={TRACK,LANES,MODES,initial,at,moves,apply,cpu,checksum,code,read};
+if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
+})(globalThis);
+
