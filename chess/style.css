@@ -69,3 +69,5 @@
 .chess-log-who,.chess-log-move{display:grid;align-content:start;gap:.2rem}
 .chess-log-who span,.chess-log-move small{font-size:.84rem}
 .chess-hint-setting{display:flex;align-items:center;gap:.55rem;min-height:44px}
+.chess-local-profile-picker{display:grid;grid-template-columns:1fr;gap:3px;margin:2px 0 5px}
+.chess-local-profile-picker select{width:100%;min-width:0;min-height:44px}

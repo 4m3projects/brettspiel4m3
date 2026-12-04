@@ -21,7 +21,9 @@ const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1';
 const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
 let revision=0;
 let sound=read(soundKey)!=='off',audio=null;
-const setupFigure=['',''],setupNames=[],chosenFigures=[];
+const setupFigure=['',''],setupNames=[],chosenFigures=[],selectedProfiles=[],appliedProfiles=[];
+const sideIds=['w','b'];
+let editingProfileSeat=-1,hasProfileOptions=false;
 let chess=null,game=null,archive=null,selected='',viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
@@ -37,13 +39,40 @@ dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopS
 const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level'),setupTargets=$('chess-show-targets');
 try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';if(typeof p?.showTargets==='boolean')setupTargets.checked=p.showTargets;}catch{}
 if(offline)$('chess-download').hidden=true;
-const names=()=>['w','b'].map(c=>$('chess-name-'+c));
-names().forEach((input,i)=>input.addEventListener('input',()=>{setupNames[i]=input.value;}));
+const names=()=>sideIds.map(c=>$('chess-name-'+c));
+function pinProfile(i){
+ if(mode.value==='local'&&selectedProfiles[i]===undefined&&appliedProfiles[i])selectedProfiles[i]=appliedProfiles[i];
+}
+const editorFor=i=>$('chess-name-editor-'+sideIds[i]);
+function showProfilePickers(){
+ sideIds.forEach((c,i)=>{$('chess-local-profile-row-'+c).hidden=mode.value!=='local'||!hasProfileOptions||editingProfileSeat!==i;});
+}
+function finishProfileEdit(e){
+ if(editingProfileSeat>=0&&!editorFor(editingProfileSeat).contains(e.target)){
+  editingProfileSeat=-1;showProfilePickers();
+ }
+}
+document.addEventListener('pointerdown',finishProfileEdit,true);
+document.addEventListener('focusin',finishProfileEdit,true);
+names().forEach((input,i)=>{
+ const startEdit=()=>{editingProfileSeat=i;showProfilePickers();};
+ input.addEventListener('focus',startEdit);
+ input.addEventListener('click',startEdit);
+ input.addEventListener('input',()=>{pinProfile(i);setupNames[i]=input.value;});
+});
+for(const [i,c] of sideIds.entries())$('chess-local-profile-'+c).onchange=e=>{
+ const value=e.target.value;
+ if(value&&appliedProfiles.some((id,j)=>i!==j&&id===value)){refreshSetup();return;}
+ selectedProfiles[i]=value;
+ setupNames[i]=value?undefined:'';
+ chosenFigures[i]=value?undefined:'';
+ refreshSetup();
+};
 function refreshLocalDefaults(){
  if(!game)refreshSetup();
 }
 window.addEventListener('storage',e=>{
- if(e.key===null||[localPlayers.key,'4m3-player-profile-v1','4m3-schlag-profile-v1','4m3-schlag-offline-profile-v1'].includes(e.key))refreshLocalDefaults();
+ if(e.key===null||[localPlayers.key,localPlayers.profilesKey,'4m3-player-profile-v1','4m3-schlag-profile-v1','4m3-schlag-offline-profile-v1'].includes(e.key))refreshLocalDefaults();
 });
 window.addEventListener('focus',refreshLocalDefaults);
 window.addEventListener('pageshow',refreshLocalDefaults);
@@ -51,18 +80,41 @@ function refreshSetup(){
  $('chess-cpu').hidden=mode.value!=='cpu';
  $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
- const nameInputs=names(),p=profile(),roster=localPlayers.read();
- ['w','b'].forEach((c,i)=>{
-  const pick=$('chess-figure-'+c);
-  const isComputer=mode.value==='cpu'&&i!==human;
-  const defaults=mode.value==='cpu'?localPlayers.clean(i===human?p:{}):localPlayers.defaults(roster,i,p);
-  if(setupNames[i]===undefined)nameInputs[i].value=defaults.name;
-  setupFigure[i]=offline?'':chosenFigures[i]??defaults.figure;
+ const nameInputs=names(),p=profile(),roster=localPlayers.read(),isLocal=mode.value==='local';
+ const options=isLocal?localPlayers.profileOptions(p):[];
+ hasProfileOptions=options.length>0;
+ const hasNamedProfiles=options.some(x=>x.id!==localPlayers.selfId);
+ const available=new Map(options.map(x=>[x.id,x]));
+ const planned=[null,null],used=new Set();
+ const assign=(i,person)=>{if(person&&!used.has(person.id)){planned[i]=person;used.add(person.id);}};
+ // Explicit choices win; retain each untouched seat's ranked default where possible.
+ sideIds.forEach((_,i)=>assign(i,available.get(selectedProfiles[i])));
+ if(hasNamedProfiles){
+  sideIds.forEach((_,i)=>{if(!planned[i]&&selectedProfiles[i]!=='')assign(i,options[i]);});
+  sideIds.forEach((_,i)=>{if(!planned[i]&&selectedProfiles[i]!=='')assign(i,options.find(x=>!used.has(x.id)));});
+ }
+ sideIds.forEach((c,i)=>{
+  const pick=$('chess-figure-'+c),person=planned[i],select=$('chess-local-profile-'+c);
+  const isComputer=!isLocal&&i!==human;
+  appliedProfiles[i]=person?.id||'';
+  if(hasProfileOptions){
+   const rows=options.filter(x=>x.id===person?.id||!used.has(x.id));
+   const menu=[{id:'',name:t('Name frei eingeben')},...rows.map(x=>({id:x.id,name:x.name||t('Mein Profil')}))];
+   const signature=JSON.stringify(menu);
+   if(select.dataset.options!==signature){select.replaceChildren(...menu.map(x=>new Option(x.name,x.id)));select.dataset.options=signature;}
+   select.value=person?.id||'';
+  }
+  let fallback=localPlayers.defaults(roster,i,p);
+  if(selectedProfiles[i]===''||planned.some(x=>x&&x.name===fallback.name&&x.figure===fallback.figure))fallback={};
+  const defaults=isLocal?(person||fallback):localPlayers.clean(i===human?p:{});
+  if(setupNames[i]===undefined)nameInputs[i].value=defaults.name||'';
+  setupFigure[i]=offline?'':(chosenFigures[i]??defaults.figure??'');
   nameInputs[i].disabled=isComputer;nameInputs[i].placeholder=t(isComputer?'Computer':c==='w'?'Weiß':'Schwarz');
   pick.hidden=offline||isComputer||!Object.keys(figures).length;
   pick.textContent=figureLabel(setupFigure[i])||t('Profilfigur auswählen');
   pick.onclick=()=>figurePicker(i);
  });
+ showProfilePickers();
 
 }
 function figurePicker(i){
@@ -83,7 +135,7 @@ function figurePicker(i){
    b.setAttribute('aria-pressed',String(current===id));return b;
   }));
  }
- const choose=id=>{chosenFigures[i]=id;refreshSetup();dialog.close();};
+ const choose=id=>{pinProfile(i);chosenFigures[i]=id;refreshSetup();dialog.close();};
  const clear=btn(t('Nur Farbe'),()=>choose(''));clear.className='figure-clear figure-clear-head';
  clear.setAttribute('aria-pressed',String(!current));
  for(const [entries,isType,label] of [[groups,false,'Kategorie'],[types,true,'Figurentyp']]){
@@ -119,6 +171,11 @@ function buildConfig(remoteSide){
  const side=remoteSide||(mode.value==='cpu'?$('chess-cpu-side').value:'w'),gameMode=remoteSide?'remote':mode.value;
  return {version:1,mode:gameMode,side,match:id(),level:Number(level.value),showTargets:setupTargets.checked,players:names().map((n,i)=>{
   const c=i?'b':'w',cpu=gameMode==='cpu'&&c!==side;
+  if(remoteSide){
+   // The ranked local roster is never added to a remote invitation implicitly.
+   const own=side===c?localPlayers.clean(profile()):{name:'',figure:''};
+   return {name:R.string(setupNames[i]??own.name),figure:offline?'':(chosenFigures[i]??own.figure)};
+  }
   return {name:cpu?'':R.string(n.value),figure:cpu?'':setupFigure[i]};
  }),moves:[],pending:''};
 }
@@ -144,8 +201,12 @@ for(const input of [mode,styles,level,$('chess-cpu-side'),setupTargets])input.on
 function beginSetup(remoteSide){
  const next=buildConfig(remoteSide);
  if(!begin(next))return false;
- if(next.mode==='local')localPlayers.remember(next.players,offline);
- setupNames.length=chosenFigures.length=0;
+ if(next.mode==='local'&&appliedProfiles.some(id=>!id)){
+  const old=localPlayers.read();
+  localPlayers.remember(next.players.map((player,i)=>appliedProfiles[i]?old[i]||{}:player),offline);
+ }
+ editingProfileSeat=-1;
+ setupNames.length=chosenFigures.length=selectedProfiles.length=0;
  return true;
 }
 $('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);beginSetup();};

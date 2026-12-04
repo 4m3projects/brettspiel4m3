@@ -1,7 +1,7 @@
-/* Same-browser defaults for numbered seats in local human games. No account or sync. */
+/* Same-browser profiles and numbered-seat defaults for local human games. No account or sync. */
 (function(root){
 'use strict';
-const key='4m3-local-players-v1',max=8;
+const key='4m3-local-players-v1',profilesKey='4m3-local-player-profiles-v1',selfId='__self__',max=8;
 const name=value=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,26).replace(/[\ud800-\udbff]$/,'').trim():'';
 const figure=value=>typeof value==='string'&&/^[a-z0-9-]{1,60}$/.test(value)?value:'';
 const clean=value=>({name:name(value?.name),figure:figure(value?.figure)});
@@ -14,6 +14,35 @@ function read(storage){
 function defaults(players,index,profile){
  const p=clean(players[index]);
  return index===0&&!p.name&&!p.figure?clean(profile):p;
+}
+function profileData(storage){
+ try{
+  const data=parse((storage||root.localStorage).getItem(profilesKey));
+  if(data?.version!==1||!Array.isArray(data.profiles))return {rows:[],order:[]};
+  const rows=[],ids=new Set();
+  for(const record of data.profiles.slice(0,64)){
+   const id=record?.id,values=clean(record);
+   if(typeof id!=='string'||!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)||ids.has(id)||!values.name)continue;
+   ids.add(id);rows.push({id,...values});
+  }
+  return {rows,order:Array.isArray(data.order)?data.order.slice(0,65):[]};
+ }catch{return {rows:[],order:[]};}
+}
+const profiles=storage=>profileData(storage).rows;
+function profileOptions(personal,storage){
+ const {rows,order}=profileData(storage),own=clean(personal);
+ const options=own.name||own.figure?[{id:selfId,...own},...rows]:rows;
+ const remaining=new Map(options.map(p=>[p.id,p]));
+ const ordered=[];
+ for(const id of order)if(remaining.has(id)){
+  ordered.push(remaining.get(id));remaining.delete(id);
+ }
+ return [...ordered,...remaining.values()];
+}
+function lineup(numbered,count,personal,storage){
+ const options=profileOptions(personal,storage);
+ return Array.from({length:Math.min(max,Math.max(0,Math.floor(count)||0))},(_,index)=>
+  options[index]||{id:'',...defaults(numbered,index,personal)});
 }
 function remember(entries,keepFigures=false,storage){
  try{
@@ -32,7 +61,7 @@ function remember(entries,keepFigures=false,storage){
  }catch{return false;}
 }
 const settingsLink=lang=>'https://4m3projects.github.io'+(lang==='en'?'/en/projects/games/':'/infos/projekte/spiele/')+'#lokale-spieler';
-const api={key,clean,decode,read,defaults,remember,settingsLink};
+const api={key,profilesKey,selfId,clean,decode,read,defaults,profiles,profileOptions,lineup,remember,settingsLink};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.FourM3LocalPlayers=api;
 })(globalThis);

@@ -1,6 +1,10 @@
 ;(() => {
  'use strict';
  const en={
+  "Name frei eingeben": "Enter a name manually",
+  "Spielprofil für Schwarz": "Player profile for Black",
+  "Spielprofil für Weiß": "Player profile for White",
+  "Spielprofil": "Player profile",
   "Vorgaben für lokale Spieler": "Local player presets",
   "Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.": "Use 2D or 3D to change the view without changing the game. The 3D chess pieces also work in the downloaded file.",
   "Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.": "When the entire 2D board is visible, swiping on it scrolls the page. Zoom with two fingers or with + and −. When zoomed in, you can pan as far as the board edges.",
@@ -106,6 +110,9 @@
   "Zurück zum Profil": "Back to profile",
   "Lieblingsfigur wählen": "Choose favorite figure",
   "Profil scannen": "Scan profile",
+  "Gespeichertes Profil für Platz {0}": "Saved profile for seat {0}",
+  "Platzvorgabe": "Seat default",
+  "Mein Profil": "My profile",
   "Profil für Platz {0} scannen": "Scan a profile for seat {0}",
   "Profil-QR-Code scannen": "Scan a profile QR code",
   "Kamera nicht verfügbar. Wähle stattdessen ein Bild mit dem Profil-QR-Code.": "Camera unavailable. Select an image containing the profile QR code instead.",
