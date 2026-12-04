@@ -368,14 +368,37 @@ function closeModal(){stopScan();if($('dialog').open)$('dialog').close();}
 function stopScan(){scanNonce++;cancelAnimationFrame(frame);if(stream){for(const track of stream.getTracks())track.stop();stream=null;}}
 $('dialog').addEventListener('close',stopScan);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScan();});
-function qr(raw,target){try{
- const matrix=VierQr.matrix(raw),n=matrix.length,space=n+8;
+let qrWriterPromise;
+function qrWriter(){
+ if(globalThis.VierQr)return Promise.resolve(globalThis.VierQr);
+ if(!qrWriterPromise)qrWriterPromise=new Promise((resolve,reject)=>{
+  const script=el('script');script.src='qr-code.js';
+  script.onload=()=>globalThis.VierQr?resolve(globalThis.VierQr):reject(Error());
+  script.onerror=()=>{script.remove();reject(Error());};
+  document.head.append(script);
+ }).catch(error=>{qrWriterPromise=null;throw error;});
+ return qrWriterPromise;
+}
+async function qr(raw,target){
+ target.dataset.loading='true';
+ target.replaceChildren(el('p','QR-Code wird vorbereitet …'));
+ let writer;
+ try{writer=await qrWriter();}catch{
+  target.replaceChildren(el('p','QR-Code konnte nicht geladen werden. Kopiere stattdessen den Link oder Zugcode.'));
+  delete target.dataset.loading;
+  return;
+ }
+ try{
+ const matrix=writer.matrix(raw),n=matrix.length,space=n+8;
+ target.replaceChildren();
  target.style.width=String(space*Math.max(1,Math.floor(Math.min(288,innerWidth-74)/space)))+'px';
  const box=svg('svg',{viewBox:'0 0 '+space+' '+space,role:'img','aria-label':'QR-Code','shape-rendering':'crispEdges'},target);
  svg('rect',{width:space,height:space,fill:'#fff'},box);
  const commands=[];matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v)commands.push('M'+(x+4)+' '+(y+4)+'h1v1h-1z');}));
  svg('path',{d:commands.join(''),fill:'#000'},box);
- }catch{target.append(el('p','Dieser Code ist zu lang für QR. Kopiere stattdessen den Link oder Zugcode.'));}}
+ }catch{target.replaceChildren(el('p','Dieser Code ist zu lang für QR. Kopiere stattdessen den Link oder Zugcode.'));}
+ finally{delete target.dataset.loading;}
+}
 async function copy(raw,target){
  try{await navigator.clipboard.writeText(raw);target.textContent='Kopiert';}
  catch{const a=el('textarea');a.value=raw;a.readOnly=true;target.replaceWith(a);a.select();}
@@ -385,7 +408,7 @@ function showInvites(){
   const wrap=el('div',null,'invite'),box=el('div',null,'qr'), actions=el('div',null,'actions'), feedback=el('span'),link=inviteLink(i);
   box.hidden=true;
   const a=el('a','Link öffnen','action');a.href=link;
-  actions.append(btn('Link kopieren',()=>copy(link,feedback)),btn('QR anzeigen',()=>{box.hidden=!box.hidden;if(!box.hidden&&!box.childElementCount)qr(link,box);}),a,feedback);
+  actions.append(btn('Link kopieren',()=>copy(link,feedback)),btn('QR anzeigen',()=>{box.hidden=!box.hidden;if(!box.hidden&&!box.dataset.loading&&!box.querySelector('svg'))qr(link,box);}),a,feedback);
   wrap.append(el('strong',p.name+' · Platz '+(i+1)),actions,box);return wrap;
  }).filter(Boolean);
  modal('Persönliche Einladungen',el('p','Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.'),...rows);
@@ -512,3 +535,6 @@ if(OFFLINE){
 $('dice-sides').replaceChildren(...Array.from({length:20},(_,i)=>new Option('1 bis '+(i+2)+(i===4?' · Standard':''),String(i+2))));
 $('dice-sides').value='6';
 setupRows(false);boot();
+$('start-local').disabled=false;
+$('join').disabled=false;
+$('boot-note').hidden=true;
