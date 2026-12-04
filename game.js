@@ -949,10 +949,30 @@ function markSent(){
  pending=null;save();render();
  if(auto&&!$('receive').hidden)scanModal('move',autoCamera);else closeModal();
 }
+// Keep one set of controls: wide online matches use rails; narrow windows use the fixed tray.
+const desktopOnlineMedia=matchMedia('(min-width: 930px) and (min-height: 480px)');
+const desktopRail=el('aside',null,'online-desktop-rail');
+let desktopOnlineLayout=false;
+function setOnlineDesktopLayout(on){
+ if(on===desktopOnlineLayout)return;
+ const game=$('game'),tray=$('dice-tray'),mediaFocus=document.activeElement;
+ const heading=game.querySelector('.game-head'),summary=$('summary'),camera=$('camera-tools'),details=game.querySelector('.card.play');
+ desktopOnlineLayout=on;
+ document.documentElement.toggleAttribute('data-schlag-online-wide',on);
+ if(on){
+  desktopRail.append(heading,summary,camera,details);game.prepend(desktopRail);game.append(tray);
+ }else{
+  game.prepend(heading,summary);game.append(camera,details);desktopRail.remove();$('game-bottom').prepend(tray);
+ }
+ if(mediaFocus?.isConnected&&document.activeElement!==mediaFocus)mediaFocus.focus?.({preventScroll:true});
+ reserveBottom();
+}
+desktopOnlineMedia.addEventListener('change',()=>{if(state)render();});
 function render(){
  cancelPieceHold();clearTimeout(timer);
  if(!pending)lastShownTurnCode=null;
  const playing=!!state;
+ setOnlineDesktopLayout(playing&&!!relay&&desktopOnlineMedia.matches);
  $('setup').hidden=playing;$('game').hidden=!playing;$('part-actions').hidden=!playing;$('dice-tray').hidden=!playing;
  if(!playing){setupRelayEntry();resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
@@ -1730,9 +1750,13 @@ $('roll').onclick=()=>drop(rollAction());
 $('shake-toggle').onclick=()=>setShake(!shakeEnabled);
 $('roll-portrait').onerror=()=>{$('roll-portrait').hidden=true;};
 const gameBottom=$('game-bottom');
-const reserveBottom=()=>document.documentElement.style.setProperty('--game-bottom-height',Math.ceil(gameBottom.getBoundingClientRect().height)+'px');
+const reserveBottom=()=>{
+ const root=document.documentElement;
+ root.style.setProperty('--game-bottom-height',Math.ceil(gameBottom.getBoundingClientRect().height)+'px');
+ root.style.setProperty('--schlag-top-height',Math.ceil($('top').getBoundingClientRect().height)+'px');
+};
 const bottomObserver=new ResizeObserver(reserveBottom);
-bottomObserver.observe(gameBottom);
+bottomObserver.observe(gameBottom);bottomObserver.observe($('top'));
 reserveBottom();
 renderShakeControls();
 function exitNote(){
