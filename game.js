@@ -21,7 +21,7 @@ function parseInvite(value){
   if(url.origin!=='https://4m3projects.github.io'||url.pathname!==new URL(canonical).pathname)return null;
   const raw=/^#sm1=([A-Za-z0-9_-]{1,2500})$/.exec(url.hash)?.[1];if(!raw)return null;
   const [v,settings,seat,check]=dec(raw);
-  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6].includes(settings.length)||!Array.isArray(settings[3]))return null;
+  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6,7].includes(settings.length)||!Array.isArray(settings[3]))return null;
   let previousHost=0;
   const c={id:settings[0],rule:R.MODES[settings[1]],level:settings[2],
    players:settings[3].map(([pos,name,color,cpu],i)=>{if(!cpu)previousHost=i;return {seat:pos,name,color:'#'+color,cpu:cpu===1,host:previousHost};})};
@@ -29,10 +29,11 @@ function parseInvite(value){
    if(![1,2,3,4].includes(settings[4]))return null;
    if(settings[4]>1)c.dice=settings[4];
   }
-  if(settings.length===6){
+  if(settings.length>=6){
    if(!Number.isInteger(settings[5])||settings[5]<2||settings[5]>21)return null;
    if(settings[5]!==6)c.sides=settings[5];
   }
+  if(settings.length===7){if(settings[6]!==1)return null;c.quick=true;}
   if(!Array.isArray(c.players)||c.players.length<2||c.players.length>4||
   typeof c.id!=='string'||!/^[a-z0-9]+$/.test(c.id)||!R.MODES.includes(c.rule)||!Number.isInteger(c.level)||c.level<1||c.level>5||
   !Number.isInteger(seat)||!c.players[seat]||c.players[seat].cpu||c.players.filter(p=>!p.cpu).length<2||c.players[0].cpu)return null;
@@ -48,7 +49,8 @@ function parseInvite(value){
 }
 function inviteLink(seat){
  const settings=[config.id,R.MODES.indexOf(config.rule),config.level,config.players.map(p=>[p.seat,p.name,p.color.slice(1),p.cpu?1:0])];
- if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
+ if(config.quick)settings.push(R.diceCount(config),R.diceSides(config),1);
+ else if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
  else if(R.diceCount(config)>1)settings.push(config.dice);
  return canonical+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
 }
@@ -86,6 +88,7 @@ function start(remote=false){
   players:seats.map((seat,i)=>({seat,name:fields[i*2].value.trim()||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
  if(+$('dice-count').value>1)config.dice=+$('dice-count').value;
  if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
+ if($('quick-exit').checked)config.quick=true;
  diceMask=0;selected=null;state=R.initial();local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }
@@ -120,7 +123,7 @@ const multi=()=>R.diceCount(config)>1;
 function currentOptions(){
  if(!multi())return R.moves(state,config);
  const sum=state.die&&diceMask?R.selection(state,diceMask):0;
- return sum?R.moves(state,config,sum):[];
+ return sum?R.moves(state,config,sum,(diceMask&(diceMask-1))===0):[];
 }
 function canChooseMove(){
  return !!state&&!animating&&!pending&&state.winner===null&&localTurn()&&!active().cpu;
@@ -293,7 +296,7 @@ function render(){
  renderDice(playable);
  $('status').textContent=animating?(rollingFaces?'Würfel rollen …':'Figur zieht …'):finished?p.name+' hat gewonnen!':pending?'Dein Zugcode ist bereit.':!localTurn()?'Warte auf '+p.name+'.':p.cpu?p.name+' spielt …':preview?'Figur '+(preview.i+1)+': Tippe auf das markierte Feld.':state.die?(multi()?(!diceMask?'Wähle einen oder mehrere Würfel.':options.length?'Summe '+R.selection(state,diceMask)+': Wähle eine Figur.':'Mit dieser Summe geht kein Zug. Wähle andere Würfel.'):'Wähle eine Figur für die '+state.die+'.'):local>=0?'Du bist am Zug.':p.name+' ist am Zug.';
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
- $('detail').textContent=state.last?.pass?last.name+' würfelt '+(state.last.ds?.join(' · ')||state.last.d)+': kein Zug möglich.':state.last?.hit?last.name+' schlägt eine Figur.':state.last?.remainder?'Die übrigen Würfel passen zu keinem Zug.':state.tries?'Versuch '+(state.tries+1)+' von 3.':variants[config.rule];
+ $('detail').textContent=state.last?.pass?last.name+' würfelt '+(state.last.ds?.join(' · ')||state.last.d)+': kein Zug möglich.':state.last?.hit?last.name+' schlägt eine Figur.':state.last?.remainder?'Die übrigen Würfel passen zu keinem Zug.':state.tries?'Versuch '+(state.tries+1)+' von 3.':variants[config.rule]+(config.quick?' · Mit jeder Augenzahl raus':'');
  $('roll').disabled=!playable||!!state.die;$('roll').hidden=!playable||!!state.die;
  $('moves').replaceChildren(...(playable?options:[]).map(m=>{const b=btn('Figur '+(m.i+1),()=>selectPiece(m.i));b.setAttribute('aria-pressed',String(m===preview));return b;}));
  if(preview){
@@ -645,6 +648,11 @@ $('again').onclick=()=>{
 };
 $('view2').onclick=()=>{view=2;fingers.clear();iGesture=null;save();render();};$('view3').onclick=()=>{view=3;save();render();};
 $('roll').onclick=()=>drop(rollAction());
+function exitNote(){
+ $('exit-note').textContent=$('quick-exit').checked?'Jeder einzelne Würfel kann eine Figur aufs Startfeld setzen.':'Standard: Zum Raussetzen brauchst du eine '+$('dice-sides').value+'.';
+}
+$('dice-sides').onchange=exitNote;
+$('quick-exit').onchange=exitNote;
 $('dice-count').onchange=()=>{$('dice-setup-note').hidden=$('dice-count').value==='1';};$('invites').onclick=showInvites;
 $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
 $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>start(true);
