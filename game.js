@@ -93,14 +93,14 @@ const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt)a.textConten
 const btn=(txt,fn,cls)=>{const a=el('button',txt,cls);a.type='button';a.onclick=fn;return a;};
 const active=()=>config?.players[state.turn];
 const relayEnabled=!OFFLINE&&!PROFILE_PAGE;
-let relay=null, relayLoading, relayOptions=null, relayProfile=null, relayTimer, relayBusy=false, relayReady=false, relayNotice='', relayPaused=false, relayBackoff=0;
+let relay=null, relayLoading, relayOptions=null, relayProfile=null, relayJoined=0, relayEarly=false, relayTimer, relayBusy=false, relayReady=false, relayNotice='', relayPaused=false, relayBackoff=0;
 const relayStoreKey='4m3-schlag-relay-test-v1';
 function relayKit(){
  if(!relayLoading){
   const load=src=>new Promise((resolve,reject)=>{
    const s=el('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('relay_load_failed'));};document.head.append(s);
   });
-  relayLoading=load('shared/game4m3-relay.js').then(()=>load('schlag-relay.js')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
+  relayLoading=load('shared/game4m3-relay.js?v=lobby-1').then(()=>load('schlag-relay.js')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
  }
  return relayLoading;
 }
@@ -118,18 +118,18 @@ function relayRestore(s){
  relayProfile=snap.ownProfile?cleanProfile(snap.ownProfile):null;
  local=s.playerId-1;auto=false;archiveId=null;pending=s.pending?.data||null;
  selected=null;diceMask=0;lastError='';camera=viewCameras[view];
- relayReady=s.ready;relayPaused=false;relayBackoff=0;relayNotice='';
+ relayJoined=s.joined;relayEarly=false;relayReady=s.ready&&s.joined===config.players.length;relayPaused=false;relayBackoff=0;relayNotice='';
 }
 function relayDialog(label,action,options,ownProfile){
  const en=document.documentElement.lang==='en';
- const a=el('a',t('Datenschutzhinweis zu Game4M3'));
+ const a=el('a',t('Datenschutzhinweis zu Game4M3'),'game4m3-privacy-link');
  a.href=en?'https://4m3projects.github.io/en/projects/games/game4m3-privacy/':'https://4m3projects.github.io/infos/projekte/spiele/datenschutz-game4m3/';
  a.target='_blank';a.rel='noopener noreferrer';
  const proceed=btn(t(label),async()=>{
   proceed.disabled=true;closeModal();
   try{await action();}
   catch(error){
-   setupMessage=error.message==='room_already_open'?'Hier ist bereits eine andere Online-Partie gespeichert. Setze sie fort oder öffne diese Einladung in einem neuen Tab.':error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
+   setupMessage=error.code==='game_full'?'Diese Online-Partie ist voll oder hat schon begonnen.':error.message==='room_already_open'?'Hier ist bereits eine andere Online-Partie gespeichert. Setze sie fort oder öffne diese Einladung in einem neuen Tab.':error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
    $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
   }
  },'primary');
@@ -209,7 +209,16 @@ async function relayTick(){
   if(s.pending){
    await client.sendPending();pending=null;render();
   }
-  const r=await client.poll();relayReady=r.ready;
+  const r=await client.poll();relayJoined=r.joined;relayEarly=r.startEarly===true;
+  if(r.ready&&r.joined!==config.players.length){
+   if(r.players!==r.joined||r.joined<2||r.joined>relayOptions.count||state.step!==0)throw Error('invalid_relay_turn');
+   const board=r.joined===2&&['polygon','star'].includes(relayOptions.board)?'ring':relayOptions.board;
+   const opts={...relayOptions,count:r.joined,board,...(relayOptions.colors?{colors:relayOptions.colors.slice(0,r.joined)}:{})};
+   const next=relayConfig(opts,s.gameId,config.players.map(p=>p.name)), initial=R.initial(next);
+   client.saveGameState({...relaySnapshot(),config:next,state:initial});
+   config=next;state=initial;
+  }
+  relayReady=r.ready;
   for(const m of r.messages){
    if(m.from!==state.turn+1)throw Error('invalid_relay_turn');
    const accepted=R.readTurn(config,state,m.data);
@@ -235,6 +244,19 @@ async function relayTick(){
    if(!relayPaused&&(relayBackoff||pending||!relayReady||!localTurn()||state.winner!==null))relaySchedule(relayBackoff||4000);
   }
  }
+}
+function relayStartEarly(){
+ if(!relay||local!==0||relayReady||relayJoined<2||!relayEarly||state?.step!==0)return;
+ const room=relay,count=relayJoined;
+ const start=btn(t('Mit {0} Spielern starten',count),async()=>{
+  if(relay!==room||relayBusy)return;
+  relayBusy=true;start.disabled=true;closeModal();clearTimeout(relayTimer);
+  try{await room.startWithJoined(count);}
+  catch(e){relayNotice=e.code==='lobby_changed'?'Inzwischen ist jemand beigetreten. Prüfe die Spielerzahl und versuche es noch einmal.':'Die Partie konnte nicht früher gestartet werden.';render();}
+  finally{relayBusy=false;relaySchedule(0);}
+ },'primary');
+ modal(t('Mit {0} Spielern starten',count),el('p',t('Die übrigen Plätze werden geschlossen. Weitere Personen können danach nicht mehr beitreten.')),
+  ...(count===2&&['polygon','star'].includes(relayOptions.board)?[el('p',t('Zu zweit spielt ihr auf dem Kreisbrett.'))]:[]),start,btn(t('Weiter warten'),closeModal));
 }
 function relayShowInvite(){
  const s=relay?.getSession();if(!s?.joinKey)return;
@@ -387,7 +409,7 @@ function inviteLink(seat){
 }
 async function boot(){
  setupRelayEntry();
- if(relayEnabled&&/^#smrelay=/.test(location.hash)){render();return;}
+ if(relayEnabled&&/^#smrelay=/.test(location.hash)){render();await relayEnter('join');return;}
  const requested=!OFFLINE&&/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
  if(requested){
   const before=location.hash;
@@ -857,14 +879,17 @@ function render(){
   s.append(chip,document.createTextNode((i===local?t('Du ·')+' ':'')+playerName(a,i)+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));
   return s;
  }));
- $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!!relay||!finished||!!pending||local>0;
+ const early=$('relay-start-early');
+ early.hidden=!(relay&&local===0&&!relayReady&&relayEarly&&relayJoined>=2&&state.step===0);
+ early.textContent=t('Mit {0} Spielern starten',relayJoined);early.disabled=relayBusy;
+ $('invites').hidden=!(local===0&&state.step===0&&(!relay||!relayReady));$('again').hidden=!!relay||!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
  const options=currentOptions(), playable=!animating&&!pending&&canRelayPlay()&&localTurn()&&!p.cpu&&!finished;
  // A single legal piece is a preview, never an action. Dice selection still determines distance.
  if(playable&&options.length===1)selected=options[0].i;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- const relayHint=relay&&(relayNotice||(!relayReady?t('Warte, bis alle Online-Mitspieler da sind.'):pending?t('Online-Zug wird übermittelt …'):!localTurn()&&!finished?t('Warte auf den Online-Zug.'):''));
+ const relayHint=relay&&(relayNotice||(!relayReady?t('{0} von {1} Spielern verbunden',relayJoined,relayOptions.count):pending?t('Online-Zug wird übermittelt …'):!localTurn()&&!finished?t('Warte auf den Online-Zug.'):''));
  const actionHint=relayHint?t(relayHint):animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished||pending?'':!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t(state.pieces[p.seat][preview.i]<0?'Figur {0} raussetzen?':'Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
  const status=$('status');status.hidden=!actionHint;
  if(status.textContent!==actionHint)status.textContent=actionHint;
@@ -1632,6 +1657,7 @@ function boardNote(){
  $('board-note').textContent=t(notes[kind]);$('board-note').hidden=kind==='classic';
 }
 $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
+$('relay-start-early').onclick=relayStartEarly;
 $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>{
  if(!relayEnabled)return start(true);
  let existing=false;try{existing=!!sessionStorage.getItem(relayStoreKey);}catch{}
