@@ -40,7 +40,7 @@ function captureGroups(chess){
 }
 function hintedMoves(moves,aid){return aid>=2?moves:aid===1?moves.filter(m=>!m.captured):[];}
 function validate(data){
- if(!data||data.version!==1||!['local','cpu','remote'].includes(data.mode)||!['w','b'].includes(data.side)||typeof data.match!=='string'||!ids.test(data.match)||!Array.isArray(data.players)||data.players.length!==2||data.players.some(x=>typeof x?.name!=='string'||typeof x.figure!=='string')||!Number.isInteger(data.level)||data.level<1||data.level>5)return null;
+ if(!data||data.version!==1||!['local','cpu','remote','server'].includes(data.mode)||!['w','b'].includes(data.side)||typeof data.match!=='string'||!ids.test(data.match)||!Array.isArray(data.players)||data.players.length!==2||data.players.some(x=>typeof x?.name!=='string'||typeof x.figure!=='string')||!Number.isInteger(data.level)||data.level<1||data.level>5)return null;
  // Old v1 invitations/saves may have only the global showTargets toggle.
  if(data.showTargets!==undefined&&typeof data.showTargets!=='boolean')return null;
  if(data.aidLevels!==undefined&&!validAidLevels(data.aidLevels))return null;
@@ -50,6 +50,21 @@ function validate(data){
  const pending=data.pending||'';
  if(pending&&(data.mode!=='remote'||!data.moves.length||pending!==pack(data.match,data.moves.slice(0,-1),data.moves.at(-1))||game.turn()===data.side))return null;
  return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,aidLevels,showTargets:aidLevels.every(n=>n>=2),moves:data.moves.slice(),pending}};
+}
+// Anonymous setup message; transport seat 1 is the host, not necessarily White.
+function relaySetup(hostSide,levels){
+ if(!['w','b'].includes(hostSide)||!validAidLevels(levels))return null;
+ return 'C1-'+hostSide+'-'+levels.join('');
+}
+function relayConfig(message){
+ const match=/^C1-([wb])-([0-5])([0-5])$/.exec(message);
+ return match?{hostSide:match[1],aidLevels:[Number(match[2]),Number(match[3])]}:null;
+}
+function relayBoard(gameId,seat,config){
+ if(typeof gameId!=='string'||!/^[1-9][0-9]{9}$/.test(gameId)||![1,2].includes(seat)||!relaySetup(config?.hostSide,config?.aidLevels))return null;
+ const hostIsWhite=config.hostSide==='w';
+ return {version:1,mode:'server',side:(seat===1)===hostIsWhite?'w':'b',match:gameId,
+  level:1,aidLevels:[...config.aidLevels],players:[{name:'',figure:''},{name:'',figure:''}],moves:[],pending:''};
 }
 const pieceOrder=['k','q','r','b','n','p'];
 function roster(chess,side){
@@ -68,7 +83,7 @@ function blackAtBottom(game,chess,override){
  // There is no next turn after the result, so keep the last mover at the bottom.
  return (chess.isGameOver()?chess.turn()==='w':chess.turn()==='b');
 }
-const api={roster,materialTotal,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
+const api={relaySetup,relayConfig,relayBoard,roster,materialTotal,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
  describe:(s,t)=>s.players.map((p,i)=>p.name||t(i?'Schwarz':'Weiß')).join(' · '),openLink:id=>'schach.html#save='+id};
 root.Schach=api;
 if(typeof module!=='undefined')module.exports=api;

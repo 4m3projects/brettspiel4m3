@@ -227,3 +227,21 @@ test('position evaluation counts the fifty-move draw without overriding checkmat
  assert.equal(winning.isDrawByFiftyMoves(),true);
  assert.equal(winning.isCheckmate(),true);
 });
+
+test('relay seat and chess color are independent and setup is anonymous',()=>{
+ const mode=R.relaySetup('b',[2,4]);
+ assert.equal(mode,'C1-b-24');
+ const setup=R.relayConfig(mode);
+ const host=R.relayBoard('1234567890',1,setup),guest=R.relayBoard('1234567890',2,setup);
+ assert.equal(host.side,'b');
+ assert.equal(guest.side,'w');
+ assert.equal(R.replay(guest.moves).turn(),'w');
+ assert.equal(R.blackAtBottom(host,R.replay(host.moves)),true);
+ assert.equal(R.blackAtBottom(guest,R.replay(guest.moves)),false);
+ assert.deepEqual(host.players,[{name:'',figure:''},{name:'',figure:''}]);
+ assert.equal(R.validate(guest).snapshot.mode,'server');
+ assert.equal(R.relayBoard('1234567890',2,R.relayConfig('C1-b-29')),null);
+ assert.equal(R.relayBoard('1234567890',7,setup),null);
+ assert.equal(R.relayConfig('C1-b-24 Ada'),null);
+ assert.equal(R.relaySetup('b',[1,6]),null);
+});
