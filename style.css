@@ -166,3 +166,5 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .save-entry p{margin:5px 0}.save-entry .actions{gap:6px}
 
 [data-profile-page] #setup,[data-profile-page] #game,[data-profile-page] .game-dock,[data-profile-page] #dice-tray,[data-profile-page] #help{display:none!important}
+
+.catalog + .catalog{margin-top:1rem}

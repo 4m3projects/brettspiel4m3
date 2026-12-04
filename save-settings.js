@@ -2,7 +2,7 @@
 'use strict';
 const db=globalThis.FourM3Saves,{t,link}=globalThis.SchlagI18n;
 const game=globalThis.SchlagSave;
-const adapters=new Map([[game.project+'/'+game.game,game]]);
+const adapters=new Map([game,globalThis.Schach].filter(Boolean).map(a=>[a.project+'/'+a.game,a]));
 const validators=new Map([...adapters].map(([key,adapter])=>[key,adapter.validate]));
 const $=id=>document.getElementById(id);
 const dialog=$('catalog-settings-dialog'),details=$('save-settings'),list=$('save-list'),status=$('save-status');
