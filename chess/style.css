@@ -68,6 +68,31 @@
 .chess-move-log li.latest{background:var(--tile);border-radius:.35rem}
 .chess-log-who,.chess-log-move{display:grid;align-content:start;gap:.2rem}
 .chess-log-who span,.chess-log-move small{font-size:.84rem}
-.chess-hint-setting{display:flex;align-items:center;gap:.55rem;min-height:44px}
+.chess-aid-setup{display:grid;gap:3px;margin-top:8px}
+.chess-aid-controls{display:flex;align-items:center;gap:4px;min-width:0}
+.chess-aid-controls select{flex:1;min-width:0;max-width:100%}
+.chess-aid-controls button{flex:none}
+.chess-aid-help{padding-inline-start:1.55rem}
+.chess-aid-help li p{margin-block:.15rem .65rem}
+.chess-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.chess-capture-aids{border-block-end:1px solid var(--line);margin:0 2px;padding:0 0 3px;min-width:0}
+.chess-capture-aids summary{cursor:pointer;font-size:.81rem;font-weight:750;padding-block:.3rem}
+.chess-capture-list{list-style:none;padding:0;margin:0;max-height:min(20svh,148px);overflow:auto;overscroll-behavior:contain}
+.chess-capture-list li{display:flex;align-items:center;gap:5px;padding-block:2px;min-width:0}
+.chess-capture-target,.chess-capture-routes button{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:.81rem;white-space:nowrap}
+.chess-capture-target{flex:none;padding-inline:5px;border-inline-end:1px solid var(--line)}
+.chess-capture-routes{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.chess-capture-routes button{min-width:44px;min-height:44px;padding:2px 6px}
+.chess-capture-routes button[aria-pressed=true]{background:var(--tile);border-color:var(--solid);box-shadow:inset 0 0 0 1px var(--solid)}
+.chess-material{display:inline-block;font-size:.68rem;line-height:1.25;font-weight:700;color:var(--fg);background:var(--tile);border:1px solid var(--line);border-radius:.4rem;padding:0 .2rem}
+.chess-square.capture.chess-target-selected::after{border-width:3px;inset:5px}
+.chess-coach{display:flex;align-items:center;gap:6px;min-width:0}
+.chess-coach button{flex:none;min-height:44px;font-size:.82rem;padding-inline:.5rem}
+.chess-coach small{overflow-wrap:anywhere;line-height:1.25}
+.chess-square:is(.coach-from,.coach-to):not([aria-selected=true]){box-shadow:inset 0 0 0 3px #6437b1,inset 0 0 0 4px var(--card)}
+.chess-square.coach-to:not([aria-selected=true]){box-shadow:inset 0 0 0 3px #156764,inset 0 0 0 4px var(--card)}
+@media(forced-colors:active){
+ .chess-square:is(.coach-from,.coach-to):not([aria-selected=true]){outline:2px dashed Highlight;outline-offset:-4px}
+}
 .chess-local-profile-picker{display:grid;grid-template-columns:1fr;gap:3px;margin:2px 0 5px}
 .chess-local-profile-picker select{width:100%;min-width:0;min-height:44px}
