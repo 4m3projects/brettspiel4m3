@@ -309,7 +309,23 @@
   "Der Browser konnte diese Partie nicht dauerhaft speichern.": "The browser could not save this game permanently.",
   "Dieser Spielstand ist nicht mehr verfügbar.": "This saved game is no longer available.",
   "Du kannst diese Partie später in der Speicherverwaltung der Brettspiele wieder öffnen.": "You can reopen this game later from the board game save manager.",
-  "Brettspiel4M3 | Brettspiele": "Brettspiel4M3 | Board games"
+  "Brettspiel4M3 | Brettspiele": "Brettspiel4M3 | Board games",
+  "Berufe": "Jobs",
+  "Erwachsene": "Adults",
+  "Kinder": "Children",
+  "Kategorie": "Category",
+  "Figurentyp": "Character type",
+  "Alle Kategorien": "All categories",
+  "Alle Figuren": "All characters",
+  "Männlich": "Male",
+  "Weiblich": "Female",
+  "Neutral": "Neutral",
+  "1 Figur": "1 character",
+  "{0} Figuren": "{0} characters",
+  "Keine Figuren für diese Auswahl.": "No characters match this selection.",
+  "In allen Kategorien suchen": "Search all categories",
+  "Figur für Platz {0}": "Character for seat {0}",
+  "Neutral: Figuren ohne zugeordnetes Geschlecht, etwa Tiere oder Smileys.": "Neutral: characters without an assigned gender, such as animals or smileys.",
 };
  const root=document.documentElement;
  const preference='4m3-schlag-language';

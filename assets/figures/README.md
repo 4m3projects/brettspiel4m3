@@ -13,11 +13,14 @@ eingeladene Partien stabil. Die Bilder werden nicht in die Offline-Datei eingebe
    Fotos ohne Freigabe oder Dateien über 24 KiB. Wenige klare Formen sind für
    die kleinen Spielsteine am besten.
 2. Ergänze einen Eintrag in [figure-catalog.js](../../figure-catalog.js) mit neuer,
-   stabiler ID und einer Kategorie (`team`, `smileys`, `animals`, `men`, `women`,
-   `boys`, `girls`, `jobs-men`, `jobs-women`, `sports`, `fantasy` oder `space`), dem lokalen
-   Dateinamen und deutschen/englischen Titeln (`de` und `en`). Optional kann
-   `name: {de, en}` den kürzeren Namensvorschlag festlegen (max. 26 Zeichen);
-   ein selbst eingetippter Spielername bleibt unberührt.
+   stabiler ID und einer Kategorie (`team`, `smileys`, `animals`, `adults`,
+   `children`, `jobs`, `sports`, `fantasy` oder `space`), dem lokalen Dateinamen
+   und deutschen/englischen Titeln (`de` und `en`). Setze getrennt davon
+   `gender` auf `male`, `female` oder `neutral`. `neutral` heißt, dass für
+   diese Figur kein Geschlecht festgelegt ist. Leite es nicht aus Grammatik,
+   Namen, Frisur oder Aussehen ab. Berufs-Paare kommen beide in `jobs`.
+   Optional legt `name: {de, en}` den kürzeren Namensvorschlag fest (max. 26
+   Zeichen); ein selbst eingetippter Spielername bleibt unberührt.
 3. Alte IDs nicht umbenennen oder wiederverwenden. Build und Figuren-Pop-up
    auch auf einem schmalen Bildschirm prüfen. Die Bilder werden nur in der
    Online-Fassung verwendet und nicht in die Download-Datei eingebettet.
