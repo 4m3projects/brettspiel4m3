@@ -43,3 +43,9 @@ test('a roll-preview room announces support without altering the sharing key',()
  const url=new URL(invite({gameId,joinKey},opts,roomKey,true));
  assert.deepEqual(parse(url.hash),{gameId,joinKey,opts,names:[],roomKey,liveDice:true});
 });
+test('new invitations advertise board dice while older invitations stay readable',()=>{
+ const roomKey=newRoomKey();
+ const url=new URL(invite({gameId,joinKey},opts,roomKey,true,true));
+ assert.equal(parse(url.hash),null);
+ assert.deepEqual(parse(url.hash,true),{gameId,joinKey,opts,names:[],roomKey,liveDice:true,boardDice:true});
+});
