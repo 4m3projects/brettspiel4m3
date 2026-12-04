@@ -413,7 +413,7 @@ function markSent(){pending=null;save();render();if(auto&&!$('receive').hidden)s
 function render(){
  cancelPieceHold();clearTimeout(timer);
  const playing=!!state;
- $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('dice-tray').hidden=!playing;
+ $('setup').hidden=playing;$('game').hidden=!playing;$('part-actions').hidden=!playing;$('dice-tray').hidden=!playing;
  if(!playing){resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
  const turnLabel=finished?t('Gewonnen'):state.turn===local?t('Du bist dran'):t('Am Zug');
@@ -445,7 +445,7 @@ function render(){
  if(status.textContent!==actionHint)status.textContent=actionHint;
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
  $('detail').textContent=state.last?.pass?t('{0} würfelt {1}: kein Zug möglich.',playerName(last),state.last.ds?.join(' · ')||state.last.d):state.last?.hit?t('{0} schlägt eine Figur.',playerName(last)):state.last?.remainder?t('Die übrigen Würfel passen zu keinem Zug.'):state.tries?t('Versuch {0} von 3.',state.tries+1):t(variants[config.rule])+(config.quick?' · '+t('Mit jeder Augenzahl raus'):'');
- $('roll').disabled=!playable||!!state.die;$('roll').hidden=!playable||!!state.die;
+ $('roll').disabled=!playable||!!state.die;
  const controls=$('moves');
  controls.replaceChildren();
  controls.hidden=!playable||(!options.length&&!preview);

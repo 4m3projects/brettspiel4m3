@@ -1,5 +1,5 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Schlag mich nicht | Brettspiel4M3</title><link rel="stylesheet" href="style.css?v=spielfeldstart"></head><body>
-<header class="bar" id="top"><nav aria-label="Brotkrümel"><a href="../infos/projekte/spiele/" data-project-link>4M3</a> › <a href="./" data-app-link="./">Brettspiel4M3</a></nav><button id="end" hidden>Beenden</button><div class="right"><select id="language" class="language" aria-label="Sprache"><option value="de" lang="de">🇩🇪 DE</option><option value="en" lang="en">🇬🇧 EN</option></select><button id="exit-full" class="icon" aria-label="Vollbild beenden" title="Vollbild beenden" hidden><svg viewBox="0 0 24 24"><path d="M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"/></svg></button><button id="help" class="icon" aria-label="Spielhilfe">?</button></div></header>
+<header class="bar" id="top"><nav aria-label="Brotkrümel"><a href="../infos/projekte/spiele/" data-project-link>4M3</a> › <a href="./" data-app-link="./">Brettspiel4M3</a></nav><div class="part-actions" id="part-actions" hidden><button id="end">Beenden</button><button id="history" type="button" aria-haspopup="dialog" aria-label="Verlauf" title="Verlauf"><svg class="toolbar-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7m-1-7V5m0 5h5m3-3v5l3 2"/></svg><span class="toolbar-label">Verlauf</span></button></div><div class="right"><select id="language" class="language" aria-label="Sprache"><option value="de" lang="de">🇩🇪 DE</option><option value="en" lang="en">🇬🇧 EN</option></select><button id="exit-full" class="icon" aria-label="Vollbild beenden" title="Vollbild beenden" hidden><svg viewBox="0 0 24 24"><path d="M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"/></svg></button><button id="help" class="icon" aria-label="Spielhilfe">?</button></div></header>
 <main>
 <section id="setup">
 <p class="eyebrow">BRETTSPIEL4M3 · SPIEL 01</p><h1>Schlag mich nicht</h1><p>Bring deine Figuren zuerst ins Ziel. Ob unterwegs geschlagen wird, entscheidest du vor der Partie.</p>
@@ -16,7 +16,7 @@
 </form>
 </section>
 <section id="game" hidden aria-label="Partie">
-<div class="game-head"><div class="seg" aria-label="Brettansicht"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><div class="game-tools"><button id="invites" hidden>Einladungen</button><button id="again" class="primary" hidden>Nochmal</button><button id="history" type="button" aria-haspopup="dialog">Verlauf</button></div></div>
+<div class="game-head"><div class="seg" aria-label="Brettansicht"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><div class="game-tools"><button id="invites" hidden>Einladungen</button><button id="again" class="primary" hidden>Nochmal</button></div></div>
 <div id="summary" class="scores"></div>
 <div id="board-wrap" class="board-wrap"><svg id="board" viewBox="0 0 550 550" aria-label="Spielbrett"></svg></div>
 <div id="camera-tools" class="camera-tools" role="group" aria-label="Brettansicht steuern">
@@ -41,11 +41,12 @@
 <div id="dice-tray" hidden><div class="dice-tray">
 <div class="turn-line">
 <div id="roll-turn" class="roll-turn"><button type="button" id="active-info" class="active-info" aria-haspopup="dialog"><img id="roll-portrait" class="figure-thumb" alt="" width="44" height="44" decoding="async" hidden><span class="roll-turn-copy"><small id="roll-turn-label"></small><strong id="roll-turn-name"></strong></span></button><small id="status" role="status"></small></div>
-<button id="roll" class="primary">Würfeln</button><div class="move-controls" id="moves" hidden></div>
+<div class="move-controls" id="moves" hidden></div>
 </div>
 <div class="dice-line">
-<div id="dice-visual" class="dice-visual" role="group" aria-label="Würfel"></div>
 <button type="button" class="shake-toggle" id="shake-toggle" aria-pressed="false" aria-describedby="shake-panel-note"><span>Schütteln</span><small id="shake-state" aria-hidden="true">Aus</small></button>
+<div id="dice-visual" class="dice-visual" role="group" aria-label="Würfel"></div>
+<button id="roll" class="primary roll-button" type="button" aria-label="Würfeln" title="Würfeln"><svg class="toolbar-symbol" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/></svg><span class="toolbar-label">Würfeln</span></button>
 </div>
 <div class="dice-readout"><small id="roll-result" role="status">Noch nicht gewürfelt</small><small id="shake-panel-note" role="status" hidden></small></div>
 </div></div>
