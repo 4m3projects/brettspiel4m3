@@ -122,9 +122,19 @@ function currentOptions(){
  const sum=state.die&&diceMask?R.selection(state,diceMask):0;
  return sum?R.moves(state,config,sum):[];
 }
-function selectPiece(i){
- if(animating||pending||!localTurn()||active().cpu||!currentOptions().some(m=>m.i===i))return;
- selected=i;render();$('confirm-move').focus();
+function canChooseMove(){
+ return !!state&&!animating&&!pending&&state.winner===null&&localTurn()&&!active().cpu;
+}
+function selectPiece(i,source='controls'){
+ if(!canChooseMove()||!currentOptions().some(m=>m.i===i))return;
+ selected=i;render();
+ if(source==='controls')$('confirm-move')?.focus({preventScroll:true});
+ if(source==='keyboard-board')$('board').querySelector('[data-preview]')?.focus({preventScroll:true});
+}
+function confirmSelection(move){
+ if(!canChooseMove()||selected!==move.i||!currentOptions().some(m=>m.i===move.i&&m.to===move.to))return false;
+ drop(multi()?{t:'p',i:move.i,mask:diceMask}:{t:'m',i:move.i});
+ return true;
 }
 function animateMove(previous,a,seat,to,complete){
  const from=previous.pieces[seat][a.i],steps=from<0?[0]:Array.from({length:to-from},(_,i)=>from+i+1);
@@ -198,7 +208,7 @@ function accept(raw){
 }
 function markSent(){pending=null;save();render();if(auto&&!$('receive').hidden)scanModal('move',autoCamera);else closeModal();}
 function render(){
- clearTimeout(timer);
+ cancelPieceHold();clearTimeout(timer);
  const playing=!!state;
  $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('player-now').hidden=!playing;
  if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;return;}
@@ -210,14 +220,14 @@ function render(){
  const options=currentOptions(), playable=!animating&&!pending&&localTurn()&&!p.cpu&&!finished;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- $('status').textContent=animating?(rollingFaces?'Würfel rollen …':'Figur zieht …'):finished?p.name+' hat gewonnen!':pending?'Dein Zugcode ist bereit.':!localTurn()?'Warte auf '+p.name+'.':p.cpu?p.name+' spielt …':state.die?(multi()?(!diceMask?'Wähle einen oder mehrere Würfel.':options.length?'Summe '+R.selection(state,diceMask)+': Wähle eine Figur.':'Mit dieser Summe geht kein Zug. Wähle andere Würfel.'):'Wähle eine Figur für die '+state.die+'.'):local>=0?'Du bist am Zug.':p.name+' ist am Zug.';
+ $('status').textContent=animating?(rollingFaces?'Würfel rollen …':'Figur zieht …'):finished?p.name+' hat gewonnen!':pending?'Dein Zugcode ist bereit.':!localTurn()?'Warte auf '+p.name+'.':p.cpu?p.name+' spielt …':preview?'Figur '+(preview.i+1)+': Tippe auf das markierte Feld.':state.die?(multi()?(!diceMask?'Wähle einen oder mehrere Würfel.':options.length?'Summe '+R.selection(state,diceMask)+': Wähle eine Figur.':'Mit dieser Summe geht kein Zug. Wähle andere Würfel.'):'Wähle eine Figur für die '+state.die+'.'):local>=0?'Du bist am Zug.':p.name+' ist am Zug.';
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
  $('detail').textContent=state.last?.pass?last.name+' würfelt '+(state.last.ds?.join(' · ')||state.last.d)+': kein Zug möglich.':state.last?.hit?last.name+' schlägt eine Figur.':state.last?.remainder?'Die übrigen Würfel passen zu keinem Zug.':state.tries?'Versuch '+(state.tries+1)+' von 3.':variants[config.rule];
  $('roll').disabled=!playable||!!state.die;$('roll').hidden=!playable||!!state.die;
  $('moves').replaceChildren(...(playable?options:[]).map(m=>{const b=btn('Figur '+(m.i+1),()=>selectPiece(m.i));b.setAttribute('aria-pressed',String(m===preview));return b;}));
  if(preview){
   const to=preview.to>=40?'Zielplatz '+(preview.to-39):preview.to===0?'Startfeld':'markiertes Feld';
-  const confirm=btn('Zug bestätigen',()=>drop(multi()?{t:'p',i:preview.i,mask:diceMask}:{t:'m',i:preview.i}),'primary');confirm.id='confirm-move';
+  const confirm=btn('Zug bestätigen',()=>confirmSelection(preview),'primary');confirm.id='confirm-move';
   $('moves').append(confirm,el('small','Figur '+(preview.i+1)+' → '+to+(preview.hit?' · schlägt eine Figur':'')));
  }
  board(playable?options:[],preview);
@@ -263,9 +273,10 @@ function board(options,preview){
   if(i%10===0){const t=svg('text',{x:project(x,y)[0],y:project(x,y)[1]+4,'font-size':15,'font-weight':900,'text-anchor':'middle',fill:'var(--fg)'},b);t.textContent='↗';}
  });
  for(const p of withColors)for(const [x,y] of [...homes[p.seat],...R.LANES[p.seat]])tile(x,y,.43,{style:'fill:'+p.color+'35;stroke:'+p.color,class:'field'});
+ let aim;
  if(preview){
-  const seat=active().seat,[x,y]=preview.to>=40?R.LANES[seat][preview.to-40]:R.TRACK[R.at(seat,preview.to)];
-  tile(x,y,.49,{fill:'#f8cc4b66',stroke:'#c57b00','stroke-width':4,'stroke-dasharray':'7 3','data-preview':'true'});
+  const seat=active().seat;aim=preview.to>=40?R.LANES[seat][preview.to-40]:R.TRACK[R.at(seat,preview.to)];
+  tile(...aim,.49,{fill:'#f8cc4b55','pointer-events':'none'});
  }
  const tokens=[];
  for(const p of withColors)(visual||state.pieces)[p.seat].forEach((v,i)=>{
@@ -274,12 +285,22 @@ function board(options,preview){
  });
  tokens.sort((a,b)=>project(a.x,a.y)[1]-project(b.x,b.y)[1]);
  for(const {p,i,x,y,allowed} of tokens){
-  const [sx,sy]=project(x,y),g=svg('g',{class:'piece'+(allowed?' allowed':''),...(allowed?{tabindex:0,role:'button','aria-label':'Figur '+(i+1)+' ziehen'}:{})},b);
+  const marked=allowed&&preview?.i===i;
+  const captured=preview?.hit?.[0]===p.seat&&preview?.hit?.[1]===i;
+  const [sx,sy]=project(x,y),g=svg('g',{class:'piece'+(allowed?' allowed':'')+(marked?' piece-selected':'')+(captured?' capture-target':''),...(allowed?{tabindex:0,role:'button','data-piece':i,'aria-pressed':String(marked),'aria-label':'Figur '+(i+1)+' ziehen'}:captured?{'data-capture-target':'true'}:{'pointer-events':'none'})},b);
   const z=three?camera.zoom:1;
   if(three)svg('ellipse',{cx:sx,cy:sy,rx:14*z,ry:7*z,fill:'#0004'},g);
   svg('circle',{cx:sx,cy:sy-(three?8*z:0),r:three?12*z:17,fill:p.color,class:'token'},g);
   const t=svg('text',{x:sx,y:sy+(three?-3*z:7),'text-anchor':'middle',...(three?{style:'font-size:'+(14*z)+'px'}:{})},g);t.textContent=i+1;
-  if(allowed){const f=()=>selectPiece(i);g.onclick=f;g.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();f();}};}
+  if(allowed){
+   g.onclick=e=>selectPiece(i,e.detail===0?'keyboard-board':'board');
+   g.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();selectPiece(i,'keyboard-board');}};
+  }else if(captured)g.onclick=()=>confirmSelection(preview);
+ }
+ if(aim){
+  const dest=tile(...aim,.49,{class:'move-target',tabindex:0,role:'button','data-preview':'true','aria-label':'Zielfeld bestätigen: Figur '+(preview.i+1)});
+  dest.onclick=()=>confirmSelection(preview);
+  dest.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();confirmSelection(preview);}};
  }
 }
 function refreshCamera(){if(state&&view===3)board(lastBoardOptions,lastBoardPreview);}
@@ -304,9 +325,35 @@ function restartGesture(){
    :{kind:'drag',x:a.x,y:a.y,moved:false};
 }
 const boardSurface=$('board');
+let heldPiece=null,heldTimer;
+function cancelPieceHold(){clearTimeout(heldTimer);heldPiece=null;}
+function pieceHoldStart(e){
+ if(!e.isPrimary||e.button!==0||e.ctrlKey||e.shiftKey||$('dialog').open||document.hidden){cancelPieceHold();return;}
+ const piece=e.target.closest?.('[data-piece]');
+ const move=lastBoardPreview;
+ if(!piece||!move||piece.dataset.piece!==String(move.i)||!canChooseMove())return;
+ const hold={x:e.clientX,y:e.clientY,id:e.pointerId,state,view,mask:diceMask};
+ cancelPieceHold();heldPiece=hold;
+ heldTimer=setTimeout(()=>{
+  if(heldPiece!==hold)return;
+  cancelPieceHold();
+  if(hold.state!==state||hold.view!==view||hold.mask!==diceMask||$('dialog').open||document.hidden)return;
+  if(confirmSelection(move))ignoreClickUntil=performance.now()+450;
+ },520);
+}
+boardSurface.addEventListener('pointerdown',pieceHoldStart);
+boardSurface.addEventListener('pointermove',e=>{
+ if(heldPiece?.id===e.pointerId&&Math.hypot(e.clientX-heldPiece.x,e.clientY-heldPiece.y)>=6)cancelPieceHold();
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture','pointerleave']){
+ window.addEventListener(event,e=>{if(heldPiece?.id===e.pointerId&&(event!=='pointerleave'||e.target===boardSurface))cancelPieceHold();},true);
+}
+boardSurface.addEventListener('contextmenu',e=>{if(heldPiece||e.target.closest?.('[data-piece]'))e.preventDefault();});
+window.addEventListener('blur',cancelPieceHold);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPieceHold();});
 boardSurface.addEventListener('pointerdown',e=>{
+ if(e.isPrimary&&!fingers.size)ignoreClickUntil=0;
  if(view!==3||(e.pointerType==='mouse'&&e.button!==0))return;
- if(!fingers.size)ignoreClickUntil=0;
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(fingers.size>1){for(const id of fingers.keys())try{boardSurface.setPointerCapture(id);}catch{}}
  restartGesture();
@@ -362,7 +409,7 @@ repeatingButton('rotate-left',()=>{camera.yaw-=Math.PI/12;refreshCamera();});
 repeatingButton('rotate-right',()=>{camera.yaw+=Math.PI/12;refreshCamera();});
 $('camera-home').onclick=()=>{camera=defaultCamera();refreshCamera();};
 function modal(title,...nodes){
- stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();
+ cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();
 }
 function closeModal(){stopScan();if($('dialog').open)$('dialog').close();}
 function stopScan(){scanNonce++;cancelAnimationFrame(frame);if(stream){for(const track of stream.getTracks())track.stop();stream=null;}}
