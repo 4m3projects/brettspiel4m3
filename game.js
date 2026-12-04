@@ -266,7 +266,7 @@ async function relayTick(){
   relayBusy=false;
   if(relay===client){
    render();
-   if(!relayPaused&&(relayBackoff||pending||!relayReady||relayLeaving||profilesPending()||!localTurn()||state.winner!==null))relaySchedule(relayBackoff||4000);
+   if(!relayPaused)relaySchedule(relayBackoff||(relayReady&&localTurn()&&!pending&&!relayLeaving&&!profilesPending()?6000:4000));
   }
  }
 }
