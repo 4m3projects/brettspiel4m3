@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const $=id=>document.getElementById(id),R=globalThis.Schach,D=globalThis.FourM3Saves,I=globalThis.SchlagI18n;
+const $=id=>document.getElementById(id),R=globalThis.Schach,D=globalThis.FourM3Saves,I=globalThis.SchlagI18n,localPlayers=globalThis.FourM3LocalPlayers;
 const offline=document.documentElement.hasAttribute('data-offline')||location.protocol==='file:';
 const canonical='https://4m3projects.github.io/brettspiel4m3/schach.html';
 const t=(de,...args)=>I.t(de,...args);
@@ -8,7 +8,7 @@ const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text)a.textCont
 const btn=(text,run)=>{const a=el('button',text);a.type='button';a.onclick=run;return a;};
 const read=k=>{try{return localStorage.getItem(k);}catch{return null;}};
 const put=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
-const profile=()=>{try{return JSON.parse(read('4m3-player-profile-v1')??read('4m3-schlag-profile-v1'))||{};}catch{return {};}};
+const profile=()=>{try{return JSON.parse((offline?read('4m3-schlag-offline-profile-v1'):null)??read('4m3-player-profile-v1')??read('4m3-schlag-profile-v1'))||{};}catch{return {};}};
 const color=c=>t(c==='w'?'Weiß':'Schwarz');
 const opposite=c=>c==='w'?'b':'w';
 const pieces={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -20,7 +20,8 @@ const figureLabel=id=>Object.hasOwn(figures,id)?figures[id][I.lang]:'';
 const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1';
 const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
 let revision=0;
-let sound=read(soundKey)!=='off',audio=null, setupFigure=[R.figure(profile().figure),''],setupProfileSide=0;
+let sound=read(soundKey)!=='off',audio=null;
+const setupFigure=['',''],setupNames=[],chosenFigures=[];
 let chess=null,game=null,archive=null,selected='',viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
@@ -36,21 +37,27 @@ dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopS
 const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level'),setupTargets=$('chess-show-targets');
 try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';if(typeof p?.showTargets==='boolean')setupTargets.checked=p.showTargets;}catch{}
 if(offline)$('chess-download').hidden=true;
-$('chess-name-w').value=R.string(profile().name);
 const names=()=>['w','b'].map(c=>$('chess-name-'+c));
+names().forEach((input,i)=>input.addEventListener('input',()=>{setupNames[i]=input.value;}));
+function refreshLocalDefaults(){
+ if(!game)refreshSetup();
+}
+window.addEventListener('storage',e=>{
+ if(e.key===null||[localPlayers.key,'4m3-player-profile-v1','4m3-schlag-profile-v1','4m3-schlag-offline-profile-v1'].includes(e.key))refreshLocalDefaults();
+});
+window.addEventListener('focus',refreshLocalDefaults);
+window.addEventListener('pageshow',refreshLocalDefaults);
 function refreshSetup(){
  $('chess-cpu').hidden=mode.value!=='cpu';
  $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
- const nameInputs=names(),p=profile();
- if(human!==setupProfileSide){
-  if(nameInputs[setupProfileSide].value===R.string(p.name)&&!nameInputs[human].value){nameInputs[setupProfileSide].value='';nameInputs[human].value=R.string(p.name);}
-  if(setupFigure[setupProfileSide]===R.figure(p.figure)&&!setupFigure[human]){setupFigure[setupProfileSide]='';setupFigure[human]=R.figure(p.figure);}
-  setupProfileSide=human;
- }
+ const nameInputs=names(),p=profile(),roster=localPlayers.read();
  ['w','b'].forEach((c,i)=>{
   const pick=$('chess-figure-'+c);
   const isComputer=mode.value==='cpu'&&i!==human;
+  const defaults=mode.value==='cpu'?localPlayers.clean(i===human?p:{}):localPlayers.defaults(roster,i,p);
+  if(setupNames[i]===undefined)nameInputs[i].value=defaults.name;
+  setupFigure[i]=offline?'':chosenFigures[i]??defaults.figure;
   nameInputs[i].disabled=isComputer;nameInputs[i].placeholder=t(isComputer?'Computer':c==='w'?'Weiß':'Schwarz');
   pick.hidden=offline||isComputer||!Object.keys(figures).length;
   pick.textContent=figureLabel(setupFigure[i])||t('Profilfigur auswählen');
@@ -76,7 +83,7 @@ function figurePicker(i){
    b.setAttribute('aria-pressed',String(current===id));return b;
   }));
  }
- const choose=id=>{setupFigure[i]=id;refreshSetup();dialog.close();};
+ const choose=id=>{chosenFigures[i]=id;refreshSetup();dialog.close();};
  const clear=btn(t('Nur Farbe'),()=>choose(''));clear.className='figure-clear figure-clear-head';
  clear.setAttribute('aria-pressed',String(!current));
  for(const [entries,isType,label] of [[groups,false,'Kategorie'],[types,true,'Figurentyp']]){
@@ -134,12 +141,19 @@ function inviteLink(){
 function notice(msg){$('chess-game-status').textContent=msg;}
 function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value,showTargets:setupTargets.checked}));}
 for(const input of [mode,styles,level,$('chess-cpu-side'),setupTargets])input.onchange=()=>{configSave();refreshSetup();};
-$('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);begin(buildConfig());};
+function beginSetup(remoteSide){
+ const next=buildConfig(remoteSide);
+ if(!begin(next))return false;
+ if(next.mode==='local')localPlayers.remember(next.players,offline);
+ setupNames.length=chosenFigures.length=0;
+ return true;
+}
+$('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);beginSetup();};
 $('chess-multiplayer').onclick=()=>{
  const actions=el('div',null,'actions');
  for(const colorChoice of ['w','b'])actions.append(btn(color(colorChoice),()=>{
   dialog.close();history.replaceState(null,'',location.pathname+location.search);
-  if(begin(buildConfig(colorChoice)))showInvite();
+  if(beginSetup(colorChoice))showInvite();
  }));
  open(t('Auf mehreren Geräten'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
 };
@@ -342,7 +356,7 @@ $('chess-rematch').onclick=()=>begin({...game,match:id(),moves:[],pending:''});
 $('chess-end').onclick=()=>{
  const end=btn(t('Zurück zur Auswahl'),()=>{
   cancelComputer();put(resumeKey,'');history.replaceState(null,'',location.pathname+location.search);
-  dialog.close();game=chess=null;$('chess-play').hidden=true;$('chess-setup').hidden=false;$('part-actions').hidden=true;$('chess-tray').hidden=true;$('chess-start').focus();
+  dialog.close();game=chess=null;$('chess-play').hidden=true;$('chess-setup').hidden=false;$('part-actions').hidden=true;$('chess-tray').hidden=true;refreshSetup();$('chess-start').focus();
  });
  open(t('Partie beenden'),el('p',t('Der Spielstand bleibt in der Speicherverwaltung.')),end);
 };
@@ -475,7 +489,8 @@ $('chess-settings').onclick=()=>{
  options.onchange=()=>{styles.value=options.value;configSave();if(game){renderBoard();refreshPicker();}};
  const profile=el('a',t('Mein Spielerprofil'),'action');profile.href=I.link('spielerprofil.html');profile.target='_blank';profile.rel='noopener';
  const saves=el('a',t('Speicherverwaltung'),'action');saves.href=I.link('./?settings=storage');
- open(t('Einstellungen'),theme,options,toggle,...(offline?[]:[profile,saves]));
+ const presets=el('a',t('Vorgaben für lokale Spieler'),'action');presets.href=localPlayers.settingsLink(I.lang);presets.target='_blank';presets.rel='noopener';
+ open(t('Einstellungen'),theme,options,toggle,...(offline?[]:[profile,presets,saves]));
 };
 function applyTheme(){const theme=read(themeKey);if(['dark','light'].includes(theme))document.documentElement.dataset.theme=theme;else delete document.documentElement.dataset.theme;}
 $('chess-full').onclick=async()=>{try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();return;}}catch{} document.body.classList.add('chess-focus');$('exit-full').hidden=false;};

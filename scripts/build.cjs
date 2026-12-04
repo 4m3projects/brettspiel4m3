@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
-for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','game.js','saved-games.js','schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
+for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','game.js','local-players.js','saved-games.js','schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
 const catalogDir=process.env.FOURM3_FIGURES_DIR||'../4m3projects.github.io/spiele-assets/figuren';
 const figures=JSON.parse(fs.readFileSync(path.join(catalogDir,'katalog.json'),'utf8'));
 fs.mkdirSync(out+'/assets/figures',{recursive:true});
@@ -20,11 +20,11 @@ fs.writeFileSync(out+'/figure-catalog.js',catalogSource); // Compatibility for o
 const read=f=>fs.readFileSync(f,'utf8');
 const inline=src=>src.replace(/<\/script/gi,'<\\/script');
 const script=f=>'<script>'+inline(read(f))+'</script>';
-const setupScripts=/<script src="i18n\.js"><\/script><script src="rules\.js"><\/script><script src="board-shapes\.js"><\/script><script src="figure-catalog\.js"><\/script><script src="saved-games\.js"><\/script><script src="schlag-save\.js"><\/script><script src="game\.js(?:\?[^"]*)?"><\/script>/;
+const setupScripts=/<script src="i18n\.js"><\/script><script src="rules\.js"><\/script><script src="board-shapes\.js"><\/script><script src="figure-catalog\.js"><\/script><script src="saved-games\.js"><\/script><script src="schlag-save\.js"><\/script><script src="local-players\.js"><\/script><script src="game\.js(?:\?[^"]*)?"><\/script>/;
 const source=read('schlag-mich-nicht.html');
 if(!setupScripts.test(source))throw Error('Startskripte im Spiel-Einstieg fehlen');
 const withStyles=source.replace(/<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">/,()=>'<style>'+read('style.css')+'</style>');
-const live=withStyles.replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','figure-catalog.js','saved-games.js','schlag-save.js','game.js'].map(f=>f==='figure-catalog.js'?'<script>'+inline(catalogSource)+'</script>':script(f)).join(''));
+const live=withStyles.replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','figure-catalog.js','saved-games.js','schlag-save.js','local-players.js','game.js'].map(f=>f==='figure-catalog.js'?'<script>'+inline(catalogSource)+'</script>':script(f)).join(''));
 if(/<script src=|rel="stylesheet"/.test(live))throw Error('Externe Abhängigkeit beim Spielstart');
 fs.writeFileSync(out+'/schlag-mich-nicht.html',live);
 const profile=live.replace('<html lang="de">','<html lang="de" data-profile-page>')
@@ -37,7 +37,7 @@ const catalog=read('index.html')
 fs.writeFileSync(out+'/index.html',catalog);
 const offline=withStyles
   .replace('<html lang="de">','<html lang="de" data-offline>')
-  .replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','game.js'].map(script).join(''))
+  .replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','local-players.js','game.js'].map(script).join(''))
   .replace('</head>',()=>['','-en'].map(suffix=>'<script type="application/json" id="embedded-help'+suffix+'">'+read('docs/help/topics'+suffix+'.json').replace(/</g,'\\u003c')+'</script>').join('')+'</head>');
 if(/<script src=|rel="stylesheet"/.test(offline))throw Error('Externe Abhängigkeit im Offline-Build');
 fs.writeFileSync(out+'/Schlag-mich-nicht.html',offline);
@@ -64,7 +64,7 @@ function chessBundle(offline){
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.
  const engine='<script type="text/plain" id="chess-engine">'+inline(read('chess/engine.js'))+'</script>';
  const html=source.replace('<!--STYLES-->',()=>'<style>'+read('style.css')+read('chess/style.css')+read('chess/pieces3d.css')+'</style>')
- .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/ui.js'));
+ .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+script('local-players.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/ui.js'));
  if(/<script src=|rel="stylesheet"/.test(html))throw Error('Externe Abhängigkeit beim Schachstart');
  return html;
 }
