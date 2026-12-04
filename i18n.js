@@ -166,6 +166,7 @@
   "Frauen": "Women",
   "Jungen": "Boys",
   "Mädchen": "Girls",
+  "Berufe": "Jobs",
   "Spielfigur für Platz {0}": "Character for seat {0}",
   "Nur Farbe": "Color only",
   "Andy (Hamster)": "Andy (hamster)",
