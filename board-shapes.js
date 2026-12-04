@@ -4,14 +4,26 @@
 const R=typeof module==='object'&&module.exports?require('./rules'):root.SchlagRules;
 const cache=new Map();
 const list=(n,f)=>Array.from({length:n},(_,i)=>f(i));
+// Centered clusters, read in rows for stable figure numbers. Eight leaves the center free.
+const homeGrid=[
+ [],
+ [[0,0]],
+ [[-.5,0],[.5,0]],
+ [[-1,0],[0,0],[1,0]],
+ [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]],
+ [[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],
+ [[-1,-.5],[0,-.5],[1,-.5],[-1,.5],[0,.5],[1,.5]],
+ [[-1,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[1,1]],
+ [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]
+];
 function classic(c){
  const arm=R.armLength(c),pieces=R.pieceCount(c),max=arm*2+2,scale=10/max;
  const rotate=([x,y])=>[max-y,x], norm=([x,y])=>[x*scale,y*scale];
  const seats=points=>list(4,i=>points.map(p=>{for(let k=0;k<i;k++)p=rotate(p);return norm(p);}));
  const start=[...list(arm+1,i=>[i,arm]),...list(arm,i=>[arm,arm-1-i]),[arm+1,0]];
- const columns=pieces<=4?2:3;
+ const centre=pieces<=4?1.5:2;
  return {classic:true,track:seats(start).flat(),lanes:seats(list(pieces,i=>[i+1,arm+1])),
-  homes:seats(list(pieces,i=>[1+i%columns,1+Math.floor(i/columns)])),fieldRadius:.435*scale,homeRadius:.43*scale,
+  homes:seats(homeGrid[pieces].map(([x,y])=>[centre+x,centre+y])),fieldRadius:.435*scale,homeRadius:.43*scale,
   tokenScale:scale,targetRadius:.49*scale};
 }
 function radial(c){
@@ -30,12 +42,12 @@ function radial(c){
   if(kind==='star')return t<.5?mix(corner(a),inner(a),t*2):mix(inner(a),corner(a+1),(t-.5)*2);
   return mix(corner(a),corner(a+1),t);
  });
- const columns=pieces<=4?2:3, gapHome=.39;
+ const pitch=.47,grid=homeGrid[pieces],depth=Math.max(...grid.map(([,y])=>y));
  const lanes=list(n,i=>list(pieces,j=>polar(angle(i),radius-.63-(radius-1.08)*(j/Math.max(1,pieces-1))*.82)));
- const homes=list(n,i=>list(pieces,j=>{
-  const col=j%columns,row=Math.floor(j/columns);
-  if(kind==='polygon'&&n===4)return polar(angle(i),radius-.45-row*.44,.65+col*gapHome);
-  return polar(angle(i),radius+.32+.42*row,(col-(columns-1)/2)*gapHome);
+ const homes=list(n,i=>grid.map(([x,y])=>{
+  const row=depth+y;
+  if(kind==='polygon'&&n===4)return polar(angle(i),radius-.45-row*pitch,1.12+x*pitch);
+  return polar(angle(i),radius+.34+row*pitch,x*pitch);
  }));
  const rim=kind==='ring'?list(64,i=>polar(i*Math.PI/32,rimRadius))
   :kind==='polygon'?list(n,i=>corner(i,rimRadius)):list(n*2,i=>i%2?inner((i-1)/2,rimRadius):corner(i/2,rimRadius));

@@ -127,3 +127,16 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 }
 
 .dice-action{display:grid;justify-items:stretch;min-width:44px}
+
+.figure-seat-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch}
+.figure-seat-actions .figure-picker{flex:1 1 98px}
+.profile-scan{font-size:.84rem;padding:5px 8px;min-height:44px}
+.profile-editor{display:grid;gap:8px}
+.profile-editor label{display:grid;gap:4px}
+.profile-editor input{width:100%;min-width:0}
+.profile-editor .actions{margin:0}
+.profile-status{margin:0;min-height:1.3em;color:var(--muted)}
+.profile-preview{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;margin-bottom:8px}
+.profile-preview>div{min-width:0}
+.names[data-count="8"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+@media(min-width:800px){.names[data-count="8"]{grid-template-columns:repeat(4,minmax(0,1fr))}}

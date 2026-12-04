@@ -32,6 +32,25 @@ let journal=[],historyRefresh=null;
 let selected=null,diceMask=0,rollingFaces=null,animating=false,visual=null,generation=0,audio,sound=true,volume=.55;
 const enc=v=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const dec=v=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const profileKey='4m3-schlag-profile-v1';
+const profileName=value=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,26).replace(/[\ud800-\udbff]$/,'').trim():'';
+function cleanProfile(value){
+ return {name:profileName(value?.name),figure:validFigure(value?.figure)?value.figure:''};
+}
+let myProfile=cleanProfile();
+try{myProfile=cleanProfile(JSON.parse(localStorage.getItem(profileKey)));}catch{}
+const profileQrCode=profile=>'SMP1:'+enc([profile.name||profileName(figureName(profile.figure)),profile.figure]);
+function parseProfileQr(raw){
+ try{
+  const match=/^SMP1:([a-zA-Z0-9_-]{1,256})$/.exec(raw);
+  if(!match)return null;
+  const fields=dec(match[1]);
+  if(!Array.isArray(fields)||fields.length!==2)return null;
+  const [name,figure]=fields;
+  if(typeof name!=='string'||!name||profileName(name)!==name||typeof figure!=='string'||(figure&&!validFigure(figure)))return null;
+  return {name,figure};
+ }catch{return null;}
+}
 const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt)a.textContent=txt;if(cls)a.className=cls;return a;};
 const btn=(txt,fn,cls)=>{const a=el('button',txt,cls);a.type='button';a.onclick=fn;return a;};
 const active=()=>config?.players[state.turn];
@@ -122,11 +141,11 @@ function boot(){
  else if(location.hash){$('setup-error').textContent=t('Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.');$('setup-error').hidden=false;}
  render();
 }
-function openFigurePicker(index,launcher,onPick){
+function openFigurePicker(index,launcher,onPick,onBack){
  const toolbar=el('div',null,'figure-filters'),grid=el('div',null,'figure-grid');
  const filters=Object.entries(figureGroups).filter(([id])=>Object.values(figures).some(f=>f.category===id));
  const current=launcher.dataset.figure||'';
- const set=id=>{onPick(id);closeModal();launcher.focus({preventScroll:true});};
+ const set=id=>{if(onBack){onPick(id);onBack();}else{onPick(id);closeModal();launcher.focus({preventScroll:true});}};
  const plain=btn(t('Nur Farbe'),()=>set(''),'figure-clear');
  plain.setAttribute('aria-pressed',String(!current));
  const tabs=new Map();
@@ -147,8 +166,9 @@ function openFigurePicker(index,launcher,onPick){
  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',t('Kategorien'));
  grid.setAttribute('role','group');grid.setAttribute('aria-label',t('Spielfiguren'));
  const header=el('div',null,'figure-gallery-head');header.append(toolbar,plain);
+ if(onBack)header.append(btn(t('Zurück zum Profil'),onBack,'figure-clear'));
  const initial=figureData(current)?.category||filters[0]?.[0];
- modal(t('Spielfigur für Platz {0}',index+1),header,grid);
+ modal(index===null?t('Lieblingsfigur wählen'):t('Spielfigur für Platz {0}',index+1),header,grid);
  if(initial){draw(initial);tabs.get(initial)?.focus({preventScroll:true});}
 }
 function setupRows(preserve=true){
@@ -157,11 +177,12 @@ function setupRows(preserve=true){
  const count=+$('count').value, prev=Math.min(+$('cpus').value,count-1);
  $('cpus').replaceChildren(...Array.from({length:count},(_,i)=>new Option(String(i),String(i))));
  $('cpus').value=String(preserve?prev:0);
- $('names').replaceChildren();
+ $('names').replaceChildren();$('names').dataset.count=String(count);
  for(let i=0;i<count;i++){
-  const label=el('label',t(i>=count-(+$('cpus').value)?'Computer {0}':'Spieler {0}',i+1));
+  const human=i<count-(+$('cpus').value);
+  const label=el('label',t(human?'Spieler {0}':'Computer {0}',i+1));
   const row=el('span',null,'name-row'), name=el('input'),color=el('input');
-  name.maxLength=26;name.placeholder=label.textContent;name.value=before[i*2]||'';
+  name.maxLength=26;name.placeholder=label.textContent;name.value=before[i*2]??(i===0?myProfile.name:'');
   color.type='color';color.value=before[i*2+1]||colors[$('board-kind').value==='classic'&&count===2&&i===1?2:i];color.setAttribute('aria-label',t('Farbe für Platz {0}',i+1));
   row.append(name,color);label.append(row);
   const card=el('div',null,'name-card');card.append(label);
@@ -178,7 +199,18 @@ function setupRows(preserve=true){
     showPortrait(preview,id);
    }
    launcher.append(preview,caption);
-   apply(beforeFigures[i]||'');card.append(launcher);
+   apply(beforeFigures[i]??(i===0?myProfile.figure:''));
+   const actions=el('div',null,'figure-seat-actions');actions.append(launcher);
+   if(human){
+    const scan=btn(t('Profil scannen'),()=>scanModal('profile',true,raw=>{
+     const profile=parseProfileQr(raw);if(!profile||state||!card.isConnected)return false;
+     showScannedProfile(profile,i,()=>{name.value=profile.name;apply(profile.figure);});
+     return true;
+    }),'profile-scan');
+    scan.setAttribute('aria-label',t('Profil für Platz {0} scannen',i+1));scan.setAttribute('aria-haspopup','dialog');
+    actions.append(scan);
+   }
+   card.append(actions);
   }
   $('names').append(card);
  }
@@ -193,7 +225,7 @@ function start(remote=false){
  const kind=$('board-kind').value;
  const seats=kind==='classic'&&count===2?[0,2]:Array.from({length:count},(_,i)=>i);
  config={id:randomId(),rule:document.querySelector('[name=rule]:checked').value,level:+$('level').value,
-  players:seats.map((seat,i)=>({seat,name:fields[i*2].value.trim()||figureName(ids[i])||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
+  players:seats.map((seat,i)=>({seat,name:profileName(fields[i*2].value)||profileName(figureName(ids[i]))||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
  if(ids.some(Boolean))config.figures=ids;
  if(kind!=='classic')config.board=kind;
  if(+$('piece-count').value!==4)config.pieces=+$('piece-count').value;
@@ -822,12 +854,12 @@ function qrWriter(){
  }).catch(error=>{qrWriterPromise=null;throw error;});
  return qrWriterPromise;
 }
-async function qr(raw,target){
+async function qr(raw,target,isProfile=false){
  target.dataset.loading='true';
  target.replaceChildren(el('p',t('QR-Code wird vorbereitet …')));
  let writer;
  try{writer=await qrWriter();}catch{
-  target.replaceChildren(el('p',t('QR-Code konnte nicht geladen werden. Kopiere stattdessen den Link oder Zugcode.')));
+  target.replaceChildren(el('p',t(isProfile?'Der Profil-QR-Code konnte nicht geladen werden. Versuche es noch einmal.':'QR-Code konnte nicht geladen werden. Kopiere stattdessen den Link oder Zugcode.')));
   delete target.dataset.loading;
   return;
  }
@@ -880,10 +912,11 @@ function reader(){
  return qrPromise;
 }
 let autoCamera=false;
-function scanModal(kind,startCamera=true){
+function scanModal(kind,startCamera=true,handle=raw=>acceptQr(raw,kind)){
  const video=el('video',null,'preview'),info=el('p'),imageInput=el('input');
  video.hidden=true;video.playsInline=true;video.muted=true;
  imageInput.type='file';imageInput.accept='image/*';imageInput.setAttribute('aria-label',t('Bild mit QR-Code auswählen'));
+ info.setAttribute('role','status');
  const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
  const detector=async()=>{if('BarcodeDetector' in globalThis){try{return new BarcodeDetector({formats:['qr_code']});}catch{}}
   await reader();return null;};
@@ -900,29 +933,31 @@ function scanModal(kind,startCamera=true){
    if(!navigator.mediaDevices?.getUserMedia)throw Error();
    const cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
    if(nonce!==scanNonce){cam.getTracks().forEach(t=>t.stop());return;}
-   autoCamera=true;stream=cam;video.srcObject=cam;video.hidden=false;await video.play();const det=await detector();
+   if(kind!=='profile')autoCamera=true;
+   stream=cam;video.srcObject=cam;video.hidden=false;await video.play();const det=await detector();
    info.textContent=t('Halte den QR-Code vor die Kamera.');
    let last=0;
    async function tick(t){
     if(nonce!==scanNonce)return;
     if(t-last>160&&video.readyState>=2){
      last=t;try{const raw=await from(video,det);if(nonce!==scanNonce)return;
-      if(raw){const result=acceptQr(raw,kind);if(result===true)return;if(result==='continue')info.textContent=t('Zug übernommen. Warte auf den nächsten QR-Code.');else info.textContent=t('Dieser QR-Code passt hier nicht.');}
+      if(raw){const result=handle(raw);if(result===true)return;if(result==='continue')info.textContent=t('Zug übernommen. Warte auf den nächsten QR-Code.');else info.textContent=t('Dieser QR-Code passt hier nicht.');}
      }catch{if(nonce!==scanNonce)return;info.textContent=t('Der Code konnte nicht gelesen werden.');}
     }
     frame=requestAnimationFrame(tick);
    }
    if(nonce===scanNonce)frame=requestAnimationFrame(tick);
-  }catch{if(nonce===scanNonce){stopScan();video.hidden=true;info.textContent=t('Kamera nicht verfügbar. Du kannst ein Bild mit QR-Code auswählen oder den Link bzw. Zugcode nutzen.');}}
+  }catch{if(nonce===scanNonce){stopScan();video.hidden=true;info.textContent=t(kind==='profile'?'Kamera nicht verfügbar. Wähle stattdessen ein Bild mit dem Profil-QR-Code.':'Kamera nicht verfügbar. Du kannst ein Bild mit QR-Code auswählen oder den Link bzw. Zugcode nutzen.');}}
  }
  imageInput.onchange=async()=>{
   const f=imageInput.files[0];if(!f)return;
-  autoCamera=false;stopScan();video.hidden=true;const nonce=scanNonce,src=URL.createObjectURL(f);
-  try{const img=new Image();img.src=src;await img.decode();const raw=await from(img,await detector());if(nonce===scanNonce&&(!raw||!acceptQr(raw,kind)))info.textContent=t('Kein passender QR-Code im Bild gefunden.');}
+  if(kind!=='profile')autoCamera=false;
+  stopScan();video.hidden=true;const nonce=scanNonce,src=URL.createObjectURL(f);
+  try{const img=new Image();img.src=src;await img.decode();const raw=await from(img,await detector());if(nonce===scanNonce&&(!raw||!handle(raw)))info.textContent=t('Kein passender QR-Code im Bild gefunden.');}
   catch{if(nonce===scanNonce)info.textContent=t('Das Bild konnte nicht gelesen werden.');}
   finally{URL.revokeObjectURL(src);imageInput.value='';}
  };
- modal(kind==='invite'?t('QR-Einladung scannen'):t('Zugcode scannen'),el('p',t('Die Kamera und das Bild bleiben auf deinem Gerät.')),video,btn(t('Kamera verwenden'),camera),imageInput,info);
+ modal(t(({invite:'QR-Einladung scannen',move:'Zugcode scannen',profile:'Profil-QR-Code scannen'})[kind]),el('p',t('Die Kamera und das Bild bleiben auf deinem Gerät.')),video,btn(t('Kamera verwenden'),camera),imageInput,info);
  if(startCamera&&navigator.mediaDevices?.getUserMedia)camera();
 }
 const helpPromises=new Map();
@@ -939,7 +974,70 @@ function theme(value){
  if(value==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=value;
  try{localStorage.setItem(themeKey,value);}catch{}
 }
-$('settings').onclick=()=>{
+function profilePreview(profile){
+ const result=el('div',null,'profile-preview'),portrait=el('img',null,'figure-thumb'),details=el('div');
+ portrait.alt='';portrait.width=44;portrait.height=44;portrait.onerror=()=>{portrait.hidden=true;};
+ showPortrait(portrait,profile.figure);
+ details.append(el('strong',profile.name||figureName(profile.figure)),el('small',figureLabel(profile.figure)||t('Nur Farbe')));
+ result.append(portrait,details);return result;
+}
+function showScannedProfile(profile,index,apply){
+ const use=btn(t('Profil übernehmen'),()=>{apply();closeModal();},'primary');
+ modal(t('Profil für Platz {0}',index+1),profilePreview(profile),
+  el('p',t('Name und Figur werden für diesen Platz übernommen. Die Farbe bleibt gleich.')),use);
+ $('modal').scrollTop=0;use.focus({preventScroll:true});
+}
+function showProfileQr(profile){
+ const box=el('div',null,'qr');
+ modal(t('Mein Profil-QR-Code'),profilePreview(profile),
+  el('p',t('Der Spielleiter scannt diesen Code beim gewünschten Platz. Im Code stehen nur dein Spielname und deine Figur.')),
+  box,btn(t('Zurück zum Profil'),()=>showProfileEditor()));
+ $('modal').scrollTop=0;
+ $('dialog').querySelector('.dialog-head button')?.focus({preventScroll:true});
+ qr(profileQrCode(profile),box,true);
+}
+function showProfileEditor(draft={...myProfile}){
+ const form=el('form',null,'profile-editor'),field=el('label',t('Dein Spielername')),name=el('input'),status=el('p',null,'profile-status'),actions=el('div',null,'actions');
+ status.setAttribute('role','status');name.maxLength=26;name.value=draft.name;name.placeholder=figureName(draft.figure)||t('Spieler {0}',1);
+ field.append(name);form.append(field);
+ if(Object.keys(figures).length){
+  const figure=btn('',()=>openFigurePicker(null,figure,id=>{draft.figure=id;},()=>showProfileEditor(draft)),'figure-picker');
+  const portrait=el('img',null,'figure-thumb');
+  portrait.alt='';portrait.width=44;portrait.height=44;portrait.onerror=()=>{portrait.hidden=true;};
+  showPortrait(portrait,draft.figure);
+  figure.dataset.figure=draft.figure;
+  figure.append(portrait,el('span',figureLabel(draft.figure)||t('Lieblingsfigur wählen')));
+  figure.setAttribute('aria-label',t('Lieblingsfigur wählen')+(draft.figure?': '+figureLabel(draft.figure):''));
+  form.append(figure);
+ }
+ const saveProfile=btn(t('Profil speichern'),null,'primary');saveProfile.type='submit';
+ const shareProfile=btn(t('Profil-QR anzeigen'),()=>showProfileQr(myProfile));
+ const update=()=>{
+  const edited=cleanProfile(draft);
+  shareProfile.disabled=!(myProfile.name||myProfile.figure)||edited.name!==myProfile.name||edited.figure!==myProfile.figure;
+ };
+ name.oninput=()=>{draft.name=name.value;status.textContent='';update();};
+ actions.append(saveProfile,...(!OFFLINE?[shareProfile]:[]),btn(t('Zurück zu Einstellungen'),()=>{
+  showSettings();$('modal').querySelector('.profile-settings')?.focus({preventScroll:true});
+ }));
+ form.append(actions,status);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const next=cleanProfile(draft),old=myProfile;
+  try{
+   if(next.name||next.figure)localStorage.setItem(profileKey,JSON.stringify(next));else localStorage.removeItem(profileKey);
+  }catch{status.textContent=t('Das Profil konnte in diesem Browser nicht gespeichert werden.');return;}
+  myProfile=next;draft.name=name.value=next.name;
+  const first=$('names').querySelector('.name-card'),firstName=first?.querySelector('input'),firstFigure=first?.querySelector('.figure-picker');
+  if(firstName&&firstName.value===old.name)firstName.value=next.name;
+  if(firstFigure&&firstFigure.dataset.figure===old.figure)firstFigure.dataset.figure=next.figure;
+  setupRows();
+  status.textContent=t('Profil gespeichert.');update();
+ };
+ modal(t('Mein Spielerprofil'),el('p',t('Dein Profil bleibt in diesem Browser. Es füllt den ersten Platz vor, lässt sich dort aber für jede Partie ändern.')),form);
+ $('modal').scrollTop=0;name.focus({preventScroll:true});update();
+}
+function showSettings(){
  const s=el('select');s.setAttribute('aria-label',t('Darstellung'));
  s.append(new Option(t('System'),'system'),new Option(t('Hell'),'light'),new Option(t('Dunkel'),'dark'));s.value=document.documentElement.dataset.theme||'system';s.onchange=()=>theme(s.value);
  const soundLabel=el('label',t('Spielton')+' '),on=el('input');on.type='checkbox';on.checked=sound;soundLabel.append(on);
@@ -950,9 +1048,12 @@ $('settings').onclick=()=>{
  const shakeLabel=el('label',t('Zum Würfeln schütteln')+' '),toggle=el('input');toggle.type='checkbox';toggle.id='shake-settings-toggle';
  const hint=el('small');hint.id='shake-settings-note';hint.setAttribute('role','status');toggle.setAttribute('aria-describedby',hint.id);
  shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked);
- modal(t('Einstellungen'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
+ const profile=btn(t('Mein Spielerprofil'),()=>showProfileEditor(),'profile-settings');
+ profile.setAttribute('aria-haspopup','dialog');
+ modal(t('Einstellungen'),profile,el('hr'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
  renderShakeControls();
-};
+}
+$('settings').onclick=showSettings;
 $('share').onclick=()=>{const target=el('span');modal(t('Spiel teilen'),el('p',t('Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.')),btn(t('Link kopieren'),()=>copy(languageLink(canonical),target)),...(navigator.share?[btn(t('Teilen …'),()=>navigator.share({title:t('Schlag mich nicht'),url:languageLink(canonical)}).catch(()=>{}))]:[]),target);};
 $('download').onclick=()=>{
  const link=el('a',t('Jetzt herunterladen'),'action primary');link.href='Schlag-mich-nicht.html';link.download='Schlag-mich-nicht.html';
