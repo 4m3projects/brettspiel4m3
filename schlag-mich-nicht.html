@@ -1,5 +1,5 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Schlag mich nicht | Brettspiel4M3</title><link rel="stylesheet" href="style.css?v=spielfeldstart"></head><body>
-<header class="bar" id="top"><nav aria-label="Brotkrümel"><a href="../infos/projekte/spiele/">4M3</a> › <a href="./">Brettspiel4M3</a></nav><strong id="player-now" hidden></strong><div class="right"><button id="end" hidden>Beenden</button><button id="help" class="icon" aria-label="Spielhilfe">?</button></div></header>
+<header class="bar" id="top"><nav aria-label="Brotkrümel"><a href="../infos/projekte/spiele/">4M3</a> › <a href="./">Brettspiel4M3</a></nav><strong id="player-now" hidden></strong><div class="right"><button id="end" hidden>Beenden</button><button id="exit-full" class="icon" aria-label="Vollbild beenden" title="Vollbild beenden" hidden><svg viewBox="0 0 24 24"><path d="M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"/></svg></button><button id="help" class="icon" aria-label="Spielhilfe">?</button></div></header>
 <main>
 <section id="setup">
 <p class="eyebrow">BRETTSPIEL4M3 · SPIEL 01</p><h1>Schlag mich nicht</h1><p>Bring deine Figuren zuerst ins Ziel. Ob unterwegs geschlagen wird, entscheidest du vor der Partie.</p>
@@ -18,15 +18,21 @@
 <section id="game" hidden aria-label="Partie">
 <div class="game-head"><div class="seg" aria-label="Brettansicht"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><div class="game-tools"><button id="invites" hidden>Einladungen</button><button id="again" class="primary" hidden>Nochmal</button></div></div>
 <div id="summary" class="scores"></div>
-<div id="camera-tools" class="camera-tools" role="group" aria-label="3D-Ansicht steuern" hidden>
-<button type="button" class="icon" id="rotate-left" aria-label="Brett nach links drehen" title="Nach links drehen">↶</button>
-<button type="button" class="icon" id="rotate-right" aria-label="Brett nach rechts drehen" title="Nach rechts drehen">↷</button>
-<button type="button" class="icon" id="zoom-out" aria-label="Herauszoomen" title="Herauszoomen">−</button>
-<button type="button" class="icon" id="camera-home" aria-label="Standardansicht wiederherstellen" title="Standardansicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v12h12V9m-8 12v-6h4v6"/></svg></button>
-<button type="button" class="icon" id="zoom-in" aria-label="Hineinzoomen" title="Hineinzoomen">+</button>
-<output id="zoom-level" aria-label="Zoomstufe">100 %</output>
-</div>
 <div id="board-wrap" class="board-wrap"><svg id="board" viewBox="0 0 550 550" aria-label="Spielbrett"></svg></div>
+<div id="camera-tools" class="camera-tools" role="group" aria-label="Brettansicht steuern">
+<div class="camera-direction" role="group" aria-label="Brett bewegen">
+<button type="button" class="icon" id="rotate-left" aria-label="Brett nach links schieben" title="Nach links schieben">←</button>
+<button type="button" class="icon" id="camera-up" aria-label="Brett nach oben schieben" title="Nach oben schieben">↑</button>
+<button type="button" class="icon" id="camera-home" aria-label="Standardansicht wiederherstellen" title="Standardansicht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-7 9 7M5 10v10h14V10m-9 10v-6h4v6"/></svg></button>
+<button type="button" class="icon" id="camera-down" aria-label="Brett nach unten schieben" title="Nach unten schieben">↓</button>
+<button type="button" class="icon" id="rotate-right" aria-label="Brett nach rechts schieben" title="Nach rechts schieben">→</button>
+</div>
+<div class="camera-zoom" role="group" aria-label="Brettzoom">
+<button type="button" class="icon" id="zoom-out" aria-label="Herauszoomen" title="Herauszoomen">−</button>
+<button type="button" id="zoom-level" aria-label="Zoom auf 100 Prozent zurücksetzen" title="Zoom auf 100 Prozent zurücksetzen">100 %</button>
+<button type="button" class="icon" id="zoom-in" aria-label="Hineinzoomen" title="Hineinzoomen">+</button>
+</div>
+</div>
 <div class="card play"><div class="dice-tray">
 <div class="dice-line">
 <div id="roll-turn" class="roll-turn"><small id="roll-turn-label"></small><strong id="roll-turn-name"></strong></div>
