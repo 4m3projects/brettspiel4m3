@@ -8,7 +8,7 @@ function playerName(p,index=config.players.indexOf(p)){
 }
 const OFFLINE=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline');
 const figures=OFFLINE?{}:globalThis.SchlagFigures||{};
-const figureGroups={team:'4M3-Team',smileys:'Smileys',animals:'Tiere',men:'Männer',women:'Frauen',boys:'Jungen',girls:'Mädchen',jobs:'Berufe'};
+const figureGroups={team:'4M3-Team',smileys:'Smileys',animals:'Tiere',men:'Männer',women:'Frauen',boys:'Jungen',girls:'Mädchen','jobs-men':'Berufe ♂','jobs-women':'Berufe ♀',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
 const validFigure=id=>typeof id==='string'&&Object.hasOwn(figures,id);
 const figureData=id=>validFigure(id)?figures[id]:null;
 const figureLocale=()=>document.documentElement.lang==='en'?'en':'de';
@@ -193,7 +193,9 @@ function openFigurePicker(index,launcher,onPick,onBack){
   $('modal').scrollTop=0;
  }
  for(const [id,label] of filters){
-  const b=btn(t(label),()=>draw(id));b.dataset.figureGroup=id;tabs.set(id,b);toolbar.append(b);
+  const b=btn(t(label),()=>draw(id));b.dataset.figureGroup=id;
+  if(id==='jobs-men'||id==='jobs-women')b.setAttribute('aria-label',t(id==='jobs-men'?'Berufe: Männer':'Berufe: Frauen'));
+  tabs.set(id,b);toolbar.append(b);
  }
  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',t('Kategorien'));
  grid.setAttribute('role','group');grid.setAttribute('aria-label',t('Spielfiguren'));
