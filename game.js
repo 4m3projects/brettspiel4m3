@@ -209,7 +209,7 @@ function openFigurePicker(index,launcher,onPick,onBack){
   let value=initial;
   for(const [id,title] of options){
    const b=btn(t(title),()=>{field.value=withIcons&&value===id?'all':id;change();});
-   if(withIcons)b.insertAdjacentHTML('afterbegin',figureTypeIcon(id));
+   if(withIcons&&id!=='all')b.insertAdjacentHTML('afterbegin',figureTypeIcon(id));
    b.dataset[data]=id;buttons.set(id,b);group.append(b);
   }
   const field={group,get value(){return value;},set value(id){value=id;for(const [key,b] of buttons)b.setAttribute('aria-pressed',String(key===value));},focus(){(buttons.get(value)||buttons.values().next().value)?.focus({preventScroll:true});}};
@@ -217,7 +217,7 @@ function openFigurePicker(index,launcher,onPick,onBack){
  }
  const currentCategory=figureData(current)?.category||'team';
  const category=field('Kategorie',categories,'figureCategory',categories.has(currentCategory)?currentCategory:'all',draw);
- const gender=field('Figurentyp',Object.entries(figureGenders),'figureGender','all',()=>{if(category.value!=='all'&&!matches().some(([,f])=>f.category===category.value))category.value='all';draw();},true);
+ const gender=field('Figurentyp',[['all','Alle'],...Object.entries(figureGenders)],'figureGender','all',()=>{if(category.value!=='all'&&!matches().some(([,f])=>f.category===category.value))category.value='all';draw();},true);
  const result=el('small',null,'figure-result');
  result.setAttribute('role','status');
  const description=el('small',t('Neutral: Figuren ohne zugeordnetes Geschlecht, etwa Tiere oder Smileys.'),'figure-neutral-note');

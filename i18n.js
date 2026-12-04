@@ -316,6 +316,7 @@
   "Kategorie": "Category",
   "Figurentyp": "Character type",
   "Alle Kategorien": "All categories",
+  "Alle": "All",
   "Alle Figuren": "All characters",
   "Männlich": "Male",
   "Weiblich": "Female",
