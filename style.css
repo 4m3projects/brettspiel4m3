@@ -140,3 +140,8 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .profile-preview>div{min-width:0}
 .names[data-count="8"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 @media(min-width:800px){.names[data-count="8"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.turn-code-reopen{margin-inline-start:auto;max-width:100%;padding-inline:8px;font-size:.88rem}
+.turn-code-panel .turn-code-value{display:block;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--tile);font:700 clamp(1.05rem,3.8vw,1.3rem)/1.4 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
+.turn-code-panel .actions{gap:6px}
+.turn-code-feedback{overflow-wrap:anywhere}

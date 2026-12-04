@@ -28,7 +28,7 @@ const colors=['#d44550','#326dce','#00805b','#d58607','#773ab4','#00818b','#c051
 const variants={capture:'Klassisch',short:'Ein Feld davor',block:'Zielfeld blockiert'};
 const storeKey='4m3-schlag-v1', logKey='4m3-schlag-history-v1', themeKey='4m3-theme';
 let config,state,local=-1,view=2,auto=false,pending=null,batch=null,timer,stream,frame,scanNonce=0,lastError='',qrPromise;
-let journal=[],historyRefresh=null;
+let journal=[],historyRefresh=null,lastShownTurnCode=null;
 let selected=null,diceMask=0,rollingFaces=null,animating=false,visual=null,generation=0,audio,sound=true,volume=.55;
 const enc=v=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const dec=v=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
@@ -462,7 +462,7 @@ function act(a,fromCpu=false){
   pending=R.code(config,batch.base,batch.actions);batch=null;
  }
  save();
- const done=()=>{render();if(pending&&auto){showCode();}};
+ const done=()=>render();
  if(a.t==='r'||a.t==='w')animateRoll(a.ds||[a.d],done);
  else animateMove(previous,a,next.last.seat,next.last.to,done);
 }
@@ -471,9 +471,14 @@ function accept(raw){
  const accepted=R.readTurn(config,state,String(raw));if(!accepted){lastError='Der Code passt nicht zur Partie oder zum aktuellen Zug.';render();return false;}
  state=accepted.state;journal.push(...accepted.events);diceMask=0;selected=null;lastError='';$('inc').value='';save();render();return true;
 }
-function markSent(){pending=null;save();render();if(auto&&!$('receive').hidden)scanModal('move',autoCamera);else closeModal();}
+function markSent(){
+ if(!pending||animating)return;
+ pending=null;save();render();
+ if(auto&&!$('receive').hidden)scanModal('move',autoCamera);else closeModal();
+}
 function render(){
  cancelPieceHold();clearTimeout(timer);
+ if(!pending)lastShownTurnCode=null;
  const playing=!!state;
  $('setup').hidden=playing;$('game').hidden=!playing;$('part-actions').hidden=!playing;$('dice-tray').hidden=!playing;
  if(!playing){resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
@@ -502,9 +507,10 @@ function render(){
  if(playable&&options.length===1)selected=options[0].i;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- const actionHint=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished?'':pending?t('Dein Zugcode ist bereit.'):!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t(state.pieces[p.seat][preview.i]<0?'Figur {0} raussetzen?':'Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
+ const actionHint=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished||pending?'':!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t(state.pieces[p.seat][preview.i]<0?'Figur {0} raussetzen?':'Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
  const status=$('status');status.hidden=!actionHint;
  if(status.textContent!==actionHint)status.textContent=actionHint;
+ $('reopen-turn-code').hidden=!pending||animating;
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
  $('detail').textContent=state.last?.pass?t('{0} würfelt {1}: kein Zug möglich.',playerName(last),state.last.ds?.join(' · ')||state.last.d):state.last?.hit?t('{0} schlägt eine Figur.',playerName(last)):state.last?.remainder?t('Die übrigen Würfel passen zu keinem Zug.'):state.tries?t('Versuch {0} von 3.',state.tries+1):t(variants[config.rule])+(config.quick?' · '+t('Mit jeder Augenzahl raus'):'');
  $('roll').disabled=!playable||!!state.die;
@@ -538,6 +544,7 @@ function render(){
   if(!state.die)act(rollAction(),true);
   else if(m)act(multi()?{t:'p',i:m.i,mask:m.mask}:{t:'m',i:m.i},true);
  },state.die?420:500);
+ maybeShowTurnCode();
 }
 function dot(color){const d=el('i',null,'dot');d.setAttribute('aria-hidden','true');d.style.setProperty('--player',color);return d;}
 const svgNS='http://www.w3.org/2000/svg';
@@ -867,7 +874,12 @@ function showHistory(index=null){
 const showPlayerInfo=index=>showHistory(index);
 function closeModal(){historyRefresh=null;stopScan();if($('dialog').open)$('dialog').close();}
 function stopScan(){scanNonce++;cancelAnimationFrame(frame);if(stream){for(const track of stream.getTracks())track.stop();stream=null;}}
-$('dialog').addEventListener('close',()=>{if(!$('dialog').open)historyRefresh=null;stopScan();syncMotion();});
+$('dialog').addEventListener('close',()=>{
+ if($('dialog').open)return;
+ const wasTurnCode=!!$('modal').querySelector('.turn-code-panel');
+ historyRefresh=null;stopScan();syncMotion();maybeShowTurnCode();
+ if(wasTurnCode&&!$('dialog').open&&!$('reopen-turn-code').hidden)$('reopen-turn-code').focus({preventScroll:true});
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScan();syncMotion();});
 let qrWriterPromise;
 function qrWriter(){
@@ -915,10 +927,30 @@ function showInvites(){
  }).filter(Boolean);
  modal(t('Persönliche Einladungen'),el('p',t('Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.')),...rows);
 }
-function showCode(){
- if(!pending)return;
- const box=el('div',null,'qr'),result=el('span');qr('SMZ:'+pending,box);
- modal(t('Zugcode zeigen'),el('p',t('Zeig diesen QR-Code allen Mitspielern oder schick ihnen den Textcode.')),box,btn(t('Code kopieren'),()=>copy(pending,result)),btn(t('✓ Alle haben gescannt'),markSent,'primary'),result);
+function maybeShowTurnCode(){
+ if(pending&&!animating&&pending!==lastShownTurnCode&&!$('dialog').open)showCode(auto);
+}
+function showCode(preferQr=auto){
+ if(!pending||animating)return;
+ const raw=pending;
+ lastShownTurnCode=raw;
+ const panel=el('div',null,'turn-code-panel'),code=el('output',raw,'turn-code-value'),box=el('div',null,'qr'),info=el('p'),result=el('span',null,'turn-code-feedback');
+ const actions=el('div',null,'actions'),finish=btn('',()=>{if(pending===raw)markSent();},'primary');
+ const toggle=btn('',()=>setQr(box.hidden));
+ result.setAttribute('role','status');
+ function setQr(show){
+  box.hidden=!show;code.hidden=show;
+  toggle.textContent=t(show?'Textcode anzeigen':'QR anzeigen');
+  finish.textContent=t(show?'✓ Alle haben gescannt':'✓ Weitergegeben');
+  info.textContent=t(show?'Zeig diesen QR-Code allen Mitspielern.':'Schick deinen Zugcode an alle Mitspieler.');
+  if(show&&!box.dataset.loading&&!box.querySelector('svg'))qr('SMZ:'+raw,box);
+ }
+ actions.append(btn(t('Code kopieren'),()=>copy(raw,result)),toggle,finish);
+ panel.append(info,code,box,actions,result);
+ setQr(preferQr);
+ modal(t('Dein Zugcode ist bereit.'),panel);
+ $('modal').scrollTop=0;
+ $('dialog').querySelector('.dialog-head button')?.focus({preventScroll:true});
 }
 function acceptQr(txt,kind){
  if(kind==='invite'){
@@ -1169,8 +1201,8 @@ $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
 $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>start(true);
 $('join').onclick=()=>scanModal('invite');$('scan').onclick=()=>scanModal('move');
 $('receive').onsubmit=e=>{e.preventDefault();accept($('inc').value);};
-$('showqr').onclick=showCode;$('sent').onclick=markSent;$('copy').onclick=()=>copy(pending,$('message'));
-$('autoqr').onchange=()=>{auto=$('autoqr').checked;save();if(auto&&pending)showCode();};
+$('reopen-turn-code').onclick=()=>showCode();$('showqr').onclick=()=>showCode(true);$('sent').onclick=markSent;$('copy').onclick=()=>copy(pending,$('message'));
+$('autoqr').onchange=()=>{auto=$('autoqr').checked;save();if(auto&&pending)showCode(true);};
 try{theme(localStorage.getItem(themeKey)||'system');const a=JSON.parse(localStorage.getItem('4m3-schlag-sound'));if(a){sound=!!a.sound;volume=Math.min(1,Math.max(0,+a.volume||0));}}catch{}
 if(OFFLINE){
  $('download').hidden=true;$('dockhome').href=canonical;

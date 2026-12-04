@@ -1,6 +1,9 @@
 ;(() => {
  'use strict';
  const en={
+  "Textcode anzeigen": "Show text code",
+  "✓ Weitergegeben": "✓ Shared",
+  "Zeig diesen QR-Code allen Mitspielern.": "Show this QR code to everyone playing.",
   "QR-Code anzeigen": "Show QR code",
   "Zurück zu Teilen": "Back to sharing",
   "Spiel-Link als QR-Code": "Game link as QR code",
