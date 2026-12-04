@@ -1,6 +1,17 @@
 ;(() => {
  'use strict';
  const en={
+  "Gegen den Computer spielen": "Play against the computer",
+  "Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.": "Choose your side. You will get an invitation for the other player.",
+  "Figur für Weiß": "Character for White",
+  "Figur für Schwarz": "Character for Black",
+  "{0} Züge": "{0} moves",
+  "Einladungscode": "Invitation code",
+  "Einladungscode oder Link": "Invitation code or link",
+  "Öffne dieses Spiel auf dem anderen Gerät und wähle „QR-Einladung scannen“. Der Code enthält die Partie, keinen Internet-Link.": "Open this game on the other device and choose “Scan QR invitation”. The code contains the game, not a web link.",
+  "Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für mehrere Geräte öffnen alle die Datei und scannen den Einladungscode im Spiel. Wenn die Kamera gesperrt ist, nutze ein QR-Bild oder den Textcode.": "This downloads only this game as an HTML file. Open it in your browser. Play on one device or against the computer offline. On multiple devices, everyone opens the file and scans the invitation inside the game. If the camera is blocked, use a QR image or the text code.",
+  "Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.": "The HTML file works offline against the computer, on one device, or on multiple devices using QR and text codes. Profile artwork is only loaded by the web version.",
+  "Auf zwei Geräten: Einladung in der jeweiligen App scannen, danach Zugcodes per Text oder QR austauschen. Das geht auch ohne Internet, wenn beide die HTML-Datei geöffnet haben. Wenn die Kamera nicht verfügbar ist, nutze ein QR-Bild oder den Textcode. Höhere Computerstufen suchen länger und tiefer, solange das Zeitlimit reicht.": "On two devices, scan the invitation inside the game, then exchange move codes by text or QR. This also works without internet when both players open their HTML file. If the camera is blocked, use a QR image or the text code. Higher computer levels search longer and deeper within a time limit.",
   "Schach": "Chess",
   "Klassisches Schach zu zweit oder mit fünf Computerstufen. Auch per Zugcode und als Offline-Datei.": "Classic chess for two or against five computer levels. Also available via move codes and as an offline file.",
   "Setze den gegnerischen König schachmatt. Spiele zu zweit oder gegen den Computer.": "Checkmate the opposing king. Play with a friend or against the computer.",

@@ -111,11 +111,19 @@ function restoreJournal(){
   journal=log.events.filter(e=>e&&Number.isInteger(e.step)&&e.step>0&&e.step<=state.step);
  }catch{}
 }
+function invitePayload(value){
+ const input=String(value).trim();
+ const portable=/^SMI:([A-Za-z0-9_-]{1,2500})$/.exec(input);
+ if(portable)return portable[1];
+ try{
+  const url=new URL(input);
+  if(url.origin!==new URL(canonical).origin||url.pathname!==new URL(canonical).pathname)return null;
+  return /^#sm1=([A-Za-z0-9_-]{1,2500})$/.exec(url.hash)?.[1]||null;
+ }catch{return null;}
+}
 function parseInvite(value){
  try{
-  const url=new URL(value);
-  if(url.origin!=='https://4m3projects.github.io'||url.pathname!==new URL(canonical).pathname)return null;
-  const raw=/^#sm1=([A-Za-z0-9_-]{1,2500})$/.exec(url.hash)?.[1];if(!raw)return null;
+  const raw=invitePayload(value);if(!raw)return null;
   const [v,settings,seat,check]=dec(raw);
   if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6,7,8,9].includes(settings.length)||!Array.isArray(settings[3]))return null;
   let previousHost=0;
@@ -170,7 +178,8 @@ function inviteLink(seat){
  else if(config.quick)settings.push(R.diceCount(config),R.diceSides(config),1);
  else if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
  else if(R.diceCount(config)>1)settings.push(config.dice);
- return languageLink(canonical,false)+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
+ const payload=enc([1,settings,seat,R.checksum([settings,seat])]);
+ return OFFLINE?'SMI:'+payload:languageLink(canonical,false)+'#sm1='+payload;
 }
 async function boot(){
  const requested=!OFFLINE&&/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
@@ -1000,10 +1009,15 @@ function showInvites(){
   const wrap=el('div',null,'invite'),box=el('div',null,'qr'), actions=el('div',null,'actions'), feedback=el('span'),link=inviteLink(i);
   box.hidden=true;
   const a=el('a',t('Link öffnen'),'action');a.href=link;
-  actions.append(btn(t('Link kopieren'),()=>copy(link,feedback)),btn(t('QR anzeigen'),()=>{box.hidden=!box.hidden;if(!box.hidden&&!box.dataset.loading&&!box.querySelector('svg'))qr(link,box);}),a,feedback);
-  wrap.append(el('strong',playerName(p,i)+' · '+t('Platz {0}',i+1)),actions,box);return wrap;
+  actions.append(btn(t(OFFLINE?'Code kopieren':'Link kopieren'),()=>copy(link,feedback)),btn(t('QR anzeigen'),()=>{box.hidden=!box.hidden;if(!box.hidden&&!box.dataset.loading&&!box.querySelector('svg'))qr(link,box);}),...(!OFFLINE?[a]:[]),feedback);
+  wrap.append(el('strong',playerName(p,i)+' · '+t('Platz {0}',i+1)),actions,box);
+  if(OFFLINE){
+   const code=el('textarea');code.readOnly=true;code.rows=2;code.value=link;code.setAttribute('aria-label',t('Einladungscode'));wrap.append(code);
+   box.hidden=false;qr(link,box);
+  }
+  return wrap;
  }).filter(Boolean);
- modal(t('Persönliche Einladungen'),el('p',t('Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.')),...rows);
+ modal(t('Persönliche Einladungen'),el('p',t(OFFLINE?'Öffne dieses Spiel auf dem anderen Gerät und wähle „QR-Einladung scannen“. Der Code enthält die Partie, keinen Internet-Link.':'Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.')),...rows);
 }
 function maybeShowTurnCode(){
  if(pending&&!animating&&pending!==lastShownTurnCode&&!$('dialog').open)showCode(auto);
@@ -1034,7 +1048,7 @@ function acceptQr(txt,kind){
  if(kind==='invite'){
   const inv=parseInvite(txt);if(!inv)return false;
   ({config,local}=inv);archiveId=null;state=R.initial(config);journal=[];pending=batch=null;lastError='';
-  try{history.replaceState(null,'',location.pathname+location.search+new URL(txt).hash);}catch{}
+  try{const here=new URL(location.href);here.hash='sm1='+invitePayload(txt);history.replaceState(null,'',here.href);}catch{}
   save();closeModal();render();return true;
  }
  if(!txt.startsWith('SMZ:')||!accept(txt.slice(4)))return false;
@@ -1094,7 +1108,14 @@ function scanModal(kind,startCamera=true,handle=raw=>acceptQr(raw,kind)){
   catch{if(nonce===scanNonce)info.textContent=t('Das Bild konnte nicht gelesen werden.');}
   finally{URL.revokeObjectURL(src);imageInput.value='';}
  };
- modal(t(({invite:'QR-Einladung scannen',move:'Zugcode scannen',profile:'Profil-QR-Code scannen'})[kind]),el('p',t('Die Kamera und das Bild bleiben auf deinem Gerät.')),video,btn(t('Kamera verwenden'),camera),imageInput,info);
+ const controls=[video,btn(t('Kamera verwenden'),camera),imageInput];
+ if(kind==='invite'){
+  const form=el('form',null,'actions'),input=el('textarea'),submit=el('button',t('Übernehmen'),'primary');
+  input.rows=2;input.autocomplete='off';input.setAttribute('aria-label',t('Einladungscode oder Link'));
+  form.append(input,submit);form.onsubmit=e=>{e.preventDefault();if(!handle(input.value.trim()))info.textContent=t('Diese Einladung ist ungültig.');};
+  controls.push(form);
+ }
+ modal(t(({invite:'QR-Einladung scannen',move:'Zugcode scannen',profile:'Profil-QR-Code scannen'})[kind]),el('p',t('Die Kamera und das Bild bleiben auf deinem Gerät.')),...controls,info);
  if(startCamera&&navigator.mediaDevices?.getUserMedia)camera();
 }
 const helpPromises=new Map();
@@ -1227,7 +1248,7 @@ async function showGameQr(url){
 $('share').onclick=()=>showGameShare();
 $('download').onclick=()=>{
  const link=el('a',t('Jetzt herunterladen'),'action primary');link.href='Schlag-mich-nicht.html';link.download='Schlag-mich-nicht.html';
- modal(t('Schlag mich nicht offline'),el('p',t('Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für Einladungslinks empfiehlt sich die Online-Seite; Kamera-Zugriff kann bei lokalen Dateien eingeschränkt sein.')),link);
+ modal(t('Schlag mich nicht offline'),el('p',t('Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für mehrere Geräte öffnen alle die Datei und scannen den Einladungscode im Spiel. Wenn die Kamera gesperrt ist, nutze ein QR-Bild oder den Textcode.')),link);
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{modal(t('Vollbild'),el('p',t('Dieser Browser unterstützt hier kein Vollbild.')));}};
 $('exit-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};

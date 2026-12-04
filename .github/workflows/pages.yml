@@ -45,6 +45,7 @@ jobs:
           node --check game.js
           node --test rules.test.js shake.test.js save.test.js figure-catalog.test.js scripts/sync-figures.test.cjs chess/chess.test.cjs
           node scripts/build.cjs public
+          node chess/layout.test.cjs public
           echo "publish=true" >> "$GITHUB_OUTPUT"
         env:
           FOURM3_FIGURES_DIR: .fourm3-main/spiele-assets/figuren
