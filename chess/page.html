@@ -8,10 +8,10 @@
 <div class="choices"><label>Spielmodus<select id="chess-mode"><option value="local">Zwei Personen an diesem Gerät</option><option value="cpu">Gegen den Computer</option></select></label>
 <label>Figurenstil<select id="chess-style"><option value="classic">Klassisch</option><option value="letters">Buchstaben</option></select></label></div>
 <div id="chess-cpu" class="choices" hidden><label>Du spielst<select id="chess-cpu-side"><option value="w">Weiß</option><option value="b">Schwarz</option></select></label><label>Computerstufe<select id="chess-level"><option value="1">1 · Einstieg</option><option value="2">2 · Leicht</option><option value="3" selected>3 · Mittel</option><option value="4">4 · Stark</option><option value="5">5 · Taktisch</option></select></label></div>
-<label class="chess-hint-setting"><input type="checkbox" id="chess-show-targets" checked><span>Mögliche Züge und Schlagziele für alle anzeigen</span></label>
+
 <div class="names" data-count="2">
-<div class="name-card"><label for="chess-name-w">Weiß</label><span class="name-row"><input id="chess-name-w" maxlength="26" autocomplete="off"></span><div class="figure-seat-actions"><button type="button" class="figure-picker" id="chess-figure-w"></button></div></div>
-<div class="name-card"><label for="chess-name-b">Schwarz</label><span class="name-row"><input id="chess-name-b" maxlength="26" autocomplete="off"></span><div class="figure-seat-actions"><button type="button" class="figure-picker" id="chess-figure-b"></button></div></div>
+<div class="name-card"><label for="chess-name-w">Weiß</label><span class="name-row"><input id="chess-name-w" maxlength="26" autocomplete="off"></span><div class="figure-seat-actions"><button type="button" class="figure-picker" id="chess-figure-w"></button></div><div class="chess-aid-setup"><label for="chess-aid-w">Lernhilfe</label><div class="chess-aid-controls"><select id="chess-aid-w" aria-label="Lernhilfe für Weiß"></select><button type="button" class="icon" id="chess-aid-help-w" aria-label="Lernstufen für Weiß erklären" aria-haspopup="dialog">?</button></div></div></div>
+<div class="name-card"><label for="chess-name-b">Schwarz</label><span class="name-row"><input id="chess-name-b" maxlength="26" autocomplete="off"></span><div class="figure-seat-actions"><button type="button" class="figure-picker" id="chess-figure-b"></button></div><div class="chess-aid-setup"><label for="chess-aid-b">Lernhilfe</label><div class="chess-aid-controls"><select id="chess-aid-b" aria-label="Lernhilfe für Schwarz"></select><button type="button" class="icon" id="chess-aid-help-b" aria-label="Lernstufen für Schwarz erklären" aria-haspopup="dialog">?</button></div></div></div>
 </div>
 <div class="actions"><button type="submit" id="chess-start" class="primary">Am selben Gerät spielen</button><button type="button" id="chess-multiplayer">Auf mehreren Geräten</button><button type="button" id="chess-join">QR-Einladung scannen</button></div>
 <p id="chess-setup-status" role="status" hidden></p>
@@ -35,6 +35,8 @@
 <div id="chess-active" class="roll-turn"><button type="button" class="active-info" id="chess-active-info" aria-haspopup="dialog"><img id="chess-active-portrait" class="figure-thumb" alt="" width="44" height="44" decoding="async" hidden><span class="roll-turn-copy"><small id="chess-turn-label">Am Zug</small><strong id="chess-turn-name"></strong></span></button><small id="chess-turn" role="status"></small></div>
 <button type="button" class="primary turn-code-reopen" id="chess-reopen" hidden>Zugcode zeigen</button>
 </div>
+<details id="chess-capture-aids" class="chess-capture-aids" open hidden><summary id="chess-capture-summary">Schlagzüge</summary><ul id="chess-capture-list" class="chess-capture-list"></ul></details>
+<div id="chess-coach" class="chess-coach" hidden><button type="button" id="chess-coach-start">Zug vorschlagen</button><small id="chess-coach-status" role="status"></small></div>
 <div id="chess-piece-picker" class="chess-piece-picker" role="group" aria-label="Eigene Schachfiguren" hidden></div>
 <div class="chess-turn-actions"><button type="button" id="chess-flip">Brett drehen</button><button type="button" id="chess-undo">Zurück</button><button type="button" class="primary" id="chess-confirm" hidden>Zug bestätigen</button></div>
 </div></div>
