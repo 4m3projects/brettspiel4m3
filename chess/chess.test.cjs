@@ -75,3 +75,44 @@ test('same-device view follows turns; multi-device and CPU stay player-relative'
   assert.equal(R.blackAtBottom({mode,side:'b'},before,false),false);
  }
 });
+
+test('2D camera stops at the scaled board edges and releases page scroll at fit',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const elements=new Map(), listeners={};
+ const el=id=>{
+  if(!elements.has(id)){
+   const events={}, classes=new Set();
+   elements.set(id,{style:{},clientWidth:320,clientHeight:320,offsetWidth:306,offsetHeight:306,
+    setAttribute(){},addEventListener(key,fn){events[key]=fn;},events,classes,
+    classList:{toggle(key,on){if(on)classes.add(key);else classes.delete(key);}}});
+  }
+  return elements.get(id);
+ };
+ const view=el('chess-viewport'),board=el('chess-board');
+ const ctx={document:{getElementById:el,addEventListener(){}},
+  window:{addEventListener(key,fn){listeners[key]=fn;}},
+  SchlagI18n:{t:s=>s}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('./camera.js'),'utf8'),ctx);
+ const click=id=>el(id).onclick?el(id).onclick():el(id).events.click({detail:1});
+ assert.ok(view.classes.has('chess-page-scroll'));
+ assert.equal(el('rotate-left').disabled,true);
+ const drag=(x,y)=>{
+  view.events.pointerdown({button:0,pointerId:1,clientX:0,clientY:0});
+  listeners.pointermove({pointerId:1,clientX:x,clientY:y});
+  // Start the next gesture fresh without needing real timers.
+  ctx.performance={now:()=>0};
+  listeners.pointerup({pointerId:1});
+ };
+ drag(500,-500);assert.equal(board.style.transform,'translate(0px,0px) scale(1)');
+ for(let i=0;i<11;i++)click('zoom-in');
+ assert.ok(!view.classes.has('chess-page-scroll'));
+ drag(500,-500);assert.equal(board.style.transform,'translate(146px,-146px) scale(2)');
+ drag(-1000,1000);assert.equal(board.style.transform,'translate(-146px,146px) scale(2)');
+ view.clientWidth=460;listeners.resize();
+ assert.equal(board.style.transform,'translate(-76px,146px) scale(2)');
+ click('zoom-level');
+ assert.equal(board.style.transform,'translate(0px,0px) scale(1)');
+ assert.ok(view.classes.has('chess-page-scroll'));
+ click('view3');assert.equal(el('camera-up').disabled,false);
+ assert.ok(!view.classes.has('chess-page-scroll'));
+});

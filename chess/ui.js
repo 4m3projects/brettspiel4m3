@@ -488,6 +488,7 @@ $('chess-download').onclick=()=>{
 };
 $('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Die Markierungen für mögliche Züge kannst du ausschalten. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
  el('p',t('Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.')),
+ el('p',t('Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.')),
  el('p',t('Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt. Tippe auf einen Spielernamen, um seine Figuren und Züge zu sehen.')),
  el('p',t('Auf zwei Geräten: Einladung in der jeweiligen App scannen, danach Zugcodes per Text oder QR austauschen. Das geht auch ohne Internet, wenn beide die HTML-Datei geöffnet haben. Wenn die Kamera nicht verfügbar ist, nutze ein QR-Bild oder den Textcode. Höhere Computerstufen suchen länger und tiefer, solange das Zeitlimit reicht.')));
 document.addEventListener('schlag-languagechange',()=>{if(dialog.open)dialog.close();refreshSetup();render();});

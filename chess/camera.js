@@ -7,7 +7,18 @@ let timer,repeat,keyButton,held=false,ignoreButton=null,suppressGestureUntil=0;
 const pointers=new Map();
 let previous=null,dragged=false;
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+// Only the part of the scaled board larger than the clipping box can be panned.
+// Both boxes are centered before the transform, including on viewport resize.
+const overflow=(boardSize,boxSize)=>Math.max(0,(boardSize*state.zoom-boxSize)/2);
 function paint(){
+ const flat=state.view===2;
+ const maxX=flat?overflow(board.offsetWidth,view.clientWidth):0;
+ const maxY=flat?overflow(board.offsetHeight,view.clientHeight):0;
+ if(flat){state.x=clamp(state.x,-maxX,maxX);state.y=clamp(state.y,-maxY,maxY);}
+ view.classList.toggle('chess-flat',flat);
+ view.classList.toggle('chess-page-scroll',flat&&maxX===0&&maxY===0);
+ for(const id of ['rotate-left','rotate-right'])$(id).disabled=flat&&maxX===0;
+ for(const id of ['camera-up','camera-down'])$(id).disabled=flat&&maxY===0;
  const {view:mode,x,y,turn,tilt,zoom}=state;
  board.style.transform=mode===2?'translate('+x+'px,'+y+'px) scale('+zoom+')':
   'translate('+x+'px,'+y+'px) perspective(760px) rotateX('+tilt+'deg) rotateZ('+turn+'deg) scale('+zoom+')';
@@ -25,7 +36,7 @@ function home(mode=state.view){
  state={view:mode,x:0,y:0,turn:0,tilt:32,zoom:1};paint();
 }
 function move(dx,dy){
- if(state.view===2){state.x=clamp(state.x+dx*16,-view.clientWidth*.55,view.clientWidth*.55);state.y=clamp(state.y+dy*16,-view.clientHeight*.55,view.clientHeight*.55);}
+ if(state.view===2){state.x+=dx*16;state.y+=dy*16;}
  else{state.turn+=dx*12;state.tilt=clamp(state.tilt+dy*7,8,66);}
  paint();
 }
@@ -49,6 +60,8 @@ $('camera-home').onclick=()=>home();$('zoom-level').onclick=()=>{state.zoom=1;pa
 $('view2').onclick=()=>home(2);$('view3').onclick=()=>home(3);
 window.addEventListener('blur',stopHold);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHold();});
 document.addEventListener('schlag-languagechange',paint);
+if(typeof ResizeObserver==='function')new ResizeObserver(paint).observe(view);
+else window.addEventListener('resize',paint);
 view.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomBy(e.deltaY<0?.08:-.08);},{passive:false});
 view.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
@@ -68,7 +81,7 @@ window.addEventListener('pointermove',e=>{
  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
  if(!dragged&&Math.hypot(dx,dy)<7)return;
  dragged=true;
- if(state.view===2){state.x=clamp(state.x+dx,-view.clientWidth*.55,view.clientWidth*.55);state.y=clamp(state.y+dy,-view.clientHeight*.55,view.clientHeight*.55);}
+ if(state.view===2){state.x+=dx;state.y+=dy;}
  else{state.turn+=dx*.55;state.tilt=clamp(state.tilt+dy*.38,8,66);}
  previous={x:e.clientX,y:e.clientY};paint();
 });

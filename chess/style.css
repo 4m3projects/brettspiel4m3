@@ -11,6 +11,9 @@
 .chess-perspective .chess-board{box-shadow:0 12px 0 -3px var(--line),0 17px 18px #12294536}
 .chess-rank{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));min-height:0}
 .chess-viewport .chess-rank button{min-width:0;min-height:0;border:1px solid var(--line);border-radius:0;padding:0;position:relative;display:grid;place-items:center;touch-action:none}
+.chess-viewport.chess-flat{overflow:clip}
+.chess-viewport.chess-page-scroll{overscroll-behavior:auto}
+.chess-viewport.chess-page-scroll,.chess-viewport.chess-page-scroll .chess-rank button{touch-action:pan-y}
 .chess-square{background:var(--path);color:var(--fg)}
 .chess-square.dark{background:var(--tile);color:var(--fg)}
 .chess-square[aria-selected=true]{box-shadow:inset 0 0 0 2px var(--solid);background:color-mix(in srgb,var(--solid) 25%,var(--card));border-color:var(--solid)}
