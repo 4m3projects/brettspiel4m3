@@ -140,3 +140,60 @@ test('with multiple dice quick exit spends just one die and leaves the rest',()=
  const end=R.read(cfg,base,R.code(cfg,base,[roll,move,{t:'p',i:0,mask:2}]));
  assert.equal(end.turn,1);assert.equal(end.pieces[0][0],3);
 });
+test('round board scales with the seats and keeps starts equidistant',()=>{
+ for(let n=2;n<=8;n++){
+  const cfg={...c('capture',n),board:'ring'};
+  assert.equal(R.initial(cfg).pieces.length,n);
+  assert.equal(R.trackLength(cfg),n*10);
+  for(let i=0;i<n;i++){
+   assert.equal(R.at(i,0,cfg),i*10);
+   assert.equal(R.at(i,10,cfg),((i+1)%n)*10);
+   assert.equal(R.at(i,n*10,cfg),-1);
+  }
+ }
+});
+test('round-board captures wrap around the shared track and last goal wins',()=>{
+ const cfg={...c('capture',8),board:'ring'},s=R.initial(cfg);
+ s.turn=7;s.pieces[7][0]=9;s.pieces[0][0]=1;s.die=2;
+ const hit=R.apply(cfg,s,m(0));assert.equal(hit.pieces[0][0],-1);assert.equal(hit.turn,0);
+ const last=R.initial(cfg);last.turn=7;last.die=1;last.pieces[7]=[79,81,82,83];
+ assert.equal(R.apply(cfg,last,m(0)).winner,7);
+});
+test('round board and classic board reject one another’s turn codes',()=>{
+ const cfg={...c(),board:'ring'},s=R.initial(cfg),a=[r(6),m(0)];
+ assert.equal(R.read(c(),R.initial(c()),R.code(cfg,s,a)),null);
+ assert.equal(R.read(cfg,s,R.code(cfg,s,a)).pieces[0][0],0);
+});
+test('eight round-board seats finish a mixed multi-dice game',()=>{
+ let rand=23;const rng=()=>{rand=(Math.imul(rand,1664525)+1013904223)>>>0;return rand/4294967296;};
+ const cfg={...c('short',8),dice:2,sides:8,quick:true,board:'ring'};let s=R.initial(cfg);
+ for(let t=0;t<5000&&s.winner===null;t++){
+  const x=s.die?R.cpu(cfg,s,rng):null;
+  const a=s.die?{t:'p',i:x.i,mask:x.mask}:{t:'w',ds:[1+Math.floor(rng()*8),1+Math.floor(rng()*8)]};
+  s=R.apply(cfg,s,a);assert.ok(s);
+ }
+ assert.notEqual(s.winner,null);
+});
+test('the classic four-piece geometry matches the original path and lanes exactly',()=>{
+ const shape=require('./board-shapes').geometry(c());
+ assert.deepEqual(shape.track,R.TRACK);assert.deepEqual(shape.lanes,R.LANES);
+});
+test('all shapes have sufficient private homes and goals with 1 to 8 pieces',()=>{
+ const shapes=require('./board-shapes');
+ for(const kind of R.BOARDS)for(const players of (kind==='classic'?[2,4]:[3,4,5,8]))for(let pieces=1;pieces<=8;pieces++){
+  const cfg={...c('capture',players),board:kind,pieces},shape=shapes.geometry(cfg);
+  assert.equal(shape.track.length,R.trackLength(cfg));
+  assert.equal(new Set(shape.track.map(String)).size,shape.track.length);
+  assert.equal(shape.homes.length,R.seatSlots(cfg));assert.ok(shape.homes.every(x=>x.length===pieces));
+  assert.ok(shape.lanes.every(x=>x.length===pieces));
+  assert.equal(R.initial(cfg).pieces[0].length,pieces);
+  for(const [x,y] of [...shape.track,...shape.homes.flat(),...shape.lanes.flat()])assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&x>=-.6&&x<=10.6&&y>=-.6&&y<=10.6);
+ }
+});
+test('the eighth classic piece has a legal move code and eight figures are required to win',()=>{
+ const cfg={...c('capture',4),pieces:8},s=R.initial(cfg),a=[r(6),m(7)];
+ assert.equal(R.read(cfg,s,R.code(cfg,s,a)).pieces[0][7],0);
+ const last=R.initial(cfg),n=R.trackLength(cfg);last.die=1;last.pieces[0]=[n-1,...Array.from({length:7},(_,i)=>n+1+i)];
+ assert.equal(R.apply(cfg,last,m(0)).winner,0);
+ assert.equal(R.read(c('capture',4),R.initial(c('capture',4)),R.code(cfg,s,a)),null);
+});

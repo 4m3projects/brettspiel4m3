@@ -18,3 +18,4 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 .piece.allowed,.move-target{user-select:none;-webkit-touch-callout:none}.piece.piece-selected .token{stroke:#ffc345;stroke-width:4.5}.move-target{fill:#fff0;stroke:#a96000;stroke-width:4;stroke-dasharray:7 3;cursor:pointer;pointer-events:all}.move-target:focus-visible{stroke:#ffb000;stroke-width:6;stroke-dasharray:none;outline:none}
 
 .capture-target{cursor:pointer}
+.round-board .piece text{stroke-width:1.55}.round-board .token{stroke-width:1.5}.round-board .piece.allowed .token,.round-board .piece.piece-selected .token{stroke-width:2.6}.round-board .move-target{stroke-width:2.8;stroke-dasharray:4 2}
