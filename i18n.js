@@ -1,14 +1,19 @@
 ;(() => {
  'use strict';
  const en={
-  "Game4M3 · Online-Test": "Game4M3 · Online test",
+  "Online über Game4M3": "Online via Game4M3",
+  "QR- und Zugcodes ohne Server": "QR and move codes without a server",
+  "Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.": "Online: Scan or share the invitation once. Moves then arrive automatically.",
+  "Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.": "Optional display names. They are shared in the invitation link and QR code. Nicknames are recommended.",
+  "Online-Partien sind nur ohne Computerspieler möglich.": "Online matches are only available without computer players.",
+  "Game4M3 · Online-Partie": "Game4M3 · Online match",
   "Datenschutzhinweis zu Game4M3": "Game4M3 privacy notice",
-  "Online-Test starten": "Start online test",
+  "Online-Partie starten": "Start online match",
   "Online-Einladung annehmen": "Accept online invitation",
   "Online-Partie fortsetzen": "Resume online game",
-  "Nur für Testpartien mit Menschen. Es werden nur Zugcodes übertragen, keine Profil- oder Spielernamen. Der Webserver verarbeitet beim Verbinden auch technische Zugriffsdaten. Die Verbindung beginnt erst mit deiner Bestätigung.": "For test games with human players only. Move codes are exchanged, not profile or player names. The web server also processes connection data. It connects only after you confirm.",
+  "Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.": "Game4M3 exchanges move codes and technical game settings. The web server processes technical access data. Display names only appear in the invitation and on the players’ devices. You connect only after you confirm.",
   "Der Browser kann diese Online-Partie nicht speichern.": "Your browser cannot save this online game.",
-  "Online-Test konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.": "Could not start the online test. Do not retry creating or joining a room after a network error without checking.",
+  "Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.": "Could not start the online match. Do not retry creating or joining a room after a network error without checking.",
   "Diese Online-Partie ist nicht mehr verfügbar.": "This online game is no longer available.",
   "Ein Online-Zug passt nicht zum Spielstand. Die Partie ist angehalten.": "An online move does not match the game state. The game has been paused.",
   "Verbindung unterbrochen. Der Zug bleibt gespeichert und wird erneut versucht.": "Connection interrupted. Your move stays saved and will be retried.",
