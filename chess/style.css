@@ -97,3 +97,12 @@
 @media(forced-colors:active){
  .chess-square:is(.coach-from,.coach-to):not([aria-selected=true]){outline:2px dashed Highlight;outline-offset:-4px}
 }
+
+#chess-selected-value{display:block;margin:0 3px 4px;line-height:1.2;font-size:.76rem;overflow-wrap:anywhere}
+.chess-player-stats{border:1px solid var(--line);border-radius:.6rem;padding:.65rem .75rem;margin:.75rem 0;background:var(--tile)}
+.chess-player-stats h3{margin:0 0 .35rem;font-size:1rem}
+.chess-player-stats p{margin:.25rem 0}
+.chess-player-stats small{display:block;line-height:1.35}
+.chess-player-stats button{min-height:44px;margin-block:.3rem}
+.chess-player-roster dt{flex-wrap:wrap}
+.chess-roster-value{font-size:.76rem;font-weight:600;overflow-wrap:anywhere}

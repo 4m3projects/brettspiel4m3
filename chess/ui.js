@@ -25,7 +25,7 @@ const setupFigure=['',''],setupNames=[],chosenFigures=[],selectedProfiles=[],app
 const sideIds=['w','b'];
 const profileMenus=[[],[]];
 let chess=null,game=null,archive=null,selected='',captureChoice=null,viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
-let coachRequest=null,coachMove=null,coachFailed=false,coachPreview=false;
+let coachRequest=null,coachMove=null,coachFailed=false,coachPreview=false,coachAnalysis=null,positionFailed=false;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
 function open(title,...body){
@@ -45,8 +45,8 @@ const aidHelp=[
  'Zeigt die freien Felder, auf die die ausgewählte Figur legal ziehen darf. Schlagen bleibt möglich, wird aber noch nicht markiert.',
  'Markiert nun auch Schlagzüge der ausgewählten Figur, einschließlich en passant.',
  'Listet zusätzlich alle legalen Schlagzüge der Person am Zug. Wähle eine eigene Figur neben dem Schlagziel und bestätige erst dann den Zug.',
- 'Zeigt zusätzlich die ungefähren Materialwerte: Bauer 1, Springer und Läufer 3, Turm 5, Dame 9. Der König hat keinen Tauschwert. Das sind keine Spielpunkte.',
- 'Auf Wunsch sucht der Computer einen legalen Vorschlag. Einmal tippen zeigt ihn auf dem Brett, erneut tippen führt ihn aus. Die Suche läuft auf diesem Gerät und findet nicht immer den besten Zug.'
+ 'Zeigt zusätzlich die ungefähren Materialwerte: Bauer 1, Springer und Läufer 3, Turm 5, Dame 9. Der König hat keinen Tauschwert. Im Spielerprofil siehst du die Werte und Summen beider Seiten. Das sind keine Spielpunkte.',
+ 'Auf Wunsch sucht der Computer einen legalen Vorschlag. Einmal tippen zeigt ihn auf dem Brett, erneut tippen führt ihn aus. Im Spielerprofil kannst du die Stellung bewerten lassen. Die Suche läuft auf diesem Gerät und findet nicht immer den besten Zug.'
 ];
 function aidOptions(values){
  setupAids.forEach((select,i)=>{
@@ -248,7 +248,14 @@ $('chess-multiplayer').onclick=()=>{
  open(t('Auf mehreren Geräten'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
 };
 function canPlay(){return !!game&&!thinking&&!chess.isGameOver()&&!game.pending&&(game.mode==='local'||chess.turn()===game.side);}
-function activeAid(){return canPlay()?game.aidLevels[chess.turn()==='w'?0:1]:0;}
+function sideAid(c){return game?.aidLevels[c==='w'?0:1]??0;}
+function activeAid(){return canPlay()?sideAid(chess.turn()):0;}
+function profileAid(c){
+ if(!game)return 0;
+ // While playing, apply the current player's settings, not the profile being opened.
+ if(!chess.isGameOver())return activeAid();
+ return sideAid(game.mode==='local'?c:game.side);
+}
 function apply(move,remote=false,cpu=false){
  if(!game||chess.isGameOver()||(!remote&&!cpu&&!canPlay()))return false;
  const prefix=game.moves.slice();
@@ -287,7 +294,17 @@ function pieceIcon(type,c){
  const icon=el('span',pieceGlyph(type),'chess-mini-piece'+(c==='w'?' is-white':''));
  icon.setAttribute('aria-hidden','true');return icon;
 }
+function refreshSelectedValue(){
+ const label=$('chess-selected-value');
+ const aid=activeAid(),piece=aid>=4&&selected?chess.get(selected):null;
+ const estimate=aid===5&&coachAnalysis?.position;
+ const detail=piece?t('{0} {1} · {2}',t(pieceNames[piece.type]),selected,R.materialValues[piece.type]===null?t('Kein Tauschwert'):t('Wert {0}',R.materialValues[piece.type])):
+  estimate?formatPosition(estimate):'';
+ label.hidden=!detail;
+ if(label.textContent!==detail)label.textContent=detail;
+}
 function refreshPicker(){
+ refreshSelectedValue();
  const row=$('chess-piece-picker'),active=chess.turn();
  row.hidden=!canPlay();
  if(row.hidden)return;
@@ -457,23 +474,28 @@ function newEngineWorker(){
  const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
  try{return new Worker(url);}finally{URL.revokeObjectURL(url);}
 }
-function stopCoach(){
+function clearCoachRequest(){
  if(coachRequest){clearTimeout(coachRequest.timer);coachRequest.worker?.terminate();}
- coachRequest=null;coachMove=null;coachFailed=false;coachPreview=false;
+ coachRequest=null;
+}
+function stopCoach(){
+ clearCoachRequest();
+ coachMove=null;coachFailed=false;coachPreview=false;coachAnalysis=null;positionFailed=false;
 }
 function refreshCoach(){
  const panel=$('chess-coach'),status=$('chess-coach-status'),button=$('chess-coach-start'),moveButton=$('chess-coach-move');
  panel.hidden=activeAid()!==5;
  button.hidden=!!coachMove;moveButton.hidden=!coachMove;
  button.disabled=!!coachRequest;
- button.textContent=t(coachRequest?'Zug wird gesucht …':coachFailed?'Erneut versuchen':'Zug vorschlagen');
+ button.textContent=t(coachRequest?.suggest?'Zug wird gesucht …':coachFailed?'Erneut versuchen':'Zug vorschlagen');
+ refreshPositionReport();refreshSelectedValue();
  if(panel.hidden){status.textContent='';return;}
  const from=coachMove?.slice(0,2),to=coachMove?.slice(2,4),promotion=coachMove?.[4];
  const detail=coachMove?t('Vorschlag: {0} → {1}',from,to)+(promotion?' · '+t('Umwandlung: {0}',t(pieceNames[promotion])):''):'';
  moveButton.textContent=coachPreview?t('{0} → {1} bestätigen',from,to):detail;
  moveButton.setAttribute('aria-label',detail+(coachPreview?' · '+t('Zug bestätigen'):' · '+t('Auf dem Brett zeigen')));
  moveButton.dataset.preview=String(coachPreview);
- status.textContent=coachRequest?t('Zug wird gesucht …'):coachFailed?t('Gerade ist kein Zugvorschlag verfügbar.'):
+ status.textContent=coachRequest?.suggest?t('Zug wird gesucht …'):coachFailed?t('Gerade ist kein Zugvorschlag verfügbar.'):
   coachPreview?t('Vorschau aktiv. Tippe erneut, um den Zug zu bestätigen.'):detail;
 }
 $('chess-coach-move').onclick=()=>{
@@ -484,32 +506,61 @@ $('chess-coach-move').onclick=()=>{
  coachPreview=true;selected=from;squareFocus=to;captureChoice=null;
  renderBoard();refreshPicker();refreshCaptureAids();refreshConfirm();refreshCoach();
 };
-$('chess-coach-start').onclick=()=>{
+function formatPosition(info){
+ if(info.mate)return t('Mattfolge für {0} gefunden.',color(info.mate));
+ if(Math.abs(info.score)<=40)return t('Etwa ausgeglichen');
+ const units=new Intl.NumberFormat(I.lang,{maximumFractionDigits:1}).format(Math.abs(info.score)/100);
+ return t('Vorteil für {0} · +{1}',color(info.score>0?'w':'b'),units);
+}
+function refreshPositionReport(){
+ const box=$('chess-position-report');
+ if(!box)return;
+ const available=activeAid()===5&&box.dataset.fen===chess?.fen();
+ box.hidden=!available;
+ if(!available)return;
+ const button=$('chess-position-start'),status=$('chess-position-status');
+ const ready=!!coachAnalysis?.position;
+ const hadFocus=document.activeElement===button;
+ button.hidden=ready;
+ button.setAttribute('aria-disabled',String(!!coachRequest));
+ status.textContent=ready?formatPosition(coachAnalysis.position):coachRequest?t('Stellung wird bewertet …'):
+  positionFailed?t('Gerade ist keine Stellungsbewertung verfügbar.'):'';
+ if(ready&&hadFocus)status.focus({preventScroll:true});
+}
+function analysePosition(suggest){
  if(activeAid()!==5||coachRequest)return;
- stopCoach();
+ if(suggest&&coachAnalysis?.move){coachMove=coachAnalysis.move;refreshCoach();$('chess-coach-move').focus({preventScroll:true});return;}
  const button=$('chess-coach-start');
- const request={game,fen:chess.fen(),turn:chess.turn(),worker:null,timer:null,restoreFocus:document.activeElement===button};
- coachRequest=request;renderBoard();refreshCoach();
- const receive=value=>{
+ const request={game,fen:chess.fen(),turn:chess.turn(),worker:null,timer:null,suggest,restoreFocus:suggest&&document.activeElement===button};
+ coachFailed=false;positionFailed=false;
+ coachRequest=request;refreshCoach();
+ const receive=data=>{
   if(coachRequest!==request)return;
   const valid=game===request.game&&activeAid()===5&&chess.turn()===request.turn&&chess.fen()===request.fen;
-  stopCoach();
+  clearCoachRequest();
   if(!valid){refreshCoach();return;}
-  if(typeof value==='string'&&R.fields.test(value)&&chess.moves({square:value.slice(0,2),verbose:true}).some(m=>m.lan===value))coachMove=value;
-  else coachFailed=true;
+  const value=data?.move;
+  const move=typeof value==='string'&&R.fields.test(value)&&chess.moves({square:value.slice(0,2),verbose:true}).some(m=>m.lan===value)?value:null;
+  const mate=['w','b'].includes(data?.mate)?data.mate:null;
+  const score=Number.isInteger(data?.score)&&Math.abs(data.score)<29500?data.score:null;
+  const position=mate||score!==null?{score,mate}:null;
+  if(move||position)coachAnalysis={move,position};
+  if(suggest){coachMove=move;coachFailed=!move;}
+  positionFailed=!position;
   const active=document.activeElement;
-  renderBoard($('chess-board').contains(active));refreshCoach();
+  refreshCoach();
   if(request.restoreFocus&&(active===button||active===document.body))
    (coachMove?$('chess-coach-move'):button).focus({preventScroll:true});
  };
  try{
   request.worker=newEngineWorker();
-  request.worker.onmessage=e=>receive(e.data?.move);
+  request.worker.onmessage=e=>receive(e.data);
   request.worker.onerror=()=>receive(null);
   request.timer=setTimeout(()=>receive(null),2500);
   request.worker.postMessage({fen:request.fen,level:5});
  }catch{receive(null);}
-};
+}
+$('chess-coach-start').onclick=()=>analysePosition(true);
 function cancelComputer(){clearTimeout(workerTimer);if(worker)worker.terminate();worker=null;thinking=false;}
 function queueComputer(){
  if(!game||game.mode!=='cpu'||chess.turn()===game.side||chess.isGameOver()||thinking)return;
@@ -596,11 +647,28 @@ function showPending(){
  sharing(t('Dein Zugcode ist bereit'),game.pending);
  dialogBody.append(btn(t('✓ Gesendet'),finishSharing));
 }
+function materialCard(c,groups){
+ const own=R.materialTotal(groups),other=R.materialTotal(R.roster(chess,opposite(c)));
+ const card=el('section',null,'chess-player-stats');card.id='chess-material-report';
+ card.append(el('h3',t('Material auf dem Brett')),
+  el('p',t('{0}: {1} · {2}: {3}',color(c),own,color(opposite(c)),other)),
+  el('p',own===other?t('Gleich viel Material'):t('{0} hat {1} mehr Material.',color(own>other?c:opposite(c)),Math.abs(own-other))),
+  el('small',t('Richtwerte, keine Spielpunkte. Der König zählt nicht mit.')));
+ return card;
+}
+function positionCard(){
+ const card=el('section',null,'chess-player-stats');card.id='chess-position-report';card.dataset.fen=chess.fen();
+ const check=btn(t('Stellung bewerten'),()=>analysePosition(false));check.id='chess-position-start';
+ const status=el('p');status.id='chess-position-status';status.setAttribute('role','status');status.tabIndex=-1;
+ card.append(el('h3',t('Stellungsbewertung')),check,status,
+  el('small',t('Der Trainer rechnet Züge voraus. Grobe Schätzung in Bauerneinheiten, keine Gewinnwahrscheinlichkeit.')));
+ return card;
+}
 function showPlayer(c){
  const record=game.players[c==='w'?0:1],src=figureUrl(record.figure),info=el('div',null,'chess-player-info');
  const moves=R.moveLog(chess).filter(row=>row.move.color===c);
  const groups=R.roster(chess,c),count=groups.reduce((n,g)=>n+g.squares.length,0);
- const taken=moves.filter(row=>row.move.captured).length;
+ const taken=moves.filter(row=>row.move.captured).length,aid=profileAid(c);
  if(src){const img=el('img',null,'player-info-portrait');img.src=src;img.alt='';img.width=72;img.height=72;info.append(img);}
  const summary=el('div'),tags=[color(c),t(moves.length===1?'1 Zug':'{0} Züge',moves.length),t('{0} geschlagen',taken)];
  summary.append(el('strong',tags.join(' · ')));
@@ -609,9 +677,19 @@ function showPlayer(c){
  const roster=el('dl',null,'chess-player-roster');
  for(const {type,squares} of groups){
   const name=el('dt');name.append(pieceIcon(type,c),el('span',t(pieceNames[type])+' × '+squares.length));
-  roster.append(name,el('dd',squares.join(' · ')));
+  const detail=el('dd',squares.join(' · '));
+  if(aid>=4){
+   const value=R.materialValues[type];
+   const text=value===null?t('Kein Tauschwert'):squares.length===1?materialLabel(type):t('Je {0} · zusammen {1}',value,value*squares.length);
+   detail.append(el('br'),el('small',text,'chess-roster-value'));
+  }
+  roster.append(name,detail);
  }
- open(player(c),info,el('h3',t('Figuren auf dem Brett ({0})',count)),roster,el('h3',t('Eigener Zugverlauf')),historyList(moves,false));
+ const stats=[];
+ if(aid>=4)stats.push(materialCard(c,groups));
+ if(aid===5&&!chess.isGameOver())stats.push(positionCard());
+ open(player(c),info,...stats,el('h3',t('Figuren auf dem Brett ({0})',count)),roster,el('h3',t('Eigener Zugverlauf')),historyList(moves,false));
+ refreshPositionReport();
 }
 $('chess-active-info').onclick=()=>showPlayer(chess.turn());
 $('chess-reopen').onclick=showPending;

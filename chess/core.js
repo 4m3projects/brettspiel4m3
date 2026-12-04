@@ -56,6 +56,9 @@ function roster(chess,side){
  const remaining=chess.board().flat().filter(p=>p?.color===side);
  return pieceOrder.map(type=>({type,squares:remaining.filter(p=>p.type===type).map(p=>p.square).sort()})).filter(g=>g.squares.length);
 }
+function materialTotal(groups){
+ return groups.reduce((sum,{type,squares})=>sum+(materialValues[type]??0)*squares.length,0);
+}
 function moveLog(chess){
  return chess.history({verbose:true}).map((move,index,rows)=>({move,number:Math.floor(index/2)+1,isLast:index===rows.length-1}));
 }
@@ -65,7 +68,7 @@ function blackAtBottom(game,chess,override){
  // There is no next turn after the result, so keep the last mover at the bottom.
  return (chess.isGameOver()?chess.turn()==='w':chess.turn()==='b');
 }
-const api={roster,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
+const api={roster,materialTotal,moveLog,blackAtBottom,validAidLevels,defaultAidLevels,materialValues,victimSquare,captureGroups,hintedMoves,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
  describe:(s,t)=>s.players.map((p,i)=>p.name||t(i?'Schwarz':'Weiß')).join(' · '),openLink:id=>'schach.html#save='+id};
 root.Schach=api;
 if(typeof module!=='undefined')module.exports=api;
