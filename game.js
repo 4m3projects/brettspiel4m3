@@ -102,7 +102,7 @@ function relayKit(){
   const load=src=>new Promise((resolve,reject)=>{
    const s=el('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('relay_load_failed'));};document.head.append(s);
   });
-  relayLoading=load('shared/game4m3-relay.js?v=lobby-1').then(()=>load('shared/game4m3-profile.js?v=1')).then(()=>load('schlag-relay.js?v=live-dice-1')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
+  relayLoading=load('shared/game4m3-relay.js?v=lobby-1').then(()=>load('shared/game4m3-profile.js?v=1')).then(()=>load('schlag-relay.js?v=board-dice-1')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
  }
  return relayLoading;
 }
@@ -194,7 +194,7 @@ async function relayEnter(kind,hash=location.hash,scanTransition=null){
  try{
   kit=await relayKit();
   if(kind==='join'){
-   inv=kit.parse(hash);if(!inv)throw Error('invalid_invite');
+   inv=kit.parse(hash,true);if(!inv)throw Error('invalid_invite');
    opts=inv.opts;
   }else if(kind==='host'){
    const count=+$('count').value;
