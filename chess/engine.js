@@ -2,6 +2,7 @@
 'use strict';
 const value={p:100,n:320,b:335,r:500,q:900,k:0};
 const limits=[[1,80],[2,180],[3,380],[5,850],[7,1600]];
+const MATE=30000,MATE_THRESHOLD=29500;
 function square(index){return 'abcdefgh'[index&7]+(8-(index>>4));}
 function compact(m){return square(m.from)+square(m.to)+(m.promotion||'');}
 function evaluate(chess){
@@ -20,14 +21,15 @@ function priority(m){return (m.captured?1000+value[m.captured]*10-value[m.piece]
 function choose(chess,level,now=()=>performance.now()){
  const [cap,ms]=limits[level-1]||limits[2],stop=now()+ms;
  const deadline=Symbol('deadline');
+ const side=chess.turn();
  const legal=chess._moves();
  if(!legal.length)return null;
- let best=legal[0],maxDepth=0;
+ let best=legal[0],maxDepth=0,completedScore=null;
  function search(depth,ply,alpha,beta,q=2){
   if(now()>=stop)throw deadline;
   const checked=chess.isCheck();
   let moves=chess._moves();
-  if(!moves.length)return checked?-30000+ply:0;
+  if(!moves.length)return checked?-MATE+ply:0;
   if(depth===0){
    if(q<0)return evaluate(chess);
    if(!checked){
@@ -55,11 +57,16 @@ function choose(chess,level,now=()=>performance.now()){
     chess._makeMove(move);let score;try{score=-search(d-1,1,-32000,-top,d===1?0:1);}finally{chess._undoMove();}
     if(score>top){top=score;pick=move;}
    }
-   best=pick;maxDepth=d;
-   if(top>29500)break;
+   // A timed-out pass cannot replace either the last move or its evaluation.
+   best=pick;maxDepth=d;completedScore=top;
+   if(top>MATE_THRESHOLD)break;
   }catch(e){if(e!==deadline)throw e;break;}
  }
- return {move:compact(best),depth:maxDepth};
+ // The search is relative to the moving side. The UI always reads a
+ // white-relative score in this engine's own units, not a win probability.
+ const score=side==='b'&&completedScore?-completedScore:completedScore;
+ const mate=score>MATE_THRESHOLD?'w':score<-MATE_THRESHOLD?'b':null;
+ return {move:compact(best),depth:maxDepth,score,mate};
 }
 root.SchachEngine={choose,limits};
 if(typeof module!=='undefined')module.exports=root.SchachEngine;

@@ -48,8 +48,52 @@ test('engine sees mate and makes a legal move even at timeout; no state corrupti
  assert.equal(chess.fen(),position);assert.deepEqual(chess.history(),h);
  let ticks=0;const result=E.choose(chess,5,()=>ticks+=3000);
  assert.ok(chess.moves({verbose:true}).some(m=>m.lan===result.move));
- assert.equal(result.depth,0); assert.equal(chess.fen(),position);
+ assert.equal(result.depth,0);assert.equal(result.score,null);assert.equal(result.mate,null);assert.equal(chess.fen(),position);
 });
+
+test('engine reports completed forced mate scores from White’s perspective',()=>{
+ for(const [fen,side,expected] of [
+  ['7k/8/5KQ1/8/8/8/8/8 w - - 0 1','w',29999],
+  ['8/8/8/8/8/5kq1/8/7K b - - 0 1','b',-29999]
+ ]){
+  const chess=new Chess(fen);
+  const result=E.choose(chess,3,()=>0);
+  assert.equal(result.depth,1);
+  assert.equal(result.score,expected);
+  assert.equal(result.mate,side);
+  assert.equal(chess.fen(),fen);assert.deepEqual(chess.history(),[]);
+  chess.move(R.toMove(result.move));
+  assert.equal(chess.isCheckmate(),true);
+  assert.equal(E.choose(chess,3,()=>0),null);
+ }
+});
+test('engine scores normal material for White regardless of whose turn it is',()=>{
+ for(const [placement,owner] of [['4k3/8/8/8/8/8/1Q6/4K3',1],['4k3/1q6/8/8/8/8/8/4K3',-1]]){
+  for(const turn of ['w','b']){
+   const chess=new Chess(placement+' '+turn+' - - 0 1');
+   const result=E.choose(chess,1,()=>0);
+   assert.ok(Number.isInteger(result.score)&&Math.abs(result.score)<2000);
+   assert.equal(Math.sign(result.score),owner);
+   assert.equal(result.mate,null);
+   assert.equal(chess.turn(),turn);
+  }
+ }
+});
+test('engine discards the score and move of the unfinished search pass',()=>{
+ const chess=R.replay(['e2e4','e7e5','g1f3','b8c6']);
+ const fen=chess.fen(),history=chess.history();
+ let firstPassCalls=0;
+ const completed=E.choose(chess,1,()=>{firstPassCalls++;return 0;});
+ assert.equal(completed.depth,1);
+ assert.ok(Number.isInteger(completed.score));
+ let calls=0;
+ const partial=E.choose(chess,5,()=>++calls<=firstPassCalls+4?0:1600);
+ assert.equal(calls,firstPassCalls+5);
+ assert.deepEqual(partial,completed);
+ assert.equal(chess.fen(),fen);
+ assert.deepEqual(chess.history(),history);
+});
+
 test('live piece roster reflects a capture; full history keeps the original turn numbers',()=>{
  const chess=R.replay(['e2e4','d7d5','e4d5','g8f6']);
  assert.deepEqual(R.roster(chess,'w').at(-1),{type:'p',squares:['a2','b2','c2','d2','d5','f2','g2','h2']});
@@ -159,4 +203,10 @@ test('capture lists group legal sources, omit pinned moves and deduplicate promo
  assert.equal(promotion.moves({square:'a7',verbose:true}).filter(m=>m.to==='b8').length,4);
  assert.deepEqual(R.captureGroups(promotion),[{square:'b8',type:'r',routes:[{from:'a7',to:'b8',piece:'p'}]}]);
  assert.deepEqual(R.materialValues,{p:1,n:3,b:3,r:5,q:9,k:null});
+});
+
+test('player material counts pieces actually on the board, never the king',()=>{
+ const board=R.replay(['e2e4','d7d5','e4d5']);
+ assert.equal(R.materialTotal(R.roster(board,'w')),39);
+ assert.equal(R.materialTotal(R.roster(board,'b')),38);
 });
