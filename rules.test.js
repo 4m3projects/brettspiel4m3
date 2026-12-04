@@ -226,3 +226,24 @@ test('a valid old-format move code yields the same state and a complete roll/act
  assert.equal(R.readTurn(cfg,decoded.state,raw),null);
  assert.equal(R.readTurn(cfg,s,raw+'z'),null);
 });
+test('home positions have reflection symmetry on both axes at every size and leave the middle open for eight figures',()=>{
+ const shapes=require('./board-shapes');
+ const round=x=>Math.abs(x)<1e-8?0:Math.round(x*1e8);
+ for(const board of R.BOARDS)for(const players of (board==='classic'?[2,3,4]:[3,4,5,6,7,8]))for(let pieces=1;pieces<=8;pieces++){
+  const cfg={...c('capture',players),board,pieces},shape=shapes.geometry(cfg);
+  for(const [seat,home] of shape.homes.entries()){
+   const [sx,sy]=shape.track[seat*R.startGap(cfg)];
+   const angle=Math.atan2(sy-5,sx-5),cx=home.reduce((s,[x])=>s+x,0)/pieces,cy=home.reduce((s,[,y])=>s+y,0)/pieces;
+   const projected=home.map(([x,y])=>shape.classic?[x-cx,y-cy]:[
+    (x-cx)*Math.cos(angle)+(y-cy)*Math.sin(angle),-(x-cx)*Math.sin(angle)+(y-cy)*Math.cos(angle)
+   ]);
+   const coordinates=new Set(projected.map(([x,y])=>[round(x),round(y)].join(',')));
+   assert.equal(coordinates.size,pieces);
+   for(const [x,y] of projected){
+    assert.ok(coordinates.has([round(-x),round(y)].join(',')),[board,players,pieces,seat,'x']);
+    assert.ok(coordinates.has([round(x),round(-y)].join(',')),[board,players,pieces,seat,'y']);
+   }
+   if(pieces===8)assert.ok(!coordinates.has('0,0'));
+  }
+ }
+});
