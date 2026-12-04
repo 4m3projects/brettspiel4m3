@@ -656,17 +656,59 @@ function showCameraControls(){
 }
 const fingers=new Map(),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function boardGeometry(){return globalThis.SchlagBoards.geometry(config);}
+const flatExtent=new WeakMap();
+function boardExtent(shape){
+ if(!flatExtent.has(shape)){
+  const extent=[Infinity,-Infinity,Infinity,-Infinity];
+  function include(points,radius){
+   for(const [x,y] of points){
+    extent[0]=Math.min(extent[0],x-radius);extent[1]=Math.max(extent[1],x+radius);
+    extent[2]=Math.min(extent[2],y-radius);extent[3]=Math.max(extent[3],y+radius);
+   }
+  }
+  if(shape.classic)include([[5,5]],5.49);
+  else{
+   include(shape.rim,0);
+   const pieceRadius=17*shape.tokenScale/50;
+   include(shape.track,Math.max(pieceRadius,shape.fieldRadius,shape.targetRadius));
+   include(shape.homes.flat(),Math.max(pieceRadius,shape.homeRadius));
+   include(shape.lanes.flat(),Math.max(pieceRadius,shape.homeRadius,shape.targetRadius));
+   include(shape.marks,.20);
+  }
+  const bounds=extent.map(x=>(x-5)*50);
+  // A few outer home stones stick out past the rim on large radial
+  // boards. Give every layout a full fit at 100%, including those stones.
+  const scale=Math.min(1,274/Math.max(...bounds.map(Math.abs)));
+  flatExtent.set(shape,{bounds,scale});
+ }
+ return flatExtent.get(shape);
+}
+function fitAxis(min,max,zoom,current){
+ const start=-275-min*zoom,end=275-max*zoom;
+ // One symmetric logical viewport per axis. At fit, recenter only as far
+ // as necessary for an asymmetric shape, without letting that axis drift.
+ return start<=end?{pos:clamp(0,start,end),moves:false}:{pos:clamp(current,end,start),moves:true};
+}
+let flatCanPan=false;
 function board(options,preview){
  const b=$('board'),three=view===3,shape=boardGeometry(),length=R.trackLength(config),gap=R.startGap(config);
  lastBoardOptions=options;lastBoardPreview=preview;
  camera=viewCameras[view];showCameraControls();
+ const axes=limitPan(shape);
+ flatCanPan=!!(axes?.x.moves||axes?.y.moves);
  $('zoom-level').textContent=Math.round(camera.zoom*100)+' %';
- $('board-wrap').classList.add('camera-active');
+ const shell=$('board-wrap');
+ shell.classList.add('camera-active');
+ shell.classList.toggle('camera-flat',!three);
+ shell.classList.toggle('camera-page-scroll',!three&&!flatCanPan);
+ for(const id of ['rotate-left','rotate-right'])$(id).disabled=!!axes&&!axes.x.moves;
+ for(const id of ['camera-up','camera-down'])$(id).disabled=!!axes&&!axes.y.moves;
  b.replaceChildren();b.classList.toggle('view3',three);b.classList.toggle('round-board',!shape.classic);b.setAttribute('viewBox',three?'0 0 550 415':'0 0 550 550');
  const c=Math.cos(camera.yaw),sin=Math.sin(camera.yaw),k=34*camera.zoom;
+ const scale2D=three?1:boardExtent(shape).scale;
  const project=(x,y,h=0)=>three
   ?[275+camera.x+((x-5)*c-(y-5)*sin)*k,210+camera.y+((x-5)*sin+(y-5)*c)*k*camera.tilt-h*camera.zoom]
-  :[275+camera.x+(x-5)*50*camera.zoom,275+camera.y+(y-5)*50*camera.zoom-h*camera.zoom];
+  :[275+camera.x+(x-5)*50*camera.zoom*scale2D,275+camera.y+(y-5)*50*camera.zoom*scale2D-h*camera.zoom];
  const tile=(x,y,r,attrs={},target=b)=>svg('polygon',{points:[[-r,-r],[r,-r],[r,r],[-r,r]].map(([dx,dy])=>project(x+dx,y+dy).join(',')).join(' '),...attrs},target);
  const ellipse=(x,y,r,attrs={},target=b)=>{
   const points=Array.from({length:18},(_,i)=>{const a=i*Math.PI/9;return project(x+r*Math.cos(a),y+r*Math.sin(a)).join(',');});
@@ -723,7 +765,7 @@ function board(options,preview){
   const marked=allowed&&preview?.i===i;
   const captured=preview?.hit?.[0]===p.seat&&preview?.hit?.[1]===i;
   const [sx,sy]=project(x,y),g=svg('g',{class:'piece'+(allowed?' allowed':'')+(marked?' piece-selected':'')+(captured?' capture-target':''),...(allowed?{tabindex:0,role:'button','data-piece':i,'aria-pressed':String(marked),'aria-label':t('Figur {0} ziehen',i+1)}:captured?{'data-capture-target':'true'}:{'pointer-events':'none'})},b);
-  const z=camera.zoom*shape.tokenScale;
+  const z=camera.zoom*shape.tokenScale*scale2D;
   if(three)svg('ellipse',{cx:sx,cy:sy,rx:14*z,ry:7*z,fill:'#0004'},g);
   const cy=sy-(three?8*z:0),radius=(three?12:17)*z;
   svg('circle',{cx:sx,cy,r:radius,fill:p.color,class:'token'},g);
@@ -756,21 +798,27 @@ function board(options,preview){
  }
 }
 function refreshCamera(){if(state)board(lastBoardOptions,lastBoardPreview);}
-function limitPan(){
- const x=view===2?65+Math.max(0,camera.zoom-1)*275:225;
- const y=view===2?x:185;
- camera.x=clamp(camera.x,-x,x);camera.y=clamp(camera.y,-y,y);
+function limitPan(shape){
+ if(view===3){
+  camera.x=clamp(camera.x,-225,225);camera.y=clamp(camera.y,-185,185);return null;
+ }
+ const {bounds:[left,right,top,bottom],scale}=boardExtent(shape||boardGeometry()),zoom=camera.zoom*scale;
+ const x=fitAxis(left,right,zoom,camera.x),y=fitAxis(top,bottom,zoom,camera.y);
+ camera.x=x.pos;camera.y=y.pos;
+ return {x,y};
 }
 function panCamera(x,y){
+ const oldX=camera.x,oldY=camera.y;
  camera.x+=x;camera.y+=y;limitPan();
+ return oldX!==camera.x||oldY!==camera.y;
 }
-function zoomCamera(value,anchor){
+function zoomCamera(value,anchor,previous=anchor){
  const next=clamp(value,.7,2.25),ratio=next/camera.zoom;
  if(anchor){
-  camera.x=anchor.x-(anchor.x-camera.x)*ratio;
-  camera.y=anchor.y-(anchor.y-camera.y)*ratio;
+  camera.x=anchor.x-(previous.x-camera.x)*ratio;
+  camera.y=anchor.y-(previous.y-camera.y)*ratio;
  }
- camera.zoom=next;limitPan();refreshCamera();
+ camera.zoom=next;refreshCamera();
 }
 function pointInBoard(p){
  const svgEl=$('board'),ctm=svgEl.getScreenCTM();
@@ -816,7 +864,10 @@ boardSurface.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&e.button!==0)return;
  if(shakeDetector){cancelShakeRoll();shakeDetector.reset();}
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(fingers.size>1){for(const id of fingers.keys())try{boardSurface.setPointerCapture(id);}catch{}}
+ if(fingers.size>1){
+  cancelPieceHold();ignoreClickUntil=performance.now()+350;
+  for(const id of fingers.keys())try{boardSurface.setPointerCapture(id);}catch{}
+ }
  restartGesture();
 });
 boardSurface.addEventListener('pointermove',e=>{
@@ -828,17 +879,21 @@ boardSurface.addEventListener('pointermove',e=>{
   const [a,b]=fingers.values();
   if(!a||!b)return;
   const length=Math.hypot(a.x-b.x,a.y-b.y),centre=pointInBoard({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-  if(g.length>2){panCamera(centre.x-g.centre.x,centre.y-g.centre.y);zoomCamera(camera.zoom*(length/g.length),centre);}
+  if(g.length>2){
+   if(view===2)zoomCamera(camera.zoom*(length/g.length),centre,g.centre);
+   else{panCamera(centre.x-g.centre.x,centre.y-g.centre.y);zoomCamera(camera.zoom*(length/g.length),centre);}
+  }
   g.length=length;g.centre=centre;ignoreClickUntil=performance.now()+350;return;
  }
  if(!g.moved){
   if(Math.hypot(current.x-g.x,current.y-g.y)<6)return;
   g.moved=true;
-  try{boardSurface.setPointerCapture(e.pointerId);}catch{}
+  if(view!==2||flatCanPan)try{boardSurface.setPointerCapture(e.pointerId);}catch{}
  }
+ if(view===2&&!flatCanPan){ignoreClickUntil=performance.now()+350;return;}
  if(view===2||e.shiftKey){
   const old=pointInBoard(previous),next=pointInBoard(current);
-  panCamera(next.x-old.x,next.y-old.y);
+  if(!panCamera(next.x-old.x,next.y-old.y)){ignoreClickUntil=performance.now()+350;return;}
  }else{
   camera.yaw=(camera.yaw+(current.x-previous.x)*.012)%(2*Math.PI);
   camera.tilt=clamp(camera.tilt+(current.y-previous.y)*.005,.22,.93);
@@ -863,7 +918,7 @@ function repeatingButton(id,go){
  const b=$(id);let delay,interval,repeated=false;
  const stop=()=>{clearTimeout(delay);clearInterval(interval);};
  b.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;stop();repeated=false;
+  if(e.button!==0||b.disabled)return;stop();repeated=false;
   try{b.setPointerCapture(e.pointerId);}catch{}
   delay=setTimeout(()=>{repeated=true;go();interval=setInterval(go,95);},370);
  });
@@ -875,7 +930,7 @@ function repeatingButton(id,go){
 repeatingButton('zoom-in',()=>zoomCamera(camera.zoom*1.12));
 repeatingButton('zoom-out',()=>zoomCamera(camera.zoom/1.12));
 function cameraDirection(x,y){
- if(view===2)panCamera(x*23,y*23);
+ if(view===2){if(!panCamera(x*23,y*23))return;}
  else{
   camera.yaw+=x*Math.PI/12;
   camera.tilt=clamp(camera.tilt-y*.08,.22,.93);
