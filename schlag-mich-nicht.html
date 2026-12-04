@@ -28,9 +28,11 @@
 </div>
 <div id="board-wrap" class="board-wrap"><svg id="board" viewBox="0 0 550 550" aria-label="Spielbrett"></svg></div>
 <div class="card play"><div class="dice-tray">
-<div class="roll-top"><strong id="roll-turn" class="roll-turn"></strong><button id="roll" class="primary">Würfeln</button></div>
+<div class="dice-line">
+<div id="roll-turn" class="roll-turn"><small id="roll-turn-label"></small><strong id="roll-turn-name"></strong></div>
 <div id="dice-visual" class="dice-visual" role="group" aria-label="Würfel"></div>
-<small id="roll-result" role="status">Noch nicht gewürfelt</small>
+</div>
+<div class="roll-actions"><small id="roll-result" role="status">Noch nicht gewürfelt</small><button id="roll" class="primary">Würfeln</button></div>
 <label class="shake-toggle"><input id="shake-toggle" type="checkbox" aria-describedby="shake-panel-note"> Zum Würfeln schütteln</label>
 <small id="shake-panel-note" role="status" hidden></small><small id="shake-hint" hidden></small>
 </div><div class="playline"><div><p id="status" role="status"></p><small id="detail"></small></div></div><div class="move-choices" id="moves"></div>

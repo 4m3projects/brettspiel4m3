@@ -281,10 +281,15 @@ function renderDice(playable){
  box.replaceChildren(...values.map((v,i)=>{
   const spent=isMulti&&state.rolled&&!state.dice?.[i]&&!rollingFaces;
   const interactive=isMulti&&playable&&state.die&&!!state.dice?.[i];
+  const canRoll=playable&&!state.die;
   const text=v?'Würfel '+(i+1)+': '+v+(spent?', verwendet':''):'Noch nicht gewürfelt';
-  const w=interactive?btn('',()=>{diceMask^=1<<i;selected=null;render();},'die-wrap'):el('span',null,'die-wrap');
+  const w=canRoll?btn('',()=>drop(rollAction()),'die-wrap die-roll')
+   :interactive?btn('',()=>{diceMask^=1<<i;selected=null;render();},'die-wrap')
+   :el('span',null,'die-wrap');
+  if(canRoll)w.dataset.throwDie=i;
   if(interactive){w.dataset.die=i;w.setAttribute('aria-pressed',String(!!(diceMask&(1<<i))));}
-  w.setAttribute('aria-label',text);w.title=text;w.classList.toggle('spent',!!spent);w.append(face(v));return w;
+  w.setAttribute('aria-label',canRoll?'Würfeln: Würfel '+(i+1):text);
+  w.title=canRoll?'Tippen zum Würfeln':text;w.classList.toggle('spent',!!spent);w.append(face(v));return w;
  }));
  if(focusIdx>=0)box.querySelector('[data-die="'+focusIdx+'"]')?.focus({preventScroll:true});
  $('roll-result').textContent=rollingFaces?'Würfel rollen …':values.some(Boolean)?'Gewürfelt: '+values.join(' · '):'Noch nicht gewürfelt';
@@ -317,7 +322,10 @@ function render(){
  if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
  $('player-now').replaceChildren(dot(p.color),document.createTextNode(finished?p.name+' gewinnt':p.name+' am Zug'));
- $('roll-turn').replaceChildren(dot(p.color),document.createTextNode(finished?'Gewonnen: '+p.name:'Am Zug: '+p.name+(state.turn===local?' (du)':'')));
+ const turnLabel=finished?'Gewonnen':state.turn===local?'Du bist dran':'Am Zug';
+ $('roll-turn').style.setProperty('--player',p.color);
+ $('roll-turn-label').textContent=turnLabel;
+ $('roll-turn-name').textContent=p.name;
  $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?'Du · ':'')+a.name+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));return s;}));
  $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
