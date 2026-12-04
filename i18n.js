@@ -1,6 +1,12 @@
 ;(() => {
  'use strict';
  const en={
+  "QR-Code anzeigen": "Show QR code",
+  "Zurück zu Teilen": "Back to sharing",
+  "Spiel-Link als QR-Code": "Game link as QR code",
+  "Scanne diesen Code mit der Handy-Kamera, um das Spiel zu öffnen. Er enthält keinen Spielstand.": "Scan this code with your phone camera to open the game. It does not contain a saved game.",
+  "QR-Bild speichern": "Save QR image",
+  "QR-Bild teilen …": "Share QR image …",
   "Erkannt. Jetzt kurz ruhig halten.": "Shake detected. Hold still for a moment.",
   "Zurück zum Profil": "Back to profile",
   "Lieblingsfigur wählen": "Choose favorite figure",
