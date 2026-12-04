@@ -176,3 +176,5 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 [data-profile-page] #setup,[data-profile-page] #game,[data-profile-page] .game-dock,[data-profile-page] #dice-tray,[data-profile-page] #help{display:none!important}
 
 .catalog + .catalog{margin-top:1rem}
+
+.game4m3-privacy-link{display:inline-block;margin-block:8px 18px;text-underline-offset:.18em}
