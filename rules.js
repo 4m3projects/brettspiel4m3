@@ -6,7 +6,7 @@ const LANES=[[[1,5],[2,5],[3,5],[4,5]],[[5,1],[5,2],[5,3],[5,4]],[[9,5],[8,5],[7
 const MODES=['capture','short','block'];
 const initial=()=>({pieces:Array.from({length:4},()=>[-1,-1,-1,-1]),turn:0,die:0,tries:0,winner:null,step:0,last:null});
 const at=(seat,p)=>p<0||p>=40?-1:(seat*10+p)%40;
-function moves(s,c,d=s.die){
+function moves(s,c,d=s.die,releaseWithDie=true){
  if(!d||s.winner!==null)return [];
  const seat=c.players[s.turn].seat, own=s.pieces[seat];
  const enemy=p=>{const x=at(seat,p);if(x<0)return null;
@@ -14,7 +14,7 @@ function moves(s,c,d=s.die){
   return null;};
  const options=[];
  own.forEach((p,i)=>{
-  if(p<0&&d!==diceSides(c))return;
+  if(p<0&&(c.quick?!releaseWithDie:d!==diceSides(c)))return;
   let to=p<0?0:p+d;
   if(to>43||own.includes(to))return;
   if(to>=40&&own.some(v=>v>=40&&v>p&&v<to))return;
@@ -25,7 +25,7 @@ function moves(s,c,d=s.die){
   }
   options.push({i,to,hit});
  });
- return options.some(m=>own[m.i]<0)?options.filter(m=>own[m.i]<0):options;
+ return !c.quick&&options.some(m=>own[m.i]<0)?options.filter(m=>own[m.i]<0):options;
 }
 function diceCount(c){return c.dice||1;}
 function diceSides(c){return c.sides||6;}
@@ -40,7 +40,7 @@ function multiMoves(s,c){
  const all=[];
  for(let mask=1;mask<(1<<s.dice.length);mask++){
   const sum=selection(s,mask);
-  if(sum)for(const m of moves(s,c,sum))all.push({...m,mask,sum});
+  if(sum)for(const m of moves(s,c,sum,(mask&(mask-1))===0))all.push({...m,mask,sum});
  }
  return all;
 }
@@ -57,7 +57,7 @@ function multiApply(c,s,a){
   if(!s.die)return null;
   const sum=selection(n,a.mask);
   if(!sum)return null;
-  const m=moves(s,c,sum).find(x=>x.i===a.i);
+  const m=moves(s,c,sum,(a.mask&(a.mask-1))===0).find(x=>x.i===a.i);
   if(!m)return null;
   n.pieces[seat][m.i]=m.to;if(m.hit)n.pieces[m.hit[0]][m.hit[1]]=-1;
   n.dice=n.dice.map((d,i)=>a.mask&(1<<i)?0:d);
@@ -105,6 +105,7 @@ function proof(c,s){
  const v=[c.id,c.rule,c.players,c.level,s.step,s.turn,s.die,s.tries,s.pieces,s.winner];
  if(diceCount(c)>1)v.push(c.dice,s.dice||[],s.rolled||[]);
  if(diceSides(c)!==6)v.push(diceSides(c));
+ if(c.quick)v.push('quick');
  return checksum(v);
 }
 function encodeAction(a){

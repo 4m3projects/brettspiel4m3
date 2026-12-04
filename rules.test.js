@@ -121,3 +121,22 @@ test('high-faced multi-dice values survive compact codes and cannot be reused',(
  const bad=[...a.slice(0,2),{t:'p',i:0,mask:1}];
  assert.equal(R.read(cfg,s,R.code(cfg,s,bad)),null);
 });
+test('quick exit uses any value without making release mandatory',()=>{
+ const cfg={...c(),sides:8,quick:true},base=R.initial();
+ let s=R.apply(cfg,base,r(1));
+ assert.equal(s.die,1);
+ s=R.apply(cfg,s,m(0));assert.equal(s.pieces[0][0],0);assert.equal(s.turn,1);
+ const running=R.initial();running.pieces[0][0]=4;
+ const next=R.apply(cfg,running,r(3));
+ assert.deepEqual(R.moves(next,cfg).map(m=>[m.i,m.to]),[[0,7],[1,0],[2,0],[3,0]]);
+ assert.equal(R.read({...cfg,quick:false},base,R.code(cfg,base,[r(1),m(0)])),null);
+});
+test('with multiple dice quick exit spends just one die and leaves the rest',()=>{
+ const cfg={...c(),dice:2,sides:8,quick:true},base=R.initial();
+ const roll={t:'w',ds:[1,3]},move={t:'p',i:0,mask:1};
+ const s=R.apply(cfg,base,roll);assert.equal(R.apply(cfg,s,{t:'p',i:0,mask:3}),null);
+ const n=R.apply(cfg,s,move);
+ assert.deepEqual(n.dice,[0,3]);assert.equal(n.turn,0);
+ const end=R.read(cfg,base,R.code(cfg,base,[roll,move,{t:'p',i:0,mask:2}]));
+ assert.equal(end.turn,1);assert.equal(end.pieces[0][0],3);
+});

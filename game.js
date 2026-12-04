@@ -21,7 +21,7 @@ function parseInvite(value){
   if(url.origin!=='https://4m3projects.github.io'||url.pathname!==new URL(canonical).pathname)return null;
   const raw=/^#sm1=([A-Za-z0-9_-]{1,2500})$/.exec(url.hash)?.[1];if(!raw)return null;
   const [v,settings,seat,check]=dec(raw);
-  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6].includes(settings.length)||!Array.isArray(settings[3]))return null;
+  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6,7].includes(settings.length)||!Array.isArray(settings[3]))return null;
   let previousHost=0;
   const c={id:settings[0],rule:R.MODES[settings[1]],level:settings[2],
    players:settings[3].map(([pos,name,color,cpu],i)=>{if(!cpu)previousHost=i;return {seat:pos,name,color:'#'+color,cpu:cpu===1,host:previousHost};})};
@@ -29,10 +29,11 @@ function parseInvite(value){
    if(![1,2,3,4].includes(settings[4]))return null;
    if(settings[4]>1)c.dice=settings[4];
   }
-  if(settings.length===6){
+  if(settings.length>=6){
    if(!Number.isInteger(settings[5])||settings[5]<2||settings[5]>21)return null;
    if(settings[5]!==6)c.sides=settings[5];
   }
+  if(settings.length===7){if(settings[6]!==1)return null;c.quick=true;}
   if(!Array.isArray(c.players)||c.players.length<2||c.players.length>4||
   typeof c.id!=='string'||!/^[a-z0-9]+$/.test(c.id)||!R.MODES.includes(c.rule)||!Number.isInteger(c.level)||c.level<1||c.level>5||
   !Number.isInteger(seat)||!c.players[seat]||c.players[seat].cpu||c.players.filter(p=>!p.cpu).length<2||c.players[0].cpu)return null;
@@ -48,7 +49,8 @@ function parseInvite(value){
 }
 function inviteLink(seat){
  const settings=[config.id,R.MODES.indexOf(config.rule),config.level,config.players.map(p=>[p.seat,p.name,p.color.slice(1),p.cpu?1:0])];
- if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
+ if(config.quick)settings.push(R.diceCount(config),R.diceSides(config),1);
+ else if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
  else if(R.diceCount(config)>1)settings.push(config.dice);
  return canonical+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
 }
@@ -86,6 +88,7 @@ function start(remote=false){
   players:seats.map((seat,i)=>({seat,name:fields[i*2].value.trim()||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
  if(+$('dice-count').value>1)config.dice=+$('dice-count').value;
  if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
+ if($('quick-exit').checked)config.quick=true;
  diceMask=0;selected=null;state=R.initial();local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }
@@ -120,7 +123,7 @@ const multi=()=>R.diceCount(config)>1;
 function currentOptions(){
  if(!multi())return R.moves(state,config);
  const sum=state.die&&diceMask?R.selection(state,diceMask):0;
- return sum?R.moves(state,config,sum):[];
+ return sum?R.moves(state,config,sum,(diceMask&(diceMask-1))===0):[];
 }
 function canChooseMove(){
  return !!state&&!animating&&!pending&&state.winner===null&&localTurn()&&!active().cpu;
@@ -161,6 +164,77 @@ function animateRoll(faces,complete){
   render();setTimeout(spin,step===6?110:52);
  }
  spin();
+}
+let shakeEnabled=false,shakeListening=false,shakeDetector=null,shakeModule,shakeRequest=0;
+let shakeNoDataTimer,shakeNoData=false;
+const supportsMotion=()=>isSecureContext&&'DeviceMotionEvent' in window;
+function loadShake(){
+ if(globalThis.SchlagShake)return Promise.resolve(globalThis.SchlagShake);
+ if(!shakeModule)shakeModule=new Promise((resolve,reject)=>{
+  const script=el('script');script.src='shake.js';
+  script.onload=()=>globalThis.SchlagShake?resolve(globalThis.SchlagShake):reject(Error());
+  script.onerror=()=>{script.remove();reject(Error());};
+  document.head.append(script);
+ }).catch(error=>{shakeModule=null;throw error;});
+ return shakeModule;
+}
+function shakeReady(){
+ return shakeEnabled&&!!shakeDetector&&!document.hidden&&!$('dialog').open&&canChooseMove()&&!state.die;
+}
+function eventHasAxes(e){
+ return [e.acceleration,e.accelerationIncludingGravity].some(x=>x&&[x.x,x.y,x.z].every(Number.isFinite));
+}
+function motionRoll(e){
+ if(!shakeReady())return;
+ if(eventHasAxes(e)){
+  clearTimeout(shakeNoDataTimer);
+  if(shakeNoData){shakeNoData=false;updateShakeHint();}
+ }
+ if(fingers.size){shakeDetector.reset();return;}
+ if(shakeDetector.sample(e,performance.now()))drop(rollAction());
+}
+function updateShakeHint(){
+ const note=$('shake-hint');
+ note.hidden=!shakeReady();
+ note.textContent=shakeNoData?'Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.':'Zum Würfeln kurz schütteln oder den Knopf antippen.';
+}
+function syncMotion(){
+ const ready=shakeReady();updateShakeHint();
+ if(shakeListening===ready)return;
+ shakeListening=ready;
+ clearTimeout(shakeNoDataTimer);
+ shakeDetector?.reset();
+ if(ready){
+  window.addEventListener('devicemotion',motionRoll,{passive:true});
+  shakeNoDataTimer=setTimeout(()=>{if(shakeReady()){shakeNoData=true;updateShakeHint();}},3500);
+ }else{
+  window.removeEventListener('devicemotion',motionRoll);
+  shakeNoData=false;
+ }
+}
+async function setShake(enabled,checkbox,hint){
+ const request=++shakeRequest;
+ if(!enabled){
+  shakeEnabled=false;syncMotion();hint.textContent='Aus. Der Würfelknopf bleibt nutzbar.';return;
+ }
+ if(!supportsMotion()){checkbox.checked=false;hint.textContent='Dieser Browser stellt keine Bewegungssensoren bereit.';return;}
+ checkbox.disabled=true;
+ try{
+  initAudio();
+  const D=window.DeviceMotionEvent;
+  if(typeof D.requestPermission==='function'){
+   const permission=await D.requestPermission();
+   if(permission!=='granted'){checkbox.checked=false;hint.textContent='Bewegungszugriff nicht erlaubt. Du kannst weiter mit dem Knopf würfeln.';return;}
+  }
+  const motion=await loadShake();
+  if(request!==shakeRequest)return;
+  shakeDetector??=motion.create();shakeEnabled=true;
+  hint.textContent='An. Gilt nur in diesem Tab bis zum Neuladen.';
+  syncMotion();
+ }catch{
+  checkbox.checked=false;
+  hint.textContent='Schütteln ist gerade nicht verfügbar. Du kannst weiter mit dem Knopf würfeln.';
+ }finally{checkbox.disabled=false;}
 }
 function rollAction(){return multi()?{t:'w',ds:Array.from({length:config.dice},randDie)}:{t:'r',d:randDie()};}
 function face(value){
@@ -211,7 +285,7 @@ function render(){
  cancelPieceHold();clearTimeout(timer);
  const playing=!!state;
  $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('player-now').hidden=!playing;
- if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;return;}
+ if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null;
  $('player-now').replaceChildren(dot(p.color),document.createTextNode(finished?p.name+' gewinnt':p.name+' am Zug'));
  $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?'Du · ':'')+a.name+': '+state.pieces[a.seat].filter(x=>x>=40).length+'/4'));return s;}));
@@ -222,7 +296,7 @@ function render(){
  renderDice(playable);
  $('status').textContent=animating?(rollingFaces?'Würfel rollen …':'Figur zieht …'):finished?p.name+' hat gewonnen!':pending?'Dein Zugcode ist bereit.':!localTurn()?'Warte auf '+p.name+'.':p.cpu?p.name+' spielt …':preview?'Figur '+(preview.i+1)+': Tippe auf das markierte Feld.':state.die?(multi()?(!diceMask?'Wähle einen oder mehrere Würfel.':options.length?'Summe '+R.selection(state,diceMask)+': Wähle eine Figur.':'Mit dieser Summe geht kein Zug. Wähle andere Würfel.'):'Wähle eine Figur für die '+state.die+'.'):local>=0?'Du bist am Zug.':p.name+' ist am Zug.';
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
- $('detail').textContent=state.last?.pass?last.name+' würfelt '+(state.last.ds?.join(' · ')||state.last.d)+': kein Zug möglich.':state.last?.hit?last.name+' schlägt eine Figur.':state.last?.remainder?'Die übrigen Würfel passen zu keinem Zug.':state.tries?'Versuch '+(state.tries+1)+' von 3.':variants[config.rule];
+ $('detail').textContent=state.last?.pass?last.name+' würfelt '+(state.last.ds?.join(' · ')||state.last.d)+': kein Zug möglich.':state.last?.hit?last.name+' schlägt eine Figur.':state.last?.remainder?'Die übrigen Würfel passen zu keinem Zug.':state.tries?'Versuch '+(state.tries+1)+' von 3.':variants[config.rule]+(config.quick?' · Mit jeder Augenzahl raus':'');
  $('roll').disabled=!playable||!!state.die;$('roll').hidden=!playable||!!state.die;
  $('moves').replaceChildren(...(playable?options:[]).map(m=>{const b=btn('Figur '+(m.i+1),()=>selectPiece(m.i));b.setAttribute('aria-pressed',String(m===preview));return b;}));
  if(preview){
@@ -234,6 +308,7 @@ function render(){
  $('exchange').hidden=local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
  $('out').textContent=pending||'';$('receive').hidden=local<0||animating||!!pending||localTurn()||finished||(p.cpu&&p.host===local);
  $('message').textContent=lastError;
+ syncMotion();
  if(p.cpu&&!animating&&!pending&&!finished&&(local<0||p.host===local))timer=setTimeout(()=>{
   const m=state.die?R.cpu(config,state):null;
   if(!state.die)act(rollAction(),true);
@@ -409,12 +484,12 @@ repeatingButton('rotate-left',()=>{camera.yaw-=Math.PI/12;refreshCamera();});
 repeatingButton('rotate-right',()=>{camera.yaw+=Math.PI/12;refreshCamera();});
 $('camera-home').onclick=()=>{camera=defaultCamera();refreshCamera();};
 function modal(title,...nodes){
- cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();
+ cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();syncMotion();
 }
 function closeModal(){stopScan();if($('dialog').open)$('dialog').close();}
 function stopScan(){scanNonce++;cancelAnimationFrame(frame);if(stream){for(const track of stream.getTracks())track.stop();stream=null;}}
-$('dialog').addEventListener('close',stopScan);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScan();});
+$('dialog').addEventListener('close',()=>{stopScan();syncMotion();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScan();syncMotion();});
 let qrWriterPromise;
 function qrWriter(){
  if(globalThis.VierQr)return Promise.resolve(globalThis.VierQr);
@@ -550,7 +625,13 @@ $('settings').onclick=()=>{
  const remember=()=>{try{localStorage.setItem('4m3-schlag-sound',JSON.stringify({sound,volume}));}catch{}};
  on.onchange=()=>{sound=on.checked;remember();if(sound){initAudio();}};
  slider.oninput=()=>{volume=+slider.value/100;remember();};
- modal('Einstellungen',el('p','Darstellung'),s,el('hr'),soundLabel,el('br'),volLabel);
+ const shakeLabel=el('label','Zum Würfeln schütteln '),toggle=el('input');toggle.type='checkbox';toggle.checked=shakeEnabled;
+ const hint=el('small',shakeEnabled?'An. Gilt nur in diesem Tab bis zum Neuladen.':'Aus. Die Bewegungssensoren werden nur an deinem Würfelzug genutzt.');
+ toggle.disabled=!supportsMotion();
+ if(toggle.disabled)hint.textContent='Dieser Browser stellt keine Bewegungssensoren bereit.';
+ hint.id='shake-settings-note';hint.setAttribute('role','status');toggle.setAttribute('aria-describedby',hint.id);
+ shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked,toggle,hint);
+ modal('Einstellungen',el('p','Darstellung'),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
 };
 $('share').onclick=()=>{const target=el('span');modal('Spiel teilen',el('p','Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.'),btn('Link kopieren',()=>copy(canonical,target)),...(navigator.share?[btn('Teilen …',()=>navigator.share({title:'Schlag mich nicht',url:canonical}).catch(()=>{}))]:[]),target);};
 $('download').onclick=()=>{
@@ -567,6 +648,11 @@ $('again').onclick=()=>{
 };
 $('view2').onclick=()=>{view=2;fingers.clear();iGesture=null;save();render();};$('view3').onclick=()=>{view=3;save();render();};
 $('roll').onclick=()=>drop(rollAction());
+function exitNote(){
+ $('exit-note').textContent=$('quick-exit').checked?'Jeder einzelne Würfel kann eine Figur aufs Startfeld setzen.':'Standard: Zum Raussetzen brauchst du eine '+$('dice-sides').value+'.';
+}
+$('dice-sides').onchange=exitNote;
+$('quick-exit').onchange=exitNote;
 $('dice-count').onchange=()=>{$('dice-setup-note').hidden=$('dice-count').value==='1';};$('invites').onclick=showInvites;
 $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
 $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>start(true);
