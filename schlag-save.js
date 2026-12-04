@@ -73,6 +73,13 @@ function validate(data){
  }
  return {finished:s.winner!==null&&!pending,revision:s.step,snapshot:{version:1,config:c,state:s,local,view,auto,pending,batch,journal}};
 }
-const api={project,game,name,validate};
+function describe(snapshot,t){
+ return snapshot.config.players.map((p,i)=>{
+  const label=p.cpu?'Computer {0}':'Spieler {0}';
+  return p.name===label.replace('{0}',i+1)?t(label,i+1):p.name;
+ }).join(' · ');
+}
+const openLink=id=>'schlag-mich-nicht.html#save='+id;
+const api={project,game,name,validate,describe,openLink};
 if(typeof module!=='undefined')module.exports=api;else root.SchlagSave=api;
 })(globalThis);

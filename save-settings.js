@@ -2,7 +2,7 @@
 'use strict';
 const db=globalThis.FourM3Saves,{t,link}=globalThis.SchlagI18n;
 const game=globalThis.SchlagSave;
-const adapters=new Map([[game.project+'/'+game.game,{...game,url:'schlag-mich-nicht.html'}]]);
+const adapters=new Map([[game.project+'/'+game.game,game]]);
 const validators=new Map([...adapters].map(([key,adapter])=>[key,adapter.validate]));
 const $=id=>document.getElementById(id);
 const dialog=$('catalog-settings-dialog'),details=$('save-settings'),list=$('save-list'),status=$('save-status');
@@ -47,14 +47,11 @@ async function refresh(focusId){
    const top=el('div',null,'save-entry-heading');
    top.append(el('strong',gameLabel(entry)),el('small',t(entry.finished?'Abgeschlossen':'Laufend')+' · '+date.format(entry.updated)));
    if(entry.pinned)top.append(el('small',t('Wichtig')));
-   const names=valid?.snapshot.config.players.map((p,i)=>{
-    const label=p.cpu?'Computer {0}':'Spieler {0}';
-    return p.name===label.replace('{0}',i+1)?t(label,i+1):p.name;
-   });
+   const description=valid&&adapter.describe?.(valid.snapshot,t);
    const actions=el('div',null,'actions');
    if(valid){
     const open=el('a',t(entry.finished?'Ansehen':'Fortsetzen'),'action');
-    open.href=link(adapter.url)+'#save='+entry.id;
+    open.href=link(adapter.openLink(entry.id));
     actions.append(open);
    }
    const favorite=btn(t(entry.pinned?'Nicht mehr wichtig':'Als wichtig markieren'),()=>{
@@ -69,7 +66,7 @@ async function refresh(focusId){
    });
    actions.append(btn(t('Datei herunterladen'),()=>download([entry])),favorite,remove);
    item.append(top);
-   if(names)item.append(el('p',names.join(' · ')));
+   if(description)item.append(el('p',description));
    item.append(actions);list.append(item);
   }
   if(focusId==='summary')details.querySelector('summary').focus();
