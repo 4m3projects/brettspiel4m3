@@ -218,3 +218,11 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
  html[data-schlag-online-wide] #dice-tray .dice-action{grid-area:action;justify-self:end;}
  html[data-schlag-online-wide] #dice-tray .dice-readout{flex-wrap:wrap;justify-content:start;}
 }
+
+/* Inactive pieces still block dice hit-testing, without becoming move buttons. */
+#board[data-roll-ready] .piece .token{pointer-events:visiblePainted;}
+@media (any-pointer:fine){
+ #board[data-roll-ready]:not([data-roll-dragging]) [data-roll-surface]{
+  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Crect x='3' y='3' width='22' height='22' rx='5' fill='%23fff' stroke='%2317243a' stroke-width='2.5'/%3E%3Cg fill='%2317243a'%3E%3Ccircle cx='9' cy='9' r='1.8'/%3E%3Ccircle cx='19' cy='9' r='1.8'/%3E%3Ccircle cx='14' cy='14' r='1.8'/%3E%3Ccircle cx='9' cy='19' r='1.8'/%3E%3Ccircle cx='19' cy='19' r='1.8'/%3E%3C/g%3E%3C/svg%3E") 14 14,pointer;
+ }
+}
