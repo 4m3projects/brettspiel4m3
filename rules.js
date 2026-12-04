@@ -148,6 +148,18 @@ function decodeActions(text){
  }
  return a;
 }
+// A relay preview displays the dice without changing the receiver's turn or pieces.
+function rollPreview(c,s,a){
+ if(!a||!['r','w'].includes(a.t)||!apply(c,s,a)?.die)return null;
+ return 'SMR1-'+proof(c,s)+'-'+encodeAction(a);
+}
+function readRollPreview(c,s,value){
+ const m=/^SMR1-([a-z0-9]+)-([a-z0-9]{2,6})$/.exec(value);
+ if(!m||m[1]!==proof(c,s))return null;
+ const a=decodeActions(m[2]);
+ if(a?.length!==1||rollPreview(c,s,a[0])!==value)return null;
+ return {step:s.step+1,seat:c.players[s.turn].seat,values:a[0].ds||[a[0].d]};
+}
 const code=(c,s,actions)=>'SM1-'+proof(c,s)+'-'+actions.map(encodeAction).join('')+'-'+checksum([proof(c,s),actions]);
 function historyEntry(c,before,after){
  const last=after.last,seat=c.players[before.turn].seat;
@@ -173,7 +185,7 @@ function readTurn(c,s,raw,log=true){
  return {state:s,events};
 }
 function read(c,s,raw){return readTurn(c,s,raw,false)?.state??null;}
-const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read,readTurn,historyEntry};
+const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read,readTurn,historyEntry,rollPreview,readRollPreview};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 
