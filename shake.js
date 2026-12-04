@@ -3,7 +3,7 @@
 'use strict';
 const vector=a=>a&&[a.x,a.y,a.z].every(Number.isFinite)?[a.x,a.y,a.z]:null;
 const minGap=35,maxGap=650,cooldown=500;
-function create(){
+function create(onMotion=()=>{}){
  let gravity=null,peak=null,nextGesture=0,lastTime=-Infinity,source=null;
  return {
   reset(){gravity=peak=source=null;lastTime=-Infinity;},
@@ -25,9 +25,10 @@ function create(){
     const blend=1-Math.exp(-Math.min(dt,100)/125);
     gravity=gravity.map((v,i)=>v+blend*a[i]);
    }
+   const mag=Math.hypot(...a);
+   if(mag>=(g?3.8:3))onMotion();
    if(t<nextGesture)return false;
    if(peak&&t-peak.t>maxGap)peak=null;
-   const mag=Math.hypot(...a);
    const start=g?7.2:6,reverse=g?5.8:4.5;
    if(peak&&mag>=reverse){
     const alignment=a.reduce((sum,v,i)=>sum+v*peak.a[i],0)/(mag*peak.mag);

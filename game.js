@@ -277,12 +277,12 @@ function animateRoll(faces,complete){
  spin();
 }
 let shakeEnabled=false,shakeListening=false,shakeDetector=null,shakeModule,shakeRequest=0,shakeBusy=false,shakeMessage='';
-let shakeNoDataTimer,shakeNoData=false;
+let shakeNoDataTimer,shakeRollTimer=null,shakeNoData=false;
 const supportsMotion=()=>isSecureContext&&'DeviceMotionEvent' in window;
 function loadShake(){
  if(globalThis.SchlagShake)return Promise.resolve(globalThis.SchlagShake);
  if(!shakeModule)shakeModule=new Promise((resolve,reject)=>{
-  const script=el('script');script.src='shake.js?v=2';
+  const script=el('script');script.src='shake.js?v=3';
   script.onload=()=>globalThis.SchlagShake?resolve(globalThis.SchlagShake):reject(Error());
   script.onerror=()=>{script.remove();reject(Error());};
   document.head.append(script);
@@ -295,14 +295,24 @@ function shakeReady(){
 function eventHasAxes(e){
  return [e.acceleration,e.accelerationIncludingGravity].some(x=>x&&[x.x,x.y,x.z].every(Number.isFinite));
 }
+function cancelShakeRoll(){
+ clearTimeout(shakeRollTimer);shakeRollTimer=null;
+}
+function waitForShakeToStop(){
+ cancelShakeRoll();
+ shakeRollTimer=setTimeout(()=>{
+  shakeRollTimer=null;
+  if(shakeReady()&&!fingers.size)drop(rollAction());
+ },200);
+}
 function motionRoll(e){
  if(!shakeReady())return;
  if(eventHasAxes(e)){
   clearTimeout(shakeNoDataTimer);
   if(shakeNoData){shakeNoData=false;updateShakeHint();}
  }
- if(fingers.size){shakeDetector.reset();return;}
- if(shakeDetector.sample(e,e.timeStamp))drop(rollAction());
+ if(fingers.size){cancelShakeRoll();shakeDetector.reset();return;}
+ if(shakeDetector.sample(e,e.timeStamp))waitForShakeToStop();
 }
 function updateShakeHint(){
  const note=$('shake-hint');
@@ -313,6 +323,7 @@ function syncMotion(){
  const ready=shakeReady();updateShakeHint();
  if(shakeListening===ready)return;
  shakeListening=ready;
+ cancelShakeRoll();
  clearTimeout(shakeNoDataTimer);
  shakeDetector?.reset();
  if(ready){
@@ -354,7 +365,7 @@ async function setShake(enabled){
   }
   const motion=await loadShake();
   if(request!==shakeRequest)return;
-  shakeDetector??=motion.create();shakeEnabled=true;
+  shakeDetector??=motion.create(()=>{if(shakeRollTimer!==null)waitForShakeToStop();});shakeEnabled=true;
   syncMotion();
  }catch{
   shakeMessage='Schütteln ist gerade nicht verfügbar. Du kannst weiter mit dem Knopf würfeln.';

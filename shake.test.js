@@ -56,3 +56,14 @@ test('gravity fallback rejects steady tilt and detects a single round trip at di
   assert.equal(s.sample(g(-7),dt*44),true);
  }
 });
+test('motion that should delay a pending roll is reported even during cooldown',()=>{
+ let moving=0;
+ const s=create(()=>moving++);
+ assert.equal(s.sample(a(7),100),false);
+ assert.equal(s.sample(a(-5),200),true);
+ assert.equal(moving,2);
+ assert.equal(s.sample(a(3.2),300),false);
+ assert.equal(moving,3);
+ assert.equal(s.sample(a(1),450),false);
+ assert.equal(moving,3);
+});
