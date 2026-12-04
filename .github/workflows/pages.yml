@@ -43,7 +43,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.catalogue.outputs.ready == 'true'
         run: |
           node --check game.js
-          node --test rules.test.js shake.test.js save.test.js figure-catalog.test.js scripts/sync-figures.test.cjs chess/chess.test.cjs
+          node --test rules.test.js shake.test.js save.test.js local-players.test.cjs figure-catalog.test.js scripts/sync-figures.test.cjs chess/chess.test.cjs
           node scripts/build.cjs public
           node chess/layout.test.cjs public
           echo "publish=true" >> "$GITHUB_OUTPUT"

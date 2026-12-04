@@ -1,6 +1,7 @@
 ;(() => {
  'use strict';
  const en={
+  "Vorgaben für lokale Spieler": "Local player presets",
   "Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.": "Use 2D or 3D to change the view without changing the game. The 3D chess pieces also work in the downloaded file.",
   "Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.": "When the entire 2D board is visible, swiping on it scrolls the page. Zoom with two fingers or with + and −. When zoomed in, you can pan as far as the board edges.",
   "Eigene Schachfiguren": "Your chess pieces",

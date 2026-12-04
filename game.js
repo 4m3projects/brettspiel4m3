@@ -1,5 +1,5 @@
 'use strict';
-const R=globalThis.SchlagRules,$=id=>document.getElementById(id);
+const R=globalThis.SchlagRules,localPlayers=globalThis.FourM3LocalPlayers,$=id=>document.getElementById(id);
 const {t,link:languageLink}=globalThis.SchlagI18n;
 function playerName(p,index=config.players.indexOf(p)){
  const ordinal=index+1,key=p.cpu?'Computer {0}':'Spieler {0}';
@@ -52,15 +52,18 @@ function readProfile(){
   return old;
  }catch{return cleanProfile();}
 }
-let myProfile=readProfile();
-function adoptProfile(next){
- const old=myProfile;myProfile=next;
- const first=$('names').querySelector('.name-card'),field=first?.querySelector('input'),figure=first?.querySelector('.figure-picker');
- if(field&&field.value===old.name)field.value=next.name;
- if(figure&&figure.dataset.figure===old.figure)figure.dataset.figure=next.figure;
- setupRows();
+let myProfile=readProfile(),setupRefresh=[];
+const setupNames=[],setupFigures=[];
+function refreshLocalDefaults(){
+ if(state)return;
+ const players=localPlayers.read();
+ setupRefresh.forEach((apply,i)=>apply(localPlayers.defaults(players,i,myProfile)));
 }
-window.addEventListener('storage',e=>{if(e.key===profileKey)adoptProfile(readProfile());});
+function adoptProfile(next){myProfile=next;refreshLocalDefaults();}
+function reloadLocalDefaults(){adoptProfile(readProfile());}
+window.addEventListener('storage',e=>{if(e.key===null||[localPlayers.key,profileKey].includes(e.key))reloadLocalDefaults();});
+window.addEventListener('focus',reloadLocalDefaults);
+window.addEventListener('pageshow',reloadLocalDefaults);
 const profileQrCode=profile=>'SMP1:'+enc([profile.name||profileName(figureName(profile.figure)),profile.figure]);
 function parseProfileQr(raw){
  try{
@@ -260,38 +263,40 @@ function openFigurePicker(index,launcher,onPick,onBack){
 }
 function setupRows(preserve=true){
  const before=preserve?[...$('names').querySelectorAll('input')].map(n=>n.value):[];
- const beforeFigures=preserve?[...$('names').querySelectorAll('.figure-picker')].map(n=>n.dataset.figure):[];
  const count=+$('count').value, prev=Math.min(+$('cpus').value,count-1);
  $('cpus').replaceChildren(...Array.from({length:count},(_,i)=>new Option(String(i),String(i))));
  $('cpus').value=String(preserve?prev:0);
- $('names').replaceChildren();$('names').dataset.count=String(count);
+ $('names').replaceChildren();$('names').dataset.count=String(count);setupRefresh=[];
  for(let i=0;i<count;i++){
   const human=i<count-(+$('cpus').value);
   const label=el('label',t(human?'Spieler {0}':'Computer {0}',i+1));
   const row=el('span',null,'name-row'), name=el('input'),color=el('input');
-  name.maxLength=26;name.placeholder=label.textContent;name.value=before[i*2]??(i===0?myProfile.name:'');
+  name.maxLength=26;name.placeholder=label.textContent;name.value=setupNames[i]??'';
+  name.oninput=()=>{setupNames[i]=name.value;};
+  let applyFigure=()=>{};
   color.type='color';color.value=before[i*2+1]||colors[$('board-kind').value==='classic'&&count===2&&i===1?2:i];color.setAttribute('aria-label',t('Farbe für Platz {0}',i+1));
   row.append(name,color);label.append(row);
   const card=el('div',null,'name-card');card.append(label);
   if(Object.keys(figures).length){
-   const preview=el('img',null,'figure-thumb'),caption=el('span'),launcher=btn('',()=>openFigurePicker(i,launcher,apply),'figure-picker');
+   const preview=el('img',null,'figure-thumb'),caption=el('span'),launcher=btn('',()=>openFigurePicker(i,launcher,chooseFigure),'figure-picker');
    preview.alt='';preview.width=44;preview.height=44;preview.decoding='async';preview.onerror=()=>{preview.hidden=true;};
    launcher.setAttribute('aria-haspopup','dialog');
-   function apply(id){
+   applyFigure=id=>{
     if(!validFigure(id))id='';
     launcher.dataset.figure=id;
     caption.textContent=figureLabel(id)||t('Spielfigur wählen');
     launcher.setAttribute('aria-label',t('Spielfigur für Platz {0}',i+1)+(id?': '+figureLabel(id):''));
     name.placeholder=figureName(id)||label.textContent;
     showPortrait(preview,id);
-   }
+   };
+   function chooseFigure(id){setupFigures[i]=id;applyFigure(id);}
    launcher.append(preview,caption);
-   apply(beforeFigures[i]??(i===0?myProfile.figure:''));
+   applyFigure(setupFigures[i]??'');
    const actions=el('div',null,'figure-seat-actions');actions.append(launcher);
    if(human){
     const scan=btn(t('Profil scannen'),()=>scanModal('profile',true,raw=>{
      const profile=parseProfileQr(raw);if(!profile||state||!card.isConnected)return false;
-     showScannedProfile(profile,i,()=>{name.value=profile.name;apply(profile.figure);});
+     showScannedProfile(profile,i,()=>{setupNames[i]=name.value=profile.name;chooseFigure(profile.figure);});
      return true;
     }),'profile-scan');
     scan.setAttribute('aria-label',t('Profil für Platz {0} scannen',i+1));scan.setAttribute('aria-haspopup','dialog');
@@ -300,7 +305,14 @@ function setupRows(preserve=true){
    card.append(actions);
   }
   $('names').append(card);
+  setupRefresh.push(defaults=>{
+   if(setupNames[i]===undefined)name.value=human?defaults.name:'';
+   if(setupFigures[i]===undefined)applyFigure(human?defaults.figure:'');
+  });
  }
+ // Rebuilding controls during language/layout changes should not swap out the
+ // players shown in the current game. Setup itself is populated on return.
+ refreshLocalDefaults();
  $('remote').disabled=count-(+$('cpus').value)<2;
  $('level-label').hidden=+$('cpus').value===0;
 }
@@ -319,7 +331,10 @@ function start(remote=false){
  if(+$('dice-count').value>1)config.dice=+$('dice-count').value;
  if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
  if($('quick-exit').checked)config.quick=true;
- diceMask=0;selected=null;archiveId=null;state=R.initial(config);journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
+ const initial=R.initial(config);
+ if(!remote&&!cpuCount)localPlayers.remember(seats.map((_,i)=>({name:fields[i*2].value,figure:ids[i]})),OFFLINE);
+ setupNames.length=setupFigures.length=0;
+ diceMask=0;selected=null;archiveId=null;state=initial;journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }
 function reset(){
@@ -327,7 +342,7 @@ function reset(){
  config=state=pending=batch=archiveId=null;journal=[];archiveNotice=false;$('archive-warning').hidden=true;local=-1;lastError='';
  try{sessionStorage.removeItem(storeKey);sessionStorage.removeItem(logKey);}catch{}
  if(location.hash){try{history.replaceState(null,'',location.pathname+location.search);}catch{location.hash='';}}
- closeModal();render();window.scrollTo(0,0);
+ closeModal();reloadLocalDefaults();render();window.scrollTo(0,0);
 }
 function randDie(){
  const sides=R.diceSides(config),limit=Math.floor(256/sides)*sides,n=new Uint8Array(1);
@@ -1261,8 +1276,9 @@ function showSettings(){
  const profile=btn(t('Mein Spielerprofil'),()=>showProfileEditor(),'profile-settings');
  profile.setAttribute('aria-haspopup','dialog');
  const storage=el('a',t('Speicherverwaltung der Brettspiele'),'action');
- if(!OFFLINE)storage.href=languageLink('./?settings=storage');
- modal(t('Einstellungen'),profile,...(OFFLINE?[]:[storage]),el('hr'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
+ const presets=el('a',t('Vorgaben für lokale Spieler'),'action');
+ if(!OFFLINE){storage.href=languageLink('./?settings=storage');presets.href=localPlayers.settingsLink(globalThis.SchlagI18n.lang);presets.target='_blank';presets.rel='noopener';}
+ modal(t('Einstellungen'),profile,...(OFFLINE?[]:[presets,storage]),el('hr'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
  renderShakeControls();
 }
 $('settings').onclick=showSettings;
