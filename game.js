@@ -897,6 +897,7 @@ async function qr(raw,target,isProfile=false){
  svg('rect',{width:space,height:space,fill:'#fff'},box);
  const commands=[];matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v)commands.push('M'+(x+4)+' '+(y+4)+'h1v1h-1z');}));
  svg('path',{d:commands.join(''),fill:'#000'},box);
+ return matrix;
  }catch{target.replaceChildren(el('p',t('Dieser Code ist zu lang für QR. Kopiere stattdessen den Link oder Zugcode.')));}
  finally{delete target.dataset.loading;}
 }
@@ -1080,7 +1081,41 @@ function showSettings(){
  renderShakeControls();
 }
 $('settings').onclick=showSettings;
-$('share').onclick=()=>{const target=el('span');modal(t('Spiel teilen'),el('p',t('Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.')),btn(t('Link kopieren'),()=>copy(languageLink(canonical),target)),...(navigator.share?[btn(t('Teilen …'),()=>navigator.share({title:t('Schlag mich nicht'),url:languageLink(canonical)}).catch(()=>{}))]:[]),target);};
+function showGameShare(returning=false){
+ const url=languageLink(canonical),target=el('span'),actions=el('div',null,'actions');
+ target.setAttribute('role','status');
+ const showQr=btn(t('QR-Code anzeigen'),()=>showGameQr(url));
+ actions.append(btn(t('Link kopieren'),()=>copy(url,target)),showQr);
+ if(navigator.share)actions.append(btn(t('Teilen …'),()=>navigator.share({title:t('Schlag mich nicht'),url}).catch(()=>{})));
+ modal(t('Spiel teilen'),el('p',t('Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.')),actions,target);
+ $('modal').scrollTop=0;
+ if(returning)showQr.focus({preventScroll:true});
+}
+async function showGameQr(url){
+ const box=el('div',null,'qr'),actions=el('div',null,'actions'),back=btn(t('Zurück zu Teilen'),()=>showGameShare(true));
+ actions.append(back);
+ modal(t('Spiel-Link als QR-Code'),el('p',t('Scanne diesen Code mit der Handy-Kamera, um das Spiel zu öffnen. Er enthält keinen Spielstand.')),box,actions);
+ $('modal').scrollTop=0;
+ $('dialog').querySelector('.dialog-head button')?.focus({preventScroll:true});
+ const matrix=await qr(url,box);
+ if(!matrix||!box.isConnected||!$('dialog').open)return;
+ const scale=8,side=(matrix.length+8)*scale,canvas=el('canvas'),context=canvas.getContext('2d');
+ if(!context)return;
+ canvas.width=canvas.height=side;
+ context.fillStyle='#fff';context.fillRect(0,0,side,side);
+ context.fillStyle='#000';
+ matrix.forEach((row,y)=>row.forEach((filled,x)=>{if(filled)context.fillRect((x+4)*scale,(y+4)*scale,scale,scale);}));
+ const name='schlag-mich-nicht-qr.png',save=el('a',t('QR-Bild speichern'),'action');
+ save.href=canvas.toDataURL('image/png');save.download=name;
+ actions.insertBefore(save,back);
+ if(!navigator.share||!navigator.canShare)return;
+ canvas.toBlob(png=>{
+  if(!png||!box.isConnected||!$('dialog').open)return;
+  const file=new File([png],name,{type:'image/png'}),data={files:[file]};
+  if(navigator.canShare(data))actions.insertBefore(btn(t('QR-Bild teilen …'),()=>navigator.share(data).catch(()=>{})),back);
+ },'image/png');
+}
+$('share').onclick=()=>showGameShare();
 $('download').onclick=()=>{
  const link=el('a',t('Jetzt herunterladen'),'action primary');link.href='Schlag-mich-nicht.html';link.download='Schlag-mich-nicht.html';
  modal(t('Schlag mich nicht offline'),el('p',t('Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für Einladungslinks empfiehlt sich die Online-Seite; Kamera-Zugriff kann bei lokalen Dateien eingeschränkt sein.')),link);
