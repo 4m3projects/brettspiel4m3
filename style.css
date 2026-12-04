@@ -49,3 +49,11 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
  .dice-line .die-wrap{width:44px}
  .dice-readout{font-size:.77rem}
 }
+
+.roll-turn #status{font-size:.77rem;line-height:1.2;margin-top:3px}
+.move-controls{display:grid;gap:3px;flex:none;justify-items:end}
+.piece-buttons{display:grid;grid-template-columns:repeat(var(--piece-columns,4),44px);gap:3px}
+.piece-buttons button{width:44px;padding:0}
+.piece-buttons button[aria-pressed=true]{border-color:var(--solid);background:var(--tile);box-shadow:inset 0 0 0 1px var(--solid)}
+#confirm-move{padding:0 10px}
+@media(min-width:570px){.turn-line .move-controls{display:flex;align-items:center}}

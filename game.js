@@ -339,17 +339,36 @@ function render(){
  $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
  const options=currentOptions(), playable=!animating&&!pending&&localTurn()&&!p.cpu&&!finished;
+ // A single legal piece is a preview, never an action. Dice selection still determines distance.
+ if(playable&&options.length===1)selected=options[0].i;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- $('status').textContent=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished?t('{0} hat gewonnen!',playerName(p)):pending?t('Dein Zugcode ist bereit.'):!localTurn()?t('Warte auf {0}.',playerName(p)):p.cpu?t('{0} spielt …',playerName(p)):preview?t('Figur {0}: Tippe auf das markierte Feld.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Summe {0}: Wähle eine Figur.',R.selection(state,diceMask)):t('Mit dieser Summe geht kein Zug. Wähle andere Würfel.')):t('Wähle eine Figur für die {0}.',state.die)):local>=0?t('Du bist am Zug.'):t('{0} ist am Zug.',playerName(p));
+ const actionHint=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished?'':pending?t('Dein Zugcode ist bereit.'):!localTurn()?t('Warte auf den Zugcode.'):p.cpu?t('Computer spielt …'):preview?t('Figur {0}: Bitte Zug bestätigen.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Figur wählen'):t('Andere Würfel wählen.')):t('Figur wählen')):'';
+ const status=$('status');status.hidden=!actionHint;
+ if(status.textContent!==actionHint)status.textContent=actionHint;
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
  $('detail').textContent=state.last?.pass?t('{0} würfelt {1}: kein Zug möglich.',playerName(last),state.last.ds?.join(' · ')||state.last.d):state.last?.hit?t('{0} schlägt eine Figur.',playerName(last)):state.last?.remainder?t('Die übrigen Würfel passen zu keinem Zug.'):state.tries?t('Versuch {0} von 3.',state.tries+1):t(variants[config.rule])+(config.quick?' · '+t('Mit jeder Augenzahl raus'):'');
  $('roll').disabled=!playable||!!state.die;$('roll').hidden=!playable||!!state.die;
- $('moves').replaceChildren(...(playable?options:[]).map(m=>{const b=btn(t('Figur {0}',m.i+1),()=>selectPiece(m.i));b.setAttribute('aria-pressed',String(m===preview));return b;}));
+ const controls=$('moves');
+ controls.replaceChildren();
+ controls.hidden=!playable||(!options.length&&!preview);
+ if(playable&&options.length>1){
+  const choices=el('div',null,'piece-buttons');
+  choices.style.setProperty('--piece-columns',Math.min(4,options.length));
+  choices.setAttribute('role','group');choices.setAttribute('aria-label',t('Figur wählen'));
+  choices.append(...options.map(m=>{
+   const b=btn(String(m.i+1),()=>selectPiece(m.i));
+   b.setAttribute('aria-label',t('Figur {0}',m.i+1));
+   b.title=t('Figur {0}',m.i+1);
+   b.setAttribute('aria-pressed',String(m===preview));
+   return b;
+  }));
+  controls.append(choices);
+ }
  if(preview){
-  const to=preview.to>=length?t('Zielplatz {0}',preview.to-length+1):preview.to===0?t('Startfeld'):t('markiertes Feld');
-  const confirm=btn(t('Zug bestätigen'),()=>confirmSelection(preview),'primary');confirm.id='confirm-move';
-  $('moves').append(confirm,el('small',t('Figur {0}',preview.i+1)+' → '+to+(preview.hit?' · '+t('schlägt eine Figur'):'')));
+  const confirm=btn(t('Bestätigen'),()=>confirmSelection(preview),'primary');
+  confirm.id='confirm-move';confirm.setAttribute('aria-label',t('Zug bestätigen'));
+  controls.append(confirm);
  }
  board(playable?options:[],preview);
  $('exchange').hidden=local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
