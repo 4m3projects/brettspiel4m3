@@ -117,11 +117,13 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
  .bar:has(#exit-full:not([hidden])) #history .toolbar-symbol{display:block}
  .bar:has(#exit-full:not([hidden])) #history .toolbar-label{display:none}
 }
-@media(max-width:390px){
+@media(max-width:430px){
  .dice-line:has(.die-wrap:nth-child(4)) .shake-toggle{min-width:60px;padding-inline:3px}
  .dice-line:has(.die-wrap:nth-child(4)) .die-wrap{width:44px}
  .dice-line:has(.die-wrap:nth-child(4)) #dice-visual{gap:1px}
- .dice-line:has(.die-wrap:nth-child(4)) #roll{padding:0;width:44px;display:grid;place-items:center}
- .dice-line:has(.die-wrap:nth-child(4)) #roll .toolbar-symbol{display:block}
- .dice-line:has(.die-wrap:nth-child(4)) #roll .toolbar-label{display:none}
+ .dice-line:has(.die-wrap:nth-child(3)) .roll-button{padding:0;width:44px;display:grid;place-items:center}
+ .dice-line:has(.die-wrap:nth-child(3)) .roll-button .toolbar-symbol{display:block}
+ .dice-line:has(.die-wrap:nth-child(3)) .roll-button .toolbar-label{display:none}
 }
+
+.dice-action{display:grid;justify-items:stretch;min-width:44px}
