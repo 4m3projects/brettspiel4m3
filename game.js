@@ -367,7 +367,7 @@ function setupRelayEntry(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&relay)relaySchedule(0);});
 
 const localTurn=()=>local<0||(!active().cpu&&local===state.turn);
-const canRelayPlay=()=>!relay||(relayReady&&!relayPaused&&!relayBusy&&!relayRollPending&&!relayLeaving&&!relayDepartures.length);
+const canRelayPlay=()=>!relay||(relayReady&&!relayPaused&&!relayBusy&&!relayBackoff&&!relayRollPending&&!relayLeaving&&!relayDepartures.length);
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join('');
 function save(){
  if(relay){
