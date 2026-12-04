@@ -319,7 +319,7 @@ function render(){
  cancelPieceHold();clearTimeout(timer);
  const playing=!!state;
  $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('player-now').hidden=!playing;
- if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;syncMotion();return;}
+ if(!playing){resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
  $('player-now').replaceChildren(dot(p.color),document.createTextNode(finished?p.name+' gewinnt':p.name+' am Zug'));
  const turnLabel=finished?'Gewonnen':state.turn===local?'Du bist dran':'Am Zug';
@@ -357,20 +357,35 @@ function dot(color){const d=el('i',null,'dot');d.setAttribute('aria-hidden','tru
 const svgNS='http://www.w3.org/2000/svg';
 function svg(tag,attrs,target){const a=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))a.setAttribute(k,v);if(target)target.append(a);return a;}
 const defaultCamera=()=>({yaw:Math.PI/4,tilt:.60,zoom:1,x:0,y:0});
-let camera=defaultCamera(),lastBoardOptions=[],lastBoardPreview,iGesture,ignoreClickUntil=0;
+const viewCameras={2:defaultCamera(),3:defaultCamera()};
+let camera=viewCameras[2],lastBoardOptions=[],lastBoardPreview,iGesture,ignoreClickUntil=0;
+function resetCameras(){viewCameras[2]=defaultCamera();viewCameras[3]=defaultCamera();camera=viewCameras[view];}
+function resetCamera(){camera=viewCameras[view]=defaultCamera();refreshCamera();}
+const cameraLabel={
+ 2:{'rotate-left':['←','Brett nach links schieben'],'camera-up':['↑','Brett nach oben schieben'],'camera-down':['↓','Brett nach unten schieben'],'rotate-right':['→','Brett nach rechts schieben']},
+ 3:{'rotate-left':['↶','Brett nach links drehen'],'camera-up':['↑','Ansicht höher'],'camera-down':['↓','Ansicht tiefer'],'rotate-right':['↷','Brett nach rechts drehen']}
+};
+let cameraLabelView;
+function showCameraControls(){
+ if(cameraLabelView===view)return;
+ cameraLabelView=view;
+ for(const [id,[icon,label]] of Object.entries(cameraLabel[view])){
+  const button=$(id);button.textContent=icon;button.title=label;button.setAttribute('aria-label',label);
+ }
+}
 const fingers=new Map(),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function boardGeometry(){return globalThis.SchlagBoards.geometry(config);}
 function board(options,preview){
  const b=$('board'),three=view===3,shape=boardGeometry(),length=R.trackLength(config),gap=R.startGap(config);
  lastBoardOptions=options;lastBoardPreview=preview;
- $('camera-tools').hidden=!three;
+ camera=viewCameras[view];showCameraControls();
  $('zoom-level').textContent=Math.round(camera.zoom*100)+' %';
- $('board-wrap').classList.toggle('camera-active',three);
+ $('board-wrap').classList.add('camera-active');
  b.replaceChildren();b.classList.toggle('view3',three);b.classList.toggle('round-board',!shape.classic);b.setAttribute('viewBox',three?'0 0 550 415':'0 0 550 550');
  const c=Math.cos(camera.yaw),sin=Math.sin(camera.yaw),k=34*camera.zoom;
  const project=(x,y,h=0)=>three
   ?[275+camera.x+((x-5)*c-(y-5)*sin)*k,210+camera.y+((x-5)*sin+(y-5)*c)*k*camera.tilt-h*camera.zoom]
-  :[25+x*50,25+y*50-h];
+  :[275+camera.x+(x-5)*50*camera.zoom,275+camera.y+(y-5)*50*camera.zoom-h*camera.zoom];
  const tile=(x,y,r,attrs={},target=b)=>svg('polygon',{points:[[-r,-r],[r,-r],[r,r],[-r,r]].map(([dx,dy])=>project(x+dx,y+dy).join(',')).join(' '),...attrs},target);
  const ellipse=(x,y,r,attrs={},target=b)=>{
   const points=Array.from({length:18},(_,i)=>{const a=i*Math.PI/9;return project(x+r*Math.cos(a),y+r*Math.sin(a)).join(',');});
@@ -421,7 +436,7 @@ function board(options,preview){
   const marked=allowed&&preview?.i===i;
   const captured=preview?.hit?.[0]===p.seat&&preview?.hit?.[1]===i;
   const [sx,sy]=project(x,y),g=svg('g',{class:'piece'+(allowed?' allowed':'')+(marked?' piece-selected':'')+(captured?' capture-target':''),...(allowed?{tabindex:0,role:'button','data-piece':i,'aria-pressed':String(marked),'aria-label':'Figur '+(i+1)+' ziehen'}:captured?{'data-capture-target':'true'}:{'pointer-events':'none'})},b);
-  const z=(three?camera.zoom:1)*shape.tokenScale;
+  const z=camera.zoom*shape.tokenScale;
   if(three)svg('ellipse',{cx:sx,cy:sy,rx:14*z,ry:7*z,fill:'#0004'},g);
   svg('circle',{cx:sx,cy:sy-(three?8*z:0),r:three?12*z:17*z,fill:p.color,class:'token'},g);
   const t=svg('text',{x:sx,y:sy+(three?-3*z:7*z),'text-anchor':'middle',...(three||!shape.classic?{style:'font-size:'+((three?14:20)*z)+'px'}:{})},g);t.textContent=i+1;
@@ -436,19 +451,27 @@ function board(options,preview){
   dest.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();confirmSelection(preview);}};
  }
 }
-function refreshCamera(){if(state&&view===3)board(lastBoardOptions,lastBoardPreview);}
+function refreshCamera(){if(state)board(lastBoardOptions,lastBoardPreview);}
+function limitPan(){
+ const x=view===2?65+Math.max(0,camera.zoom-1)*275:225;
+ const y=view===2?x:185;
+ camera.x=clamp(camera.x,-x,x);camera.y=clamp(camera.y,-y,y);
+}
+function panCamera(x,y){
+ camera.x+=x;camera.y+=y;limitPan();
+}
 function zoomCamera(value,anchor){
  const next=clamp(value,.7,2.25),ratio=next/camera.zoom;
  if(anchor){
-  camera.x=clamp(anchor.x-(anchor.x-camera.x)*ratio,-225,225);
-  camera.y=clamp(anchor.y-(anchor.y-camera.y)*ratio,-185,185);
+  camera.x=anchor.x-(anchor.x-camera.x)*ratio;
+  camera.y=anchor.y-(anchor.y-camera.y)*ratio;
  }
- camera.zoom=next;refreshCamera();
+ camera.zoom=next;limitPan();refreshCamera();
 }
 function pointInBoard(p){
  const svgEl=$('board'),ctm=svgEl.getScreenCTM();
  if(!ctm)return {x:0,y:0};
- const q=new DOMPoint(p.x,p.y).matrixTransform(ctm.inverse());return {x:q.x-275,y:q.y-210};
+ const q=new DOMPoint(p.x,p.y).matrixTransform(ctm.inverse());return {x:q.x-275,y:q.y-(view===3?210:275)};
 }
 function restartGesture(){
  const pts=[...fingers.values()];
@@ -486,13 +509,13 @@ window.addEventListener('blur',cancelPieceHold);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPieceHold();});
 boardSurface.addEventListener('pointerdown',e=>{
  if(e.isPrimary&&!fingers.size)ignoreClickUntil=0;
- if(view!==3||(e.pointerType==='mouse'&&e.button!==0))return;
+ if(e.pointerType==='mouse'&&e.button!==0)return;
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(fingers.size>1){for(const id of fingers.keys())try{boardSurface.setPointerCapture(id);}catch{}}
  restartGesture();
 });
 boardSurface.addEventListener('pointermove',e=>{
- if(!fingers.has(e.pointerId)||!iGesture||view!==3)return;
+ if(!fingers.has(e.pointerId)||!iGesture)return;
  const previous=fingers.get(e.pointerId),current={x:e.clientX,y:e.clientY};
  fingers.set(e.pointerId,current);
  const g=iGesture;
@@ -500,7 +523,7 @@ boardSurface.addEventListener('pointermove',e=>{
   const [a,b]=fingers.values();
   if(!a||!b)return;
   const length=Math.hypot(a.x-b.x,a.y-b.y),centre=pointInBoard({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-  if(g.length>2){camera.x=clamp(camera.x+centre.x-g.centre.x,-225,225);camera.y=clamp(camera.y+centre.y-g.centre.y,-185,185);zoomCamera(camera.zoom*(length/g.length),centre);}
+  if(g.length>2){panCamera(centre.x-g.centre.x,centre.y-g.centre.y);zoomCamera(camera.zoom*(length/g.length),centre);}
   g.length=length;g.centre=centre;ignoreClickUntil=performance.now()+350;return;
  }
  if(!g.moved){
@@ -508,9 +531,9 @@ boardSurface.addEventListener('pointermove',e=>{
   g.moved=true;
   try{boardSurface.setPointerCapture(e.pointerId);}catch{}
  }
- if(e.shiftKey){
+ if(view===2||e.shiftKey){
   const old=pointInBoard(previous),next=pointInBoard(current);
-  camera.x=clamp(camera.x+next.x-old.x,-225,225);camera.y=clamp(camera.y+next.y-old.y,-185,185);
+  panCamera(next.x-old.x,next.y-old.y);
  }else{
   camera.yaw=(camera.yaw+(current.x-previous.x)*.012)%(2*Math.PI);
   camera.tilt=clamp(camera.tilt+(current.y-previous.y)*.005,.22,.93);
@@ -534,13 +557,26 @@ function repeatingButton(id,go){
   delay=setTimeout(()=>{repeated=true;go();interval=setInterval(go,95);},370);
  });
  for(const name of ['pointerup','pointercancel','lostpointercapture','blur'])b.addEventListener(name,stop);
+ window.addEventListener('blur',stop);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
  b.addEventListener('click',e=>{if(!repeated||e.detail===0)go();repeated=false;});
 }
 repeatingButton('zoom-in',()=>zoomCamera(camera.zoom*1.12));
 repeatingButton('zoom-out',()=>zoomCamera(camera.zoom/1.12));
-repeatingButton('rotate-left',()=>{camera.yaw-=Math.PI/12;refreshCamera();});
-repeatingButton('rotate-right',()=>{camera.yaw+=Math.PI/12;refreshCamera();});
-$('camera-home').onclick=()=>{camera=defaultCamera();refreshCamera();};
+function cameraDirection(x,y){
+ if(view===2)panCamera(x*23,y*23);
+ else{
+  camera.yaw+=x*Math.PI/12;
+  camera.tilt=clamp(camera.tilt-y*.08,.22,.93);
+ }
+ refreshCamera();
+}
+repeatingButton('rotate-left',()=>cameraDirection(-1,0));
+repeatingButton('rotate-right',()=>cameraDirection(1,0));
+repeatingButton('camera-up',()=>cameraDirection(0,-1));
+repeatingButton('camera-down',()=>cameraDirection(0,1));
+$('camera-home').onclick=resetCamera;
+$('zoom-level').onclick=()=>zoomCamera(1);
 function modal(title,...nodes){
  cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();syncMotion();
 }
@@ -695,14 +731,21 @@ $('download').onclick=()=>{
  modal('Schlag mich nicht offline',el('p','Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für Einladungslinks empfiehlt sich die Online-Seite; Kamera-Zugriff kann bei lokalen Dateien eingeschränkt sein.'),link);
 };
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{modal('Vollbild',el('p','Dieser Browser unterstützt hier kein Vollbild.'));}};
-document.addEventListener('fullscreenchange',()=>{$('full').setAttribute('aria-label',document.fullscreenElement?'Vollbild verlassen':'Vollbild');});
+$('exit-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
+document.addEventListener('fullscreenchange',()=>{
+ const full=!!document.fullscreenElement;
+ $('full').setAttribute('aria-label',full?'Vollbild beenden':'Vollbild');
+ $('full').title=full?'Vollbild beenden':'Vollbild';
+ $('exit-full').hidden=!full;
+});
 $('help').onclick=showHelp;$('end').onclick=()=>modal('Partie beenden?',el('p','Der Spielstand in diesem Tab wird verworfen.'),btn('Partie beenden',reset,'primary'),btn('Weiterspielen',closeModal));
 $('again').onclick=()=>{
  if(!state||state.winner===null||pending)return;
  if(local===0){config={...config,id:randomId()};state=R.initial(config);save();render();showInvites();}
  else if(local<0){state=R.initial(config);save();render();}
 };
-$('view2').onclick=()=>{view=2;fingers.clear();iGesture=null;save();render();};$('view3').onclick=()=>{view=3;save();render();};
+function setView(next){for(const id of fingers.keys())try{boardSurface.releasePointerCapture(id);}catch{} fingers.clear();iGesture=null;view=next;camera=viewCameras[view];save();render();}
+$('view2').onclick=()=>setView(2);$('view3').onclick=()=>setView(3);
 $('roll').onclick=()=>drop(rollAction());
 $('shake-toggle').onchange=()=>setShake($('shake-toggle').checked);
 renderShakeControls();
