@@ -277,7 +277,7 @@ async function syncRelay(){
   }
   const fresh=await r.client.poll();if(relay!==r)return;
   r.ready=fresh.ready===true;
-  if(r.ready&&dialog.open&&$('chess-online-invite-link'))dialog.close();
+  if(r.seat===1&&r.ready&&dialog.open&&$('chess-online-invite-link'))dialog.close();
   let s=r.client.getSession();
   if(r.ready&&r.seat===1&&!s.gameState?.configured&&s.gameState?.board){
    const b=s.gameState.board;

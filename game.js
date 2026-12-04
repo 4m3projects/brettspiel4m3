@@ -135,7 +135,10 @@ function relayDialog(label,action,options,ownProfile,sharesProfile,offerName=!!o
  a.href=en?'https://4m3projects.github.io/en/projects/games/game4m3-privacy/':'https://4m3projects.github.io/infos/projekte/spiele/datenschutz-game4m3/';
  a.target='_blank';a.rel='noopener noreferrer';
  const profileStatus=el('p',null,'profile-status');profileStatus.setAttribute('role','status');profileStatus.hidden=true;
+ const connection=el('p',null,'profile-status');connection.setAttribute('role','status');connection.hidden=true;
+ const dismiss=btn(t('Schließen'),closeModal);
  const proceed=btn(t(label),async()=>{
+  if(proceed.disabled)return;
   if(offerName){
    const next=cleanProfile(ownProfile);Object.assign(ownProfile,next);
    if(next.name||next.figure){
@@ -144,11 +147,16 @@ function relayDialog(label,action,options,ownProfile,sharesProfile,offerName=!!o
     adoptProfile(next);
    }
   }
-  proceed.disabled=true;closeModal();
+  const dialog=$('dialog'),blockClose=e=>e.preventDefault();
+  const controls=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
+  controls.forEach(e=>{e.disabled=true;});dialog.addEventListener('cancel',blockClose);
+  connection.hidden=false;connection.textContent=t('Verbindung wird hergestellt …');
   try{await action();}
   catch(error){
-   setupMessage=error.code==='game_full'?'Diese Online-Partie ist voll oder hat schon begonnen.':error.message==='room_already_open'?'Hier ist bereits eine andere Online-Partie gespeichert. Setze sie fort oder öffne diese Einladung in einem neuen Tab.':error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
-   $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
+   connection.textContent=t(error.code==='game_full'?'Diese Online-Partie ist voll oder hat schon begonnen.':error.message==='room_already_open'?'Hier ist bereits eine andere Online-Partie gespeichert. Setze sie fort oder öffne diese Einladung in einem neuen Tab.':error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.');
+  }finally{
+   dialog.removeEventListener('cancel',blockClose);
+   controls.forEach(e=>{e.disabled=false;});
   }
  },'primary');
  const nodes=[];
@@ -175,10 +183,10 @@ function relayDialog(label,action,options,ownProfile,sharesProfile,offerName=!!o
   }
   nodes.push(row,profileStatus);
  }
- modal(t('Game4M3 · Online-Partie'),...nodes,el('p',t(sharesProfile?'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Spielfigur werden verschlüsselt an die Mitspielenden übertragen. Teile die Einladung nur mit ihnen. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,el('div',null,'actions'));
- $('modal').lastElementChild.append(proceed,btn(t('Schließen'),closeModal));
+ modal(t('Game4M3 · Online-Partie'),...nodes,el('p',t(sharesProfile?'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Spielfigur werden verschlüsselt an die Mitspielenden übertragen. Teile die Einladung nur mit ihnen. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,connection,el('div',null,'actions'));
+ $('modal').lastElementChild.append(proceed,dismiss);
 }
-async function relayEnter(kind,hash=location.hash){
+async function relayEnter(kind,hash=location.hash,scanTransition=null){
  if(!relayEnabled||state)return;
  let kit,inv,opts;
  try{
@@ -194,10 +202,17 @@ async function relayEnter(kind,hash=location.hash){
    if(!opts)throw Error('invalid_invite');
   }
  }catch{
+  if(scanTransition&&(!scanTransition.isConnected||!$('dialog').open))return;
   setupMessage='Die Online-Einladung oder Spieleinstellung ist ungültig.';
-  closeModal();$('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;return;
+  if(kind==='join'){
+   modal(t('Online-Einladung'),el('p',t('Diese Online-Einladung konnte nicht geöffnet werden. Prüfe, ob beide Geräte die aktuelle Spielseite verwenden.')),
+    btn(t('QR-Einladung scannen'),()=>scanModal('invite')),btn(t('Schließen'),closeModal));
+  }else{
+   $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
+  }
+  return;
  }
- if(state)return;
+ if(state||(scanTransition&&(!scanTransition.isConnected||!$('dialog').open)))return;
  const ownProfile=kind==='resume'?null:readProfile();
  relayDialog(kind==='host'?'Online-Partie starten':kind==='join'?'Online-Einladung annehmen':'Online-Partie fortsetzen',async()=>{
   let session=kit.relay.getSession();
@@ -217,6 +232,7 @@ async function relayEnter(kind,hash=location.hash){
   if(/^#smrelay=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
   relay=kit.relay;relayRestore(session);$('setup-error').hidden=true;window.scrollTo(0,0);render();
   if(kind==='host'&&session.playerId===1)relayShowInvite();
+  else closeModal();
   relaySchedule(0);
  },opts,ownProfile,kind==='host'||!!inv?.roomKey||(kind==='resume'&&!!kit.relay.getSession()?.gameState?.roomKey));
 }
@@ -247,7 +263,7 @@ async function relayTick(){
    config=next;state=initial;
   }
   relayReady=r.ready;
-  if(relayReady&&$('dialog').open&&$('online-invite-link'))closeModal();
+  if(s.playerId===1&&relayReady&&$('dialog').open&&$('online-invite-link'))closeModal();
   for(const m of r.messages){
    if(m.data==='SML1'&&m.from>=2&&m.from<=config.players.length){
     const departures=[...new Set([...relayDepartures,m.from-1])];
@@ -1480,8 +1496,10 @@ function acceptQr(txt,kind){
    try{
     const url=new URL(txt.trim()),here=new URL(location.href),live=new URL(canonical);
     if([here,live].some(u=>u.origin===url.origin&&u.pathname===url.pathname)&&/^#smrelay=[A-Za-z0-9_-]{1,2048}$/.test(url.hash)){
-     stopScan();
-     relayEnter('join',url.hash);return true;
+     const transition=el('p',t('Online-Einladung wird gelesen …'));
+     transition.setAttribute('role','status');
+     modal(t('Online-Einladung'),transition);
+     relayEnter('join',url.hash,transition);return true;
     }
    }catch{}
   }
