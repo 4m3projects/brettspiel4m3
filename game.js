@@ -241,10 +241,14 @@ function syncMotion(){
 function renderShakeControls(){
  const available=supportsMotion(),checked=shakeEnabled||shakeBusy;
  const settingsToggle=$('shake-settings-toggle'),settingsNote=$('shake-settings-note');
- for(const checkbox of [$('shake-toggle'),settingsToggle])if(checkbox){checkbox.checked=checked;checkbox.disabled=!available||shakeBusy;}
+ if(settingsToggle){settingsToggle.checked=checked;settingsToggle.disabled=!available||shakeBusy;}
+ const button=$('shake-toggle');
+ button.setAttribute('aria-busy',String(shakeBusy));
+ button.setAttribute('aria-pressed',String(shakeEnabled));
+ $('shake-state').textContent=t(shakeEnabled?'An':'Aus');
  const message=t(shakeMessage)||(!available?t('Dieser Browser stellt keine Bewegungssensoren bereit.'):shakeBusy?t('Bewegungszugriff wird geprüft …'):'');
  $('shake-panel-note').textContent=message;
- $('shake-panel-note').hidden=!message;
+ $('shake-panel-note').hidden=!(shakeMessage||shakeBusy);
  if(settingsNote)settingsNote.textContent=message||(shakeEnabled?t('An. Gilt nur in diesem Tab bis zum Neuladen.'):t('Aus. Bewegungssensoren werden nur an deinem Würfelzug genutzt.'));
 }
 async function setShake(enabled){
@@ -254,7 +258,7 @@ async function setShake(enabled){
  if(!enabled){
   shakeEnabled=false;syncMotion();renderShakeControls();return;
  }
- if(!supportsMotion()){renderShakeControls();return;}
+ if(!supportsMotion()){shakeMessage='Dieser Browser stellt keine Bewegungssensoren bereit.';renderShakeControls();return;}
  shakeBusy=true;renderShakeControls();
  try{
   initAudio();
@@ -324,14 +328,13 @@ function markSent(){pending=null;save();render();if(auto&&!$('receive').hidden)s
 function render(){
  cancelPieceHold();clearTimeout(timer);
  const playing=!!state;
- $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('player-now').hidden=!playing;
+ $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('dice-tray').hidden=!playing;
  if(!playing){resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
- $('player-now').replaceChildren(dot(p.color),document.createTextNode(t(finished?'{0} gewinnt':'{0} am Zug',playerName(p))));
  const turnLabel=finished?t('Gewonnen'):state.turn===local?t('Du bist dran'):t('Am Zug');
  $('roll-turn').style.setProperty('--player',p.color);
  $('roll-turn-label').textContent=turnLabel;
- $('roll-turn-name').textContent=playerName(p);
+ $('roll-turn-name').textContent=$('roll-turn-name').title=playerName(p);
  $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?t('Du ·')+' ':'')+playerName(a,i)+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));return s;}));
  $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
@@ -756,7 +759,12 @@ $('again').onclick=()=>{
 function setView(next){for(const id of fingers.keys())try{boardSurface.releasePointerCapture(id);}catch{} fingers.clear();iGesture=null;view=next;camera=viewCameras[view];save();render();}
 $('view2').onclick=()=>setView(2);$('view3').onclick=()=>setView(3);
 $('roll').onclick=()=>drop(rollAction());
-$('shake-toggle').onchange=()=>setShake($('shake-toggle').checked);
+$('shake-toggle').onclick=()=>setShake(!shakeEnabled);
+const gameBottom=$('game-bottom');
+const reserveBottom=()=>document.documentElement.style.setProperty('--game-bottom-height',Math.ceil(gameBottom.getBoundingClientRect().height)+'px');
+const bottomObserver=new ResizeObserver(reserveBottom);
+bottomObserver.observe(gameBottom);
+reserveBottom();
 renderShakeControls();
 function exitNote(){
  $('exit-note').textContent=$('quick-exit').checked?t('Jeder einzelne Würfel kann eine Figur aufs Startfeld setzen.'):t('Standard: Zum Raussetzen brauchst du eine {0}.',$('dice-sides').value);
