@@ -2,6 +2,7 @@ const fs=require('node:fs');
 const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
 for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','game.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
+fs.cpSync('assets/figures',out+'/assets/figures',{recursive:true});
 const read=f=>fs.readFileSync(f,'utf8');
 const inline=src=>src.replace(/<\/script/gi,'<\\/script');
 const script=f=>'<script>'+inline(read(f))+'</script>';
