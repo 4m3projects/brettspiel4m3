@@ -10,7 +10,8 @@ permissions:
   contents: read
 concurrency:
   group: brettspiel4m3-pages-${{ github.ref }}
-  cancel-in-progress: false
+  # A scheduled check must not replace a waiting deployment from main.
+  queue: max
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -53,7 +54,7 @@ jobs:
           path: public
           name: pages-${{ github.run_id }}-${{ github.run_attempt }}
   deploy:
-    if: github.event_name != 'pull_request' && needs.build.outputs.publish == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.publish == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment:
