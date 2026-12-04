@@ -1,6 +1,7 @@
 {
   "title": "Don't Knock Me Out!",
   "topics": [
+    {"title": "Roll on the board", "text": "When it is your turn to roll, click or tap an open spot inside the board. On a computer, the cursor changes to a die only in those spots. Pieces, dragging and zooming do not roll the dice. The roll button is still available."},
     {"title": "Play on multiple devices without internet", "text": "Everyone opens their downloaded HTML file in a browser. The host chooses “On multiple devices” and shows each player their own invitation QR. The others choose “Scan QR invitation” inside their file. Then exchange move codes by QR or text. If your browser blocks camera access for local files, choose a QR image or paste the text code. No web link is needed."},
     {"title": "Save and resume games", "text": "Open Settings → Manage saved games in the board game collection. You can resume matches, download a backup file or restore matches from a file. Saves include dice and move history. Deleting a save requires confirmation. Ongoing and starred games are not automatically removed. The downloaded offline edition does not use the website’s saved games."},
     {"title": "Move code over the board", "text": "After your turn, “Your move code is ready” opens automatically as soon as the code can be passed on. Copy it or tap “Show QR code”. Confirm once you have shared it. Closing with × keeps the code available. Use “Show move code” next to the player name to reopen it. When automatic QR is on, the QR code appears straight away."},
