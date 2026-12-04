@@ -71,3 +71,53 @@ test('four-player simulations finish under every rule without illegal overlap',(
   assert.notEqual(s.winner,null);
  }
 });
+test('two dice can combine to bring out a piece; a multi-dice six is not a bonus roll',()=>{
+ const cfg={...c(),dice:2},base=R.initial();
+ const rolled=R.apply(cfg,base,{t:'w',ds:[2,4]});
+ assert.deepEqual(R.multiMoves(rolled,cfg).map(m=>m.mask),[3,3,3,3]);
+ const next=R.apply(cfg,rolled,{t:'p',i:0,mask:3});
+ assert.equal(next.pieces[0][0],0);assert.equal(next.die,0);assert.equal(next.turn,1);
+ assert.deepEqual(next.rolled,[2,4]);
+});
+test('multi-dice players may split a roll among different pieces without reusing a die',()=>{
+ const cfg={...c(),dice:2},base=R.initial();base.pieces[0]=[0,11,-1,-1];
+ const rolled=R.apply(cfg,base,{t:'w',ds:[2,4]});
+ const a=R.apply(cfg,rolled,{t:'p',i:0,mask:1});assert.equal(a.turn,0);assert.deepEqual(a.dice,[0,4]);
+ assert.equal(R.apply(cfg,a,{t:'p',i:1,mask:1}),null);
+ const b=R.apply(cfg,a,{t:'p',i:1,mask:2});assert.equal(b.turn,1);assert.deepEqual(b.pieces[0],[2,15,-1,-1]);
+});
+test('unused dice are passed when they cannot produce a legal move',()=>{
+ const cfg={...c('block'),dice:4},base=R.initial();
+ assert.equal(R.apply(cfg,base,{t:'w',ds:[1,1,1,1]}).turn,1);
+ base.pieces[0]=[40,41,42,-1];
+ const rolled=R.apply(cfg,base,{t:'w',ds:[1,1,1,6]});assert.equal(rolled.die,1);
+ const n=R.apply(cfg,rolled,{t:'p',i:3,mask:8});assert.equal(n.die,1);
+ assert.equal(R.apply(cfg,n,{t:'p',i:3,mask:7}).turn,1);
+});
+test('multi-dice code replay respects remaining dice and checks the full batch',()=>{
+ const cfg={...c('capture',3),dice:2};cfg.players[2]={seat:2,cpu:true,host:1};
+ const base=R.initial();base.turn=1;
+ const actions=[{t:'w',ds:[2,4]},{t:'p',i:0,mask:3},{t:'w',ds:[1,5]},{t:'p',i:0,mask:3}];
+ const end=R.read(cfg,base,R.code(cfg,base,actions));
+ assert.deepEqual(end,actions.reduce((s,a)=>R.apply(cfg,s,a),base));assert.equal(end.turn,0);
+ assert.equal(R.read(cfg,base,R.code(cfg,base,actions.slice(0,3))),null);
+ assert.equal(R.read({...cfg,dice:3},base,R.code(cfg,base,actions)),null);
+});
+test('alternative dice release on their highest face, including W2, W4 and W21',()=>{
+ for(const sides of [2,4,8,21]){
+  const cfg={...c(),sides},s=R.initial();
+  assert.equal(R.apply(cfg,s,r(sides+1)),null);
+  assert.equal(R.apply(cfg,s,r(sides-1)).die,0);
+  const a=[r(sides),m(0)];const n=R.read(cfg,s,R.code(cfg,s,a));
+  assert.equal(n.pieces[0][0],0);assert.equal(n.turn,0);
+  assert.equal(R.read({...cfg,sides:6},s,R.code(cfg,s,a)),null);
+ }
+});
+test('high-faced multi-dice values survive compact codes and cannot be reused',()=>{
+ const cfg={...c(),sides:21,dice:4},s=R.initial();
+ const a=[{t:'w',ds:[14,7,10,12]},{t:'p',i:0,mask:3},{t:'p',i:0,mask:4},{t:'p',i:0,mask:8}];
+ const n=R.read(cfg,s,R.code(cfg,s,a));
+ assert.deepEqual(n.rolled,[14,7,10,12]);assert.equal(n.turn,1);assert.equal(n.pieces[0][0],22);
+ const bad=[...a.slice(0,2),{t:'p',i:0,mask:1}];
+ assert.equal(R.read(cfg,s,R.code(cfg,s,bad)),null);
+});
