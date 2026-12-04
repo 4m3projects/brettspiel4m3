@@ -19,8 +19,16 @@
 .chess-square[aria-selected=true]{box-shadow:inset 0 0 0 2px var(--solid);background:color-mix(in srgb,var(--solid) 25%,var(--card));border-color:var(--solid)}
 .chess-square.last:not([aria-selected=true]){box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--solid) 53%,transparent)}
 .chess-square.target::after{content:'';position:absolute;inset:37%;background:var(--solid);border:1px solid var(--path);border-radius:50%;pointer-events:none}
-.chess-square.capture::after{inset:5%;background:transparent;border:2px solid var(--solid);box-shadow:0 0 1px 1px var(--path)}
 .chess-square.chess-target-selected::after{inset:8%;background:transparent;border:2px solid var(--solid);box-shadow:0 0 1px 1px var(--path)}
+/* A capture is a warm frame, not the solid dot used for a quiet move. */
+.chess-viewport{--chess-capture-outline:#8c2c14;--chess-capture-fill:#a33716;--chess-capture-ink:#fff5df}
+.chess-square:is(.capture,.capture-victim)::after{content:'';position:absolute;inset:3px;background:transparent;border:2px solid var(--chess-capture-outline);border-radius:4px;box-shadow:0 0 0 1px var(--chess-capture-ink),inset 0 0 0 1px var(--chess-capture-ink);pointer-events:none}
+.chess-square.capture-victim:not(.capture)::after{border-style:dashed}
+.chess-square[data-piece]:is(.capture,.capture-victim)::before{content:'';position:absolute;inset:1px 1px auto auto;z-index:1;width:clamp(10px,2.4cqw,14px);aspect-ratio:1;border:1px solid var(--chess-capture-ink);border-radius:50%;box-sizing:border-box;pointer-events:none;background-color:var(--chess-capture-fill);background-image:linear-gradient(45deg,transparent 42%,var(--chess-capture-ink) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--chess-capture-ink) 42% 58%,transparent 58%);background-size:62% 62%;background-position:center;background-repeat:no-repeat}
+@media(forced-colors:active){
+ .chess-viewport{--chess-capture-outline:Highlight;--chess-capture-fill:Highlight;--chess-capture-ink:HighlightText}
+ .chess-square[data-piece]:is(.capture,.capture-victim)::before{forced-color-adjust:none}
+}
 .chess-square:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;z-index:1}
 .chess-piece{color:#17293e;font:clamp(22px,8cqw,58px)/1 'DejaVu Sans','Segoe UI Symbol',sans-serif;pointer-events:none;filter:drop-shadow(0 1px 1px #eff4ff)}
 .chess-piece.white{color:#f8fbff;filter:drop-shadow(0 1px 1px #17293e);-webkit-text-stroke:.6px #17293e}

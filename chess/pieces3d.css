@@ -5,3 +5,5 @@
 .chess-perspective.chess-model-active .chess-piece{visibility:hidden}
 /* Keep the near corners in view at the default perspective. */
 .chess-viewport.chess-perspective{padding-inline:clamp(21px,7%,42px)}
+/* The same badge is projected above the standing model, not buried under it. */
+.chess-perspective.chess-model-active .chess-square[data-piece]:is(.capture,.capture-victim)::before{display:none}
