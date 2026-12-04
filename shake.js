@@ -1,45 +1,48 @@
-/* A deliberate outward pulse and one reverse pulse make one shake. Samples stay local. */
+/* Detect an outward impulse and a return on a shared axis. Samples stay local. */
 (function(root){
 'use strict';
-const vector=a=>a&&[a.x,a.y,a.z].every(Number.isFinite)?[a.x,a.y,a.z]:null;
-const minGap=35,maxGap=650,cooldown=500;
+const axes=['x','y','z'];
+const vector=a=>a&&axes.some(k=>Number.isFinite(a[k]))?axes.map(k=>Number.isFinite(a[k])?a[k]:0):null;
+const minGap=35,maxGap=780,cooldown=420;
 function create(onMotion=()=>{}){
- let gravity=null,peak=null,nextGesture=0,lastTime=-Infinity,source=null;
+ let gravity=null,nextGesture=0,lastTime=-Infinity,lastLinear=-Infinity;
+ const peaks=[Array(6).fill(null),Array(6).fill(null)];
  return {
-  reset(){gravity=peak=source=null;lastTime=-Infinity;},
+  reset(){gravity=null;lastTime=lastLinear=-Infinity;for(const bank of peaks)bank.fill(null);},
   sample(event,t){
    if(!Number.isFinite(t)||t<lastTime)return false;
    let a=vector(event.acceleration);
-   const g=a?null:vector(event.accelerationIncludingGravity);
+   const g=vector(event.accelerationIncludingGravity),dt=t-lastTime;
    if(!a&&!g)return false;
-   const kind=g?'gravity':'linear';
-   if(kind!==source||t-lastTime>maxGap){
-    peak=gravity=null;source=kind;
-   }
-   const dt=t-lastTime;
+   if(dt>maxGap){for(const bank of peaks)bank.fill(null);gravity=null;}
    lastTime=t;
+   let fallback=null;
    if(g){
-    if(!gravity){gravity=g;return false;}
-    a=g.map((v,i)=>v-gravity[i]);
-    // Use elapsed time so the gravity filter behaves similarly at different sensor rates.
-    const blend=1-Math.exp(-Math.min(dt,100)/125);
-    gravity=gravity.map((v,i)=>v+blend*a[i]);
+    if(gravity){
+     fallback=g.map((v,i)=>v-gravity[i]);
+     const blend=1-Math.exp(-Math.min(dt,100)/125);
+     gravity=gravity.map((v,i)=>v+blend*fallback[i]);
+    }else gravity=g;
    }
+   if(a&&Math.hypot(...a)>=.8)lastLinear=t;
+   // Some devices provide all-zero linear values but a live gravity-inclusive stream.
+   const useFallback=!a||!!fallback&&t-lastLinear>180;
+   if(useFallback)a=fallback;
+   if(!a)return false;
    const mag=Math.hypot(...a);
-   if(mag>=(g?3.8:3))onMotion();
+   if(mag>=(useFallback?3.8:3))onMotion(mag,useFallback);
    if(t<nextGesture)return false;
-   if(peak&&t-peak.t>maxGap)peak=null;
-   const start=g?7.2:6,reverse=g?5.8:4.5;
-   if(peak&&mag>=reverse){
-    const alignment=a.reduce((sum,v,i)=>sum+v*peak.a[i],0)/(mag*peak.mag);
-    if(alignment<=-.63){
-     if(t-peak.t<minGap)return false;
-     nextGesture=t+cooldown;peak=null;return true;
+   const bank=peaks[+useFallback],start=useFallback?5.8:4.7,reverse=useFallback?4.1:3.2;
+   for(let axis=0;axis<3;axis++){
+    const abs=Math.abs(a[axis]),side=axis*2+Number(a[axis]>0);
+    if(mag<reverse||abs<reverse*.78||abs<mag*.48)continue;
+    const opposite=bank[side^1];
+    if(opposite!==null&&t-opposite>=minGap&&t-opposite<=maxGap){
+     nextGesture=t+cooldown;for(const b of peaks)b.fill(null);return true;
     }
-    // A longer pulse may have a clearer direction, but must not extend the gesture window.
-    if(alignment>.55&&mag>peak.mag){peak={t:peak.t,a,mag};}
-   }else if(!peak&&mag>=start){
-    peak={t,a,mag};
+    // A very fast rebound isn't a return, and must not arm a second gesture.
+    if(opposite!==null&&t-opposite<minGap)continue;
+    if(mag>=start&&abs>=start*.78&&(bank[side]===null||t-bank[side]>maxGap))bank[side]=t;
    }
    return false;
   }

@@ -1,6 +1,7 @@
 ;(() => {
  'use strict';
  const en={
+  "Erkannt. Jetzt kurz ruhig halten.": "Shake detected. Hold still for a moment.",
   "Zurück zum Profil": "Back to profile",
   "Lieblingsfigur wählen": "Choose favorite figure",
   "Profil scannen": "Scan profile",
