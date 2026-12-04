@@ -29,6 +29,7 @@
   "Die Runde ist noch nicht voll. Sag der Spielleitung Bescheid, wenn du jetzt gehst.": "Not all players have joined. Let the host know if you leave now.",
   "Wartelobby verlassen?": "Leave the waiting room?",
   "Trotzdem verlassen": "Leave anyway",
+  "Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.": "Optional. Your name and piece are saved for this match and in your player profile.",
   "Game4M3 · Online-Partie": "Game4M3 · Online match",
   "Datenschutzhinweis zu Game4M3": "Game4M3 privacy notice",
   "Online-Partie starten": "Start online match",
