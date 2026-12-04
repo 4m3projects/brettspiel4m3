@@ -162,6 +162,77 @@ function animateRoll(faces,complete){
  }
  spin();
 }
+let shakeEnabled=false,shakeListening=false,shakeDetector=null,shakeModule,shakeRequest=0;
+let shakeNoDataTimer,shakeNoData=false;
+const supportsMotion=()=>isSecureContext&&'DeviceMotionEvent' in window;
+function loadShake(){
+ if(globalThis.SchlagShake)return Promise.resolve(globalThis.SchlagShake);
+ if(!shakeModule)shakeModule=new Promise((resolve,reject)=>{
+  const script=el('script');script.src='shake.js';
+  script.onload=()=>globalThis.SchlagShake?resolve(globalThis.SchlagShake):reject(Error());
+  script.onerror=()=>{script.remove();reject(Error());};
+  document.head.append(script);
+ }).catch(error=>{shakeModule=null;throw error;});
+ return shakeModule;
+}
+function shakeReady(){
+ return shakeEnabled&&!!shakeDetector&&!document.hidden&&!$('dialog').open&&canChooseMove()&&!state.die;
+}
+function eventHasAxes(e){
+ return [e.acceleration,e.accelerationIncludingGravity].some(x=>x&&[x.x,x.y,x.z].every(Number.isFinite));
+}
+function motionRoll(e){
+ if(!shakeReady())return;
+ if(eventHasAxes(e)){
+  clearTimeout(shakeNoDataTimer);
+  if(shakeNoData){shakeNoData=false;updateShakeHint();}
+ }
+ if(fingers.size){shakeDetector.reset();return;}
+ if(shakeDetector.sample(e,performance.now()))drop(rollAction());
+}
+function updateShakeHint(){
+ const note=$('shake-hint');
+ note.hidden=!shakeReady();
+ note.textContent=shakeNoData?'Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.':'Zum Würfeln kurz schütteln oder den Knopf antippen.';
+}
+function syncMotion(){
+ const ready=shakeReady();updateShakeHint();
+ if(shakeListening===ready)return;
+ shakeListening=ready;
+ clearTimeout(shakeNoDataTimer);
+ shakeDetector?.reset();
+ if(ready){
+  window.addEventListener('devicemotion',motionRoll,{passive:true});
+  shakeNoDataTimer=setTimeout(()=>{if(shakeReady()){shakeNoData=true;updateShakeHint();}},3500);
+ }else{
+  window.removeEventListener('devicemotion',motionRoll);
+  shakeNoData=false;
+ }
+}
+async function setShake(enabled,checkbox,hint){
+ const request=++shakeRequest;
+ if(!enabled){
+  shakeEnabled=false;syncMotion();hint.textContent='Aus. Der Würfelknopf bleibt nutzbar.';return;
+ }
+ if(!supportsMotion()){checkbox.checked=false;hint.textContent='Dieser Browser stellt keine Bewegungssensoren bereit.';return;}
+ checkbox.disabled=true;
+ try{
+  initAudio();
+  const D=window.DeviceMotionEvent;
+  if(typeof D.requestPermission==='function'){
+   const permission=await D.requestPermission();
+   if(permission!=='granted'){checkbox.checked=false;hint.textContent='Bewegungszugriff nicht erlaubt. Du kannst weiter mit dem Knopf würfeln.';return;}
+  }
+  const motion=await loadShake();
+  if(request!==shakeRequest)return;
+  shakeDetector??=motion.create();shakeEnabled=true;
+  hint.textContent='An. Gilt nur in diesem Tab bis zum Neuladen.';
+  syncMotion();
+ }catch{
+  checkbox.checked=false;
+  hint.textContent='Schütteln ist gerade nicht verfügbar. Du kannst weiter mit dem Knopf würfeln.';
+ }finally{checkbox.disabled=false;}
+}
 function rollAction(){return multi()?{t:'w',ds:Array.from({length:config.dice},randDie)}:{t:'r',d:randDie()};}
 function face(value){
  const d=el('span',null,'die-face');d.setAttribute('aria-hidden','true');
@@ -211,7 +282,7 @@ function render(){
  cancelPieceHold();clearTimeout(timer);
  const playing=!!state;
  $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('player-now').hidden=!playing;
- if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;return;}
+ if(!playing){camera=defaultCamera();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null;
  $('player-now').replaceChildren(dot(p.color),document.createTextNode(finished?p.name+' gewinnt':p.name+' am Zug'));
  $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?'Du · ':'')+a.name+': '+state.pieces[a.seat].filter(x=>x>=40).length+'/4'));return s;}));
@@ -234,6 +305,7 @@ function render(){
  $('exchange').hidden=local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
  $('out').textContent=pending||'';$('receive').hidden=local<0||animating||!!pending||localTurn()||finished||(p.cpu&&p.host===local);
  $('message').textContent=lastError;
+ syncMotion();
  if(p.cpu&&!animating&&!pending&&!finished&&(local<0||p.host===local))timer=setTimeout(()=>{
   const m=state.die?R.cpu(config,state):null;
   if(!state.die)act(rollAction(),true);
@@ -409,12 +481,12 @@ repeatingButton('rotate-left',()=>{camera.yaw-=Math.PI/12;refreshCamera();});
 repeatingButton('rotate-right',()=>{camera.yaw+=Math.PI/12;refreshCamera();});
 $('camera-home').onclick=()=>{camera=defaultCamera();refreshCamera();};
 function modal(title,...nodes){
- cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();
+ cancelPieceHold();stopScan();$('modal-title').textContent=title;$('modal').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();syncMotion();
 }
 function closeModal(){stopScan();if($('dialog').open)$('dialog').close();}
 function stopScan(){scanNonce++;cancelAnimationFrame(frame);if(stream){for(const track of stream.getTracks())track.stop();stream=null;}}
-$('dialog').addEventListener('close',stopScan);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScan();});
+$('dialog').addEventListener('close',()=>{stopScan();syncMotion();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopScan();syncMotion();});
 let qrWriterPromise;
 function qrWriter(){
  if(globalThis.VierQr)return Promise.resolve(globalThis.VierQr);
@@ -550,7 +622,13 @@ $('settings').onclick=()=>{
  const remember=()=>{try{localStorage.setItem('4m3-schlag-sound',JSON.stringify({sound,volume}));}catch{}};
  on.onchange=()=>{sound=on.checked;remember();if(sound){initAudio();}};
  slider.oninput=()=>{volume=+slider.value/100;remember();};
- modal('Einstellungen',el('p','Darstellung'),s,el('hr'),soundLabel,el('br'),volLabel);
+ const shakeLabel=el('label','Zum Würfeln schütteln '),toggle=el('input');toggle.type='checkbox';toggle.checked=shakeEnabled;
+ const hint=el('small',shakeEnabled?'An. Gilt nur in diesem Tab bis zum Neuladen.':'Aus. Die Bewegungssensoren werden nur an deinem Würfelzug genutzt.');
+ toggle.disabled=!supportsMotion();
+ if(toggle.disabled)hint.textContent='Dieser Browser stellt keine Bewegungssensoren bereit.';
+ hint.id='shake-settings-note';hint.setAttribute('role','status');toggle.setAttribute('aria-describedby',hint.id);
+ shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked,toggle,hint);
+ modal('Einstellungen',el('p','Darstellung'),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
 };
 $('share').onclick=()=>{const target=el('span');modal('Spiel teilen',el('p','Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.'),btn('Link kopieren',()=>copy(canonical,target)),...(navigator.share?[btn('Teilen …',()=>navigator.share({title:'Schlag mich nicht',url:canonical}).catch(()=>{}))]:[]),target);};
 $('download').onclick=()=>{

@@ -1,7 +1,7 @@
 const fs=require('node:fs');
 const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
-for(const f of ['index.html','style.css','rules.js','qr-code.js','qr-reader.js','game.js','docs/help/topics.json'])fs.copyFileSync(f,out+'/'+f);
+for(const f of ['index.html','style.css','rules.js','shake.js','qr-code.js','qr-reader.js','game.js','docs/help/topics.json'])fs.copyFileSync(f,out+'/'+f);
 const read=f=>fs.readFileSync(f,'utf8');
 const inline=src=>src.replace(/<\/script/gi,'<\\/script');
 const script=f=>'<script>'+inline(read(f))+'</script>';
@@ -14,7 +14,7 @@ if(/<script src=|rel="stylesheet"/.test(live))throw Error('Externe Abhängigkeit
 fs.writeFileSync(out+'/schlag-mich-nicht.html',live);
 const offline=withStyles
   .replace('<html lang="de">','<html lang="de" data-offline>')
-  .replace(setupScripts,()=>['rules.js','qr-code.js','qr-reader.js','game.js'].map(script).join(''))
+  .replace(setupScripts,()=>['rules.js','shake.js','qr-code.js','qr-reader.js','game.js'].map(script).join(''))
   .replace('</head>',()=>'<script type="application/json" id="embedded-help">'+read('docs/help/topics.json').replace(/</g,'\\u003c')+'</script></head>');
 if(/<script src=|rel="stylesheet"/.test(offline))throw Error('Externe Abhängigkeit im Offline-Build');
 fs.writeFileSync(out+'/Schlag-mich-nicht.html',offline);
