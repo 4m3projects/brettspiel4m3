@@ -200,7 +200,7 @@ async function launchRelay(seat,fresh=null){
   $('chess-setup-status').hidden=false;
   relayRender();
  }
- if(fresh&&seat===1)sharing(ort('Einladungslink für die andere Person'),relayLink(session),true);
+ if(fresh&&seat===1)sharing(ort('Einladungslink für die andere Person'),relayLink(session),true,true);
  syncRelay();
 }
 function relayStatus(){
@@ -277,6 +277,7 @@ async function syncRelay(){
   }
   const fresh=await r.client.poll();if(relay!==r)return;
   r.ready=fresh.ready===true;
+  if(r.ready&&dialog.open&&$('chess-online-invite-link'))dialog.close();
   let s=r.client.getSession();
   if(r.ready&&r.seat===1&&!s.gameState?.configured&&s.gameState?.board){
    const b=s.gameState.board;
@@ -1006,8 +1007,9 @@ function qrSvg(value){
  const paths=bits.flatMap((row,y)=>Array.from(row,(v,x)=>v?'M'+x+' '+y+'h1v1h-1z':'')).join('');
  const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths);svg.append(p);return svg;
 }
-function sharing(title,value,showInitially=false){
+function sharing(title,value,showInitially=false,closeOnJoin=false){
  const box=el('textarea',null,'chess-code-text'),state=el('p'),qr=el('div');
+ if(closeOnJoin)box.id='chess-online-invite-link';
  box.readOnly=true;box.value=value;box.setAttribute('aria-label',title);state.setAttribute('role','status');
  const show=btn(t('QR anzeigen'),()=>{
   try{qr.replaceChildren(qrSvg(value));show.hidden=true;}catch{state.textContent=t('Dieser Text ist zu lang für einen QR-Code.');}
@@ -1075,7 +1077,7 @@ function showPlayer(c){
 $('chess-active-info').onclick=()=>showPlayer(chess.turn());
 $('chess-reopen').onclick=showPending;
 $('chess-invite').onclick=()=>{
- if(game.mode==='server'){const s=relay?.client.getSession();if(s?.joinKey)sharing(ort('Einladungslink für die andere Person'),relayLink(s),true);}
+ if(game.mode==='server'){const s=relay?.client.getSession();if(s?.joinKey)sharing(ort('Einladungslink für die andere Person'),relayLink(s),true,true);}
  else showInvite();
 };
 function accept(raw){
