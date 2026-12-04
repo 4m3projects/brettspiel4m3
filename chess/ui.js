@@ -541,6 +541,27 @@ function pieceGlyph(p){
  if(styles.value!=='letters')return pieces[p];
  return (I.lang==='de'?{...letters,q:'D',b:'L',n:'S',r:'T',p:'B'}:letters)[p];
 }
+// Fixed vector artwork: mobile dark mode and fallback glyph fonts must not determine a side's paint.
+const silhouettes={
+ p:'M14 13a4 4 0 1 1 4 4c.5 3 2 6 4 8l2 1v3H8v-3l2-1c2-2 3.5-5 4-8a4 4 0 0 1 0-4z',
+ r:'M8 5h4v4h2V5h4v4h2V5h4v8l-3 3v7l3 3v3H8v-3l3-3v-7l-3-3z',
+ n:'M8 29v-4h3c0-6 3-9 5-12l-6 3-4-2 4-6 5-2 2-3 1 4c6 0 8 5 8 11v7h-3l2 1v3z',
+ b:'M16 3c3 2 7 6 7 10 0 3-2 5-5 6l3 5 4 2v3H7v-3l4-2 3-5c-3-1-5-3-5-6 0-4 4-8 7-10z',
+ q:'M5 8l6 5 1-8 4 7 4-7 1 8 6-5-4 14H9z M9 22h14v2l2 2v3H7v-3l2-2z',
+ k:'M15 2h2v3h3v2h-3v3c4-3 9-1 9 3 0 3-3 6-5 8v3l4 2v3H7v-3l4-2v-3c-2-2-5-5-5-8 0-4 5-6 9-3V7h-3V5h3z'
+};
+const pieceImages=new Map();
+function boardPiece(type,side){
+ if(styles.value==='letters')return el('span',pieceGlyph(type),'chess-piece'+(side==='w'?' white':''));
+ const key=side+type;
+ if(!pieceImages.has(key)){
+  const fill=side==='w'?'#fffcf0':'#182437', stroke=side==='w'?'#182437':'#f1f5fb';
+  const details=type==='b'?'M15 13l4-5':type==='n'?'M13 10h.3':(['k','q','r'].includes(type)?'M11 23h10':'');
+  pieceImages.set(key,'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="'+silhouettes[type]+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.45" stroke-linejoin="round"/><path d="'+details+'" fill="none" stroke="'+stroke+'" stroke-width="1.5" stroke-linecap="round"/></svg>'));
+ }
+ const image=el('img',null,'chess-piece chess-piece-art');
+ image.alt='';image.draggable=false;image.src=pieceImages.get(key);return image;
+}
 function pieceIcon(type,c){
  const icon=el('span',pieceGlyph(type),'chess-mini-piece'+(c==='w'?' is-white':''));
  icon.setAttribute('aria-hidden','true');return icon;
@@ -664,7 +685,7 @@ function renderBoard(focus=false){
    b.dataset.square=s;b.toggleAttribute('data-legal-destination',legal.has(s));b.setAttribute('role','gridcell');b.setAttribute('aria-selected',String(s===selected));
    b.setAttribute('aria-label',s+(p?' · '+color(p.color)+' · '+t(pieceNames[p.type]):'')+(destination?' · '+t(destination.captured?'Schlagziel':'Mögliches Zielfeld'):victim?' · '+t('En passant schlagbar'):'')+(proposal?' · '+t(proposal==='coach-from'?'Vorschlag: Startfeld':'Vorschlag: Zielfeld'):''));
    b.tabIndex=s===squareFocus?0:-1;
-   if(p){b.dataset.piece=p.type;b.dataset.color=p.color;const glyph=el('span',pieceGlyph(p.type),'chess-piece'+(p.color==='w'?' white':''));glyph.setAttribute('aria-hidden','true');b.append(glyph);}
+   if(p){b.dataset.piece=p.type;b.dataset.color=p.color;const glyph=boardPiece(p.type,p.color);glyph.setAttribute('aria-hidden','true');b.append(glyph);}
    if(y===7||x===0){const coord=el('small',(x===0?rank[y]:'')+(y===7?all[x]:''),'chess-coord');coord.setAttribute('aria-hidden','true');b.append(coord);}
    b.onkeydown=e=>{
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
