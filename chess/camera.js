@@ -91,6 +91,49 @@ for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e
  if(!pointers.size)previous=null;
 });
 view.addEventListener('click',e=>{if(e.detail!==0&&performance.now()<suppressGestureUntil){e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+// A single set of controls: put it beside the board on a wide screen and
+// restore its original positions for the usual narrow-screen layout.
+if(typeof window.matchMedia==='function'&&typeof MutationObserver==='function'){
+ const desktop=window.matchMedia('(min-width:930px) and (min-height:480px)');
+ const play=$('chess-play'),top=$('top'),bottom=$('game-bottom'),tray=$('chess-tray');
+ const rail=document.createElement('div');
+ rail.className='chess-desktop-rail';
+ const controls=[play.querySelector('.game-head'),$('chess-players'),$('camera-tools'),$('chess-remote'),
+  $('chess-online-status'),$('chess-game-status')];
+ const original=new Map([...controls,tray].map(node=>{
+  const position=document.createComment('chess play control');
+  node.before(position);return [node,position];
+ }));
+ let desktopOn=false;
+ function resizeDesktopRail(){
+  if(!desktopOn)return;
+  const root=document.documentElement;
+  root.style.setProperty('--chess-top-height',Math.ceil(top.getBoundingClientRect().height)+'px');
+  root.style.setProperty('--game-bottom-height',Math.ceil(bottom.getBoundingClientRect().height)+'px');
+ }
+ function placeControls(){
+  const next=desktop.matches&&!play.hidden;
+  if(next===desktopOn){resizeDesktopRail();return;}
+  const focus=document.activeElement;
+  desktopOn=next;
+  if(next){
+   rail.append(...controls);play.prepend(rail);play.append(tray);
+  }else{
+   for(const [node,position] of original)position.after(node);
+   rail.remove();
+  }
+  document.body.classList.toggle('chess-desktop-play',next);
+  resizeDesktopRail();paint();
+  if(focus?.isConnected&&document.activeElement!==focus)focus.focus({preventScroll:true});
+ }
+ desktop.addEventListener('change',placeControls);
+ new MutationObserver(placeControls).observe(play,{attributes:true,attributeFilter:['hidden']});
+ if(typeof ResizeObserver==='function'){
+  const observer=new ResizeObserver(resizeDesktopRail);
+  observer.observe(top);observer.observe(bottom);
+ }else window.addEventListener('resize',resizeDesktopRail);
+ placeControls();
+}
 globalThis.ChessView={home,paint};
 paint();
 })();
