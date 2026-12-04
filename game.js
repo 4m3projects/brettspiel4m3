@@ -36,6 +36,7 @@ const saveDb=globalThis.FourM3Saves, saveAdapter=globalThis.SchlagSave;
 let setupMessage='';
 let archiveId=null,archiveNotice=false;
 let journal=[],historyRefresh=null,lastShownTurnCode=null;
+let boardDice=null,relayBoardDice=false,boardDicePickup=null;
 let selected=null,diceMask=0,rollingFaces=null,animating=false,visual=null,generation=0,audio,sound=true,volume=.55;
 const enc=v=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const dec=v=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
@@ -106,7 +107,7 @@ function relayKit(){
  return relayLoading;
 }
 function onlineProfile(i){return relay?(i===local?relayProfile:relayProfiles[i]):null;}
-function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions,ownProfile:relayProfile,roomKey:relayRoomKey,profiles:relayProfiles,profileSent:relayProfileSent,liveDice:relayLiveDice,lastDice:relayDice,leaving:relayLeaving,departures:relayDepartures};}
+function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions,ownProfile:relayProfile,roomKey:relayRoomKey,profiles:relayProfiles,profileSent:relayProfileSent,liveDice:relayLiveDice,lastDice:relayDice,boardDice,boardDiceEnabled:relayBoardDice,boardDicePickup,leaving:relayLeaving,departures:relayDepartures};}
 function profilesPending(){return !!relayRoomKey&&(!relayProfileSent||config.players.some((_,i)=>i!==local&&!Object.hasOwn(relayProfiles,i)));}
 function relayConfig(o,id,names=[]){
  const seats=o.board==='classic'&&o.count===2?[0,2]:Array.from({length:o.count},(_,i)=>i);
@@ -124,7 +125,8 @@ function relayRestore(s){
  relayProfiles=Object.fromEntries(Object.entries(snap.profiles||{}).filter(([i])=>/^[0-7]$/.test(i)).map(([i,p])=>[i,cleanProfile(p)]));
  relayLiveDice=snap.liveDice===true;
  relayDice=snap.lastDice||null;
- relayRollPending=s.pending?.data?.startsWith('SMR1-')===true;
+ boardDice=validBoardDice(snap.boardDice);relayBoardDice=snap.boardDiceEnabled===true;boardDicePickup=snap.boardDicePickup||null;
+ relayRollPending=/^(SMR1-|SMX1:)/.test(s.pending?.data||'');
  local=s.playerId-1;auto=false;archiveId=null;pending=relayRollPending?null:(s.pending?.data||null);
  selected=null;diceMask=0;lastError='';camera=viewCameras[view];
  relayJoined=s.joined;relayEarly=false;relayReady=s.ready&&s.joined===config.players.length;relayPaused=false;relayBackoff=0;relayNotice='';
@@ -218,14 +220,14 @@ async function relayEnter(kind,hash=location.hash,scanTransition=null){
   let session=kit.relay.getSession();
   if(kind==='join'&&!session){
    const c=relayConfig(inv.opts,inv.gameId,inv.names);
-   session=await kit.relay.join(inv.gameId,inv.joinKey,{config:c,state:R.initial(c),options:inv.opts,view:2,batch:null,journal:[],ownProfile,roomKey:inv.roomKey||null,liveDice:inv.liveDice===true});
+   session=await kit.relay.join(inv.gameId,inv.joinKey,{config:c,state:R.initial(c),options:inv.opts,view:2,batch:null,journal:[],ownProfile,roomKey:inv.roomKey||null,liveDice:inv.liveDice===true,boardDiceEnabled:inv.boardDice===true});
    if(session.playerId>inv.opts.count)throw Error('invalid_invite');
   }else if(kind==='host'&&!session){
-   session=await kit.relay.create(opts.count,{options:opts,ownProfile,roomKey:kit.newRoomKey(),liveDice:true});
+   session=await kit.relay.create(opts.count,{options:opts,ownProfile,roomKey:kit.newRoomKey(),liveDice:true,boardDiceEnabled:true});
   }else if(kind==='join'&&inv.gameId!==session?.gameId)throw Error('room_already_open');
   if(session?.playerId===1&&session.gameState?.options&&!session.gameState.state){
-   const {options,ownProfile,roomKey,liveDice}=session.gameState,c=relayConfig(options,session.gameId,session.gameState.names);
-   kit.relay.saveGameState({config:c,state:R.initial(c),options,view:2,batch:null,journal:[],ownProfile,roomKey,liveDice});
+   const {options,ownProfile,roomKey,liveDice,boardDiceEnabled}=session.gameState,c=relayConfig(options,session.gameId,session.gameState.names);
+   kit.relay.saveGameState({config:c,state:R.initial(c),options,view:2,batch:null,journal:[],ownProfile,roomKey,liveDice,boardDiceEnabled});
    session=kit.relay.getSession();
   }
   if(!session?.gameState)throw Error('invalid_session');
@@ -253,6 +255,11 @@ async function relayTick(){
    await client.sendPending();pending=null;relayRollPending=false;render();
   }
   if(relayLeaving){client.clear();relay=null;reset();return;}
+  if(boardDicePickup){
+   client.queue('SMX1:'+boardDicePickup,{...relaySnapshot(),boardDicePickup:null});
+   boardDicePickup=null;relayRollPending=true;
+   await client.sendPending();relayRollPending=false;
+  }
   const r=await client.poll();relayJoined=r.joined;relayEarly=r.startEarly===true;
   if(r.ready&&r.joined!==config.players.length){
    if(r.players!==r.joined||r.joined<2||r.joined>relayOptions.count||state.step!==0)throw Error('invalid_relay_turn');
@@ -276,20 +283,32 @@ async function relayTick(){
     client.accept(m.id,{...relaySnapshot(),profiles});
     relayProfiles=profiles;continue;
    }
-   if(m.from!==state.turn+1)throw Error('invalid_relay_turn');
-   if(relayLiveDice&&m.data.startsWith('SMR1-')){
-    const dice=R.readRollPreview(config,state,m.data);
-    if(!dice)throw Error('invalid_relay_turn');
-    client.accept(m.id,{...relaySnapshot(),lastDice:dice});
-    relayDice=dice;remoteFaces=dice.values;continue;
+   if(relayBoardDice&&/^SMX1:[1-9]\d{0,8}$/.test(m.data)){
+    const take=boardDice?.step===Number(m.data.slice(5))&&config.players[m.from-1]?.seat===boardDice.seat&&
+     ((m.from===state.turn+1&&boardDice.step===state.step+1)||(state.last?.pass&&boardDice.step===state.step));
+    client.accept(m.id,{...relaySnapshot(),boardDice:take?null:boardDice});
+    if(take)boardDice=null;
+    continue;
    }
-   const accepted=R.readTurn(config,state,m.data);
+   if(m.from!==state.turn+1)throw Error('invalid_relay_turn');
+   const located=relayBoardDice?R.splitDiceSpot(m.data):null;
+   const code=located?.code||m.data;
+   if(relayLiveDice&&code.startsWith('SMR1-')){
+    const dice=R.readRollPreview(config,state,code);
+    if(!dice)throw Error('invalid_relay_turn');
+    const marker=located?{...dice,spot:located.spot}:null;
+    client.accept(m.id,{...relaySnapshot(),lastDice:dice,boardDice:marker});
+    boardDice=marker;relayDice=dice;remoteFaces=dice.values;continue;
+   }
+   const accepted=R.readTurn(config,state,code);
    if(!accepted)throw Error('invalid_relay_turn');
    const nextJournal=[...journal,...accepted.events];
    const event=accepted.events.findLast(e=>e.roll);
    const dice=event?{step:event.step,seat:event.seat,values:event.roll}:relayDice;
    if(event&&event.step!==relayDice?.step)remoteFaces=dice.values;
-   client.accept(m.id,{...relaySnapshot(),state:accepted.state,journal:nextJournal,lastDice:dice});
+   const marker=located&&event?.pass&&event.step===accepted.state.step?{...dice,spot:located.spot}:null;
+   client.accept(m.id,{...relaySnapshot(),state:accepted.state,journal:nextJournal,lastDice:dice,boardDice:marker});
+   boardDice=marker;
    relayDice=dice;state=accepted.state;journal=nextJournal;diceMask=0;selected=null;
   }
   await client.ackReceived();
@@ -333,7 +352,7 @@ function relayStartEarly(){
 }
 function relayShowInvite(){
  const s=relay?.getSession();if(!s?.joinKey)return;
- const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,relayRoomKey,relayLiveDice),box=el('div',null,'qr');
+ const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,relayRoomKey,relayLiveDice,relayBoardDice),box=el('div',null,'qr');
  const field=el('input');field.id='online-invite-link';field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
  modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),box,feedback);
  qr(raw,box);
@@ -383,7 +402,7 @@ function setupRelayEntry(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&relay)relaySchedule(0);});
 
 const localTurn=()=>local<0||(!active().cpu&&local===state.turn);
-const canRelayPlay=()=>!relay||(relayReady&&!relayPaused&&!relayBusy&&!relayBackoff&&!relayRollPending&&!relayLeaving&&!relayDepartures.length);
+const canRelayPlay=()=>!relay||(relayReady&&!relayPaused&&!relayBusy&&!relayBackoff&&!relayRollPending&&!boardDicePickup&&!relayLeaving&&!relayDepartures.length);
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join('');
 function save(){
  if(relay){
@@ -392,7 +411,7 @@ function save(){
   return;
  }
  const snapshot={config,state,local,view,auto,pending,batch};
- try{sessionStorage.setItem(storeKey,JSON.stringify({...snapshot,archiveId,archiveWritten:true}));}catch{}
+ try{sessionStorage.setItem(storeKey,JSON.stringify({...snapshot,boardDice,archiveId,archiveWritten:true}));}catch{}
  try{sessionStorage.setItem(logKey,JSON.stringify({id:config.id,local,events:journal}));}catch{}
  if(OFFLINE||!saveDb)return;
  const data=structuredClone({version:1,...snapshot,journal});
@@ -506,7 +525,7 @@ async function boot(){
  let prev;try{prev=JSON.parse(sessionStorage.getItem(storeKey));}catch{}
  const own=location.hash?parseInvite(canonical+location.hash):null;
  if(prev?.state&&(!own||(prev.config?.id===own.config.id&&prev.local===own.local))){
-  ({config,state,local,view,auto,pending,batch}=prev);archiveId=prev.archiveId||null;camera=viewCameras[view];restoreJournal();
+  ({config,state,local,view,auto,pending,batch}=prev);archiveId=prev.archiveId||null;boardDice=validBoardDice(prev.boardDice);camera=viewCameras[view];restoreJournal();
   if(!OFFLINE&&!prev.archiveWritten)save();
  }else if(own){
   generation++;animating=false;visual=rollingFaces=selected=null;diceMask=0;
@@ -693,12 +712,12 @@ function start(remote=false){
    figure:setupFigures[i]!==undefined||ids[i]?ids[i]??'':undefined
   }),OFFLINE);
  setupNames.length=setupFigures.length=setupProfileChoices.length=0;
- diceMask=0;selected=null;archiveId=null;state=initial;journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
+ diceMask=0;selected=null;boardDice=null;archiveId=null;state=initial;journal=[];local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }
 function reset(){
  clearTimeout(timer);generation++;animating=false;visual=selected=rollingFaces=null;diceMask=0;
- config=state=pending=batch=archiveId=null;journal=[];archiveNotice=false;$('archive-warning').hidden=true;local=-1;lastError='';
+ config=state=pending=batch=archiveId=null;boardDice=boardDicePickup=null;relayBoardDice=false;journal=[];archiveNotice=false;$('archive-warning').hidden=true;local=-1;lastError='';
  try{sessionStorage.removeItem(storeKey);sessionStorage.removeItem(logKey);}catch{}
  if(location.hash){try{history.replaceState(null,'',location.pathname+location.search);}catch{location.hash='';}}
  closeModal();reloadLocalDefaults();render();window.scrollTo(0,0);
@@ -720,8 +739,23 @@ function tapSound(f=270,delay=0,length=.075){
  osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+length+.01);
 }
 function playRoll(){[.00,.046,.10,.17].forEach((t,i)=>tapSound([365,240,318,206][i],t,.045));}
-function drop(a){
- initAudio();act(a);
+function drop(a,spot){
+ initAudio();act(a,false,spot);
+}
+function validBoardDice(value){
+ return value&&R.diceSpot(value.spot)&&Number.isSafeInteger(value.step)&&Array.isArray(value.values)&&
+  value.values.length===R.diceCount(config)&&value.values.every(n=>Number.isInteger(n)&&n>=1&&n<=R.diceSides(config))?value:null;
+}
+function pickUpBoardDice(){
+ if(!boardDice)return;
+ if(relay&&relayBoardDice&&config.players[local]?.seat===boardDice.seat&&(state.die||state.last?.pass)&&boardDice.step===state.step){
+  boardDicePickup=boardDice.step;relaySchedule(0);
+ }
+ boardDice=null;
+ $('board').querySelector('[data-board-dice]')?.remove();
+ $('board').toggleAttribute('data-roll-ready',canBoardRoll());
+ // Do not queue a game action or replace the tapped pawn.
+ try{save();}catch{}
 }
 const multi=()=>R.diceCount(config)>1;
 function currentOptions(){
@@ -735,7 +769,7 @@ function canChooseMove(){
 const canBoardRoll=()=>canChooseMove()&&!state.die&&!document.hidden&&!$('dialog').open;
 function selectPiece(i,source='controls'){
  if(!canChooseMove()||!currentOptions().some(m=>m.i===i))return;
- selected=i;render();
+ pickUpBoardDice();selected=i;render();
  if(source==='controls')$('confirm-move')?.focus({preventScroll:true});
  if(source==='keyboard-board')$('board').querySelector('[data-preview]')?.focus({preventScroll:true});
 }
@@ -915,25 +949,28 @@ function renderDice(playable){
  const roller=shown&&config.players.find(p=>p.seat===shown.seat);
  $('roll-result').textContent=rollingFaces?t('Würfel rollen …'):roller?t('{0} würfelt: {1}',playerName(roller),values.join(' · ')):values.some(Boolean)?t('Gewürfelt: {0}',values.join(' · ')):t('Noch nicht gewürfelt');
 }
-function act(a,fromCpu=false){
+function act(a,fromCpu=false,spot=null){
  if(!state||animating||pending||!canRelayPlay()||(fromCpu?!active().cpu:!localTurn()||active().cpu))return;
  if(local>=0&&fromCpu&&active().host!==local)return;
  const previous=state,next=R.apply(config,state,a);if(!next)return;
- const journalLength=journal.length,previousBatch=relay?structuredClone(batch):null,previousDice=relayDice;
+ const journalLength=journal.length,previousBatch=relay?structuredClone(batch):null,previousDice=relayDice,previousBoardDice=boardDice;
  const rolling=a.t==='r'||a.t==='w';
- if(relay&&rolling)relayDice={step:next.step,seat:next.last.seat,values:a.ds||[a.d]};
+ const dice=rolling?{step:next.step,seat:next.last.seat,values:a.ds||[a.d]}:null;
+ if(relay&&dice)relayDice=dice;
+ boardDice=dice&&R.diceSpot(spot)?{...dice,spot}:null;
+ const position=relayBoardDice&&boardDice?'@'+boardDice.spot.join(','):'';
  selected=null;diceMask=0;
  if(local>=0){if(!batch)batch={base:state,actions:[]};batch.actions.push(a);}
  state=next;lastError='';journal.push({...R.historyEntry(config,previous,next),time:Date.now()});
  if(batch&&!state.die&&(state.winner!==null||!active().cpu)){
-  pending=R.code(config,batch.base,batch.actions);batch=null;
+  pending=R.code(config,batch.base,batch.actions)+position;batch=null;
  }
  try{
   const preview=relay&&relayLiveDice&&rolling&&state.die?R.rollPreview(config,previous,a):null;
-  if(preview){relay.queue(preview,relaySnapshot());relayRollPending=true;}
+  if(preview){relay.queue(preview+position,relaySnapshot());relayRollPending=true;}
   else save();
  }catch{
-  state=previous;batch=previousBatch;pending=null;relayDice=previousDice;journal.length=journalLength;
+  state=previous;batch=previousBatch;pending=null;relayDice=previousDice;boardDice=previousBoardDice;journal.length=journalLength;
   relayPaused=true;relayNotice='Der Browser kann diese Online-Partie nicht speichern.';render();return;
  }
  const done=()=>{render();if(relay&&(pending||relayRollPending||!localTurn()||state.winner!==null))relaySchedule(0);};
@@ -943,7 +980,7 @@ function act(a,fromCpu=false){
 function accept(raw){
  if(!state||local<0||localTurn()||pending||state.winner!==null)return false;
  const accepted=R.readTurn(config,state,String(raw));if(!accepted){lastError='Der Code passt nicht zur Partie oder zum aktuellen Zug.';render();return false;}
- state=accepted.state;journal.push(...accepted.events);diceMask=0;selected=null;lastError='';$('inc').value='';save();render();return true;
+ boardDice=null;state=accepted.state;journal.push(...accepted.events);diceMask=0;selected=null;lastError='';$('inc').value='';save();render();return true;
 }
 function markSent(){
  if(!pending||animating)return;
@@ -1102,6 +1139,27 @@ function fitAxis(min,max,zoom,current){
  return start<=end?{pos:clamp(0,start,end),moves:false}:{pos:clamp(current,end,start),moves:true};
 }
 let flatCanPan=false;
+const boardDicePips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+let boardSpotAt=()=>null;
+function drawBoardDice(b,project,scale,three){
+ if(!boardDice)return;
+ const [x,y]=project(...boardDice.spot.map(n=>n/100));
+ const values=rollingFaces||boardDice.values;
+ const size=30*clamp(scale,.7,1.35);
+ const placement=svg('g',{transform:'translate('+x+' '+y+')','data-board-dice':'', 'pointer-events':'none','aria-hidden':'true'},b);
+ values.forEach((v,i)=>{
+  const left=(i%2-(Math.min(values.length,2)-1)/2)*(size+3)-size/2;
+  const top=(Math.floor(i/2)-(values.length>2?.5:0))*(size+3)-size/2;
+  const d=svg('g',{transform:'translate('+left+' '+top+')','data-board-die':v},placement);
+  svg('rect',{x:0,y:three?4:2,width:size,height:size,rx:size*.16,fill:'#536780',stroke:'#182c40'},d);
+  svg('rect',{x:0,y:0,width:size,height:size,rx:size*.16,fill:'#fff9eb',stroke:'#182c40','stroke-width':1.4},d);
+  if(R.diceSides(config)===6){
+   for(const p of boardDicePips[v]||[])svg('circle',{cx:size*(.25+.25*(p%3)),cy:size*(.25+.25*Math.floor(p/3)),r:size*.069,fill:'#152638'},d);
+  }else{
+   svg('text',{x:size/2,y:size*.69,'text-anchor':'middle','font-size':size*.52,'font-weight':900,fill:'#152638'},d).textContent=v;
+  }
+ });
+}
 function board(options,preview){
  const b=$('board'),three=view===3,shape=boardGeometry(),length=R.trackLength(config),gap=R.startGap(config);
  lastBoardOptions=options;lastBoardPreview=preview;
@@ -1115,13 +1173,19 @@ function board(options,preview){
  shell.classList.toggle('camera-page-scroll',!three&&!flatCanPan);
  for(const id of ['rotate-left','rotate-right'])$(id).disabled=!!axes&&!axes.x.moves;
  for(const id of ['camera-up','camera-down'])$(id).disabled=!!axes&&!axes.y.moves;
- b.toggleAttribute('data-roll-ready',canBoardRoll());
+ b.toggleAttribute('data-roll-ready',canBoardRoll()&&!boardDice);
  b.replaceChildren();b.classList.toggle('view3',three);b.classList.toggle('round-board',!shape.classic);b.setAttribute('viewBox',three?'0 0 550 415':'0 0 550 550');
  const c=Math.cos(camera.yaw),sin=Math.sin(camera.yaw),k=34*camera.zoom;
  const scale2D=three?1:boardExtent(shape).scale;
  const project=(x,y,h=0)=>three
   ?[275+camera.x+((x-5)*c-(y-5)*sin)*k,210+camera.y+((x-5)*sin+(y-5)*c)*k*camera.tilt-h*camera.zoom]
   :[275+camera.x+(x-5)*50*camera.zoom*scale2D,275+camera.y+(y-5)*50*camera.zoom*scale2D-h*camera.zoom];
+ boardSpotAt=p=>{
+  const q=pointInBoard(p),dx=q.x-camera.x,dy=q.y-camera.y;
+  const u=three?dx/k:dx/(50*camera.zoom*scale2D);
+  const v=three?dy/(k*camera.tilt):dy/(50*camera.zoom*scale2D);
+  return [5+(three?u*c+v*sin:u),5+(three?-u*sin+v*c:v)].map(n=>Math.round(n*100));
+ };
  const tile=(x,y,r,attrs={},target=b)=>svg('polygon',{points:[[-r,-r],[r,-r],[r,r],[-r,r]].map(([dx,dy])=>project(x+dx,y+dy).join(',')).join(' '),...attrs},target);
  const ellipse=(x,y,r,attrs={},target=b)=>{
   const points=Array.from({length:18},(_,i)=>{const a=i*Math.PI/9;return project(x+r*Math.cos(a),y+r*Math.sin(a)).join(',');});
@@ -1209,6 +1273,7 @@ function board(options,preview){
   dest.onclick=()=>confirmSelection(preview);
   dest.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();confirmSelection(preview);}};
  }
+ drawBoardDice(b,project,camera.zoom*scale2D,three);
 }
 function refreshCamera(){if(state)board(lastBoardOptions,lastBoardPreview);}
 function limitPan(shape){
@@ -1250,7 +1315,7 @@ let rollPress=null,lastBoardRoll=-Infinity;
 const freeRollSurface=node=>!!node?.closest?.('[data-roll-surface]')&&boardSurface.contains(node)&&!node.closest('.piece,[data-preview]');
 function resetBoardRollPress(){rollPress=null;}
 function boardRollDown(e){
- if(!e.isPrimary||e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||fingers.size||!canBoardRoll()||!freeRollSurface(e.target)){resetBoardRollPress();return;}
+ if(!e.isPrimary||e.button!==0||e.ctrlKey||e.shiftKey||e.altKey||e.metaKey||fingers.size||(!boardDice&&(!canBoardRoll()||!freeRollSurface(e.target)))){resetBoardRollPress();return;}
  rollPress={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now(),state,view};
 }
 function boardRollUp(e){
@@ -1259,12 +1324,17 @@ function boardRollUp(e){
  rollPress=null;
  const now=performance.now(),at=document.elementFromPoint(e.clientX,e.clientY);
  if(iGesture?.moved||fingers.size!==1||now-press.time>380||press.state!==state||press.view!==view||
-    !canBoardRoll()||!freeRollSurface(at)||Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)return;
- // One tap is enough; do not treat an accidental second tap as a separate reroll.
+    Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)return;
+ const canRoll=canBoardRoll()&&freeRollSurface(at);
+ if(boardDice){if(!at?.closest?.('.piece.allowed,[data-preview],[data-capture-target]'))pickUpBoardDice();return;}
+ if(!canRoll)return;
  if(now-lastBoardRoll<260)return;
  lastBoardRoll=now;ignoreClickUntil=now+350;
- drop(rollAction());
+ drop(rollAction(),boardSpotAt({x:e.clientX,y:e.clientY}));
 }
+document.addEventListener('click',e=>{
+ if(boardDice&&!boardSurface.contains(e.target)&&!e.target.closest?.('#camera-tools'))pickUpBoardDice();
+});
 
 let heldPiece=null,heldTimer;
 function cancelPieceHold(){clearTimeout(heldTimer);heldPiece=null;}
