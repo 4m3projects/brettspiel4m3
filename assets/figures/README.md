@@ -13,7 +13,8 @@ eingeladene Partien stabil. Die Bilder werden nicht in die Offline-Datei eingebe
    Fotos ohne Freigabe oder Dateien über 24 KiB. Wenige klare Formen sind für
    die kleinen Spielsteine am besten.
 2. Ergänze einen Eintrag in [figure-catalog.js](../../figure-catalog.js) mit neuer,
-   stabiler ID und `category: 'team'`, `'smileys'` oder `'animals'`, dem lokalen
+   stabiler ID und einer Kategorie (`team`, `smileys`, `animals`, `men`, `women`,
+   `boys` oder `girls`), dem lokalen
    Dateinamen und deutschen/englischen Titeln (`de` und `en`). Optional kann
    `name: {de, en}` den kürzeren Namensvorschlag festlegen (max. 26 Zeichen);
    ein selbst eingetippter Spielername bleibt unberührt.
@@ -21,4 +22,4 @@ eingeladene Partien stabil. Die Bilder werden nicht in die Offline-Datei eingebe
    auch auf einem schmalen Bildschirm prüfen. Die Bilder werden nur in der
    Online-Fassung verwendet und nicht in die Download-Datei eingebettet.
 
-Die kleinen Smileys und Tiermotive sind eigens für dieses Spiel gezeichnete SVGs.
+Smileys, Tiere und menschliche Figuren sind eigene SVG-Illustrationen für dieses Spiel.

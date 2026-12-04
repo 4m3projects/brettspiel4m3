@@ -8,7 +8,7 @@ function playerName(p,index=config.players.indexOf(p)){
 }
 const OFFLINE=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline');
 const figures=OFFLINE?{}:globalThis.SchlagFigures||{};
-const figureGroups={team:'4M3-Team',smileys:'Smileys',animals:'Tiere'};
+const figureGroups={team:'4M3-Team',smileys:'Smileys',animals:'Tiere',men:'Männer',women:'Frauen',boys:'Jungen',girls:'Mädchen'};
 const validFigure=id=>typeof id==='string'&&Object.hasOwn(figures,id);
 const figureData=id=>validFigure(id)?figures[id]:null;
 const figureLocale=()=>document.documentElement.lang==='en'?'en':'de';
