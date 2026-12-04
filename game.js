@@ -323,6 +323,7 @@ function setupRows(preserve=true){
     id:profile.id,name:profile.id===localPlayers.selfId?t('Mein Profil')+(profile.name?' · '+profile.name:''):profile.name
    }))];
    const list=localPlayers.profileChoiceList(options,appliedProfile,id=>{
+    if(id&&!profileRows.some(profile=>profile.id===id)){closeModal();return;}
     if(id!==appliedProfile){
      setupProfileRows.forEach((profile,seat)=>{
       if(seat!==i&&setupProfileChoices[seat]===undefined)setupProfileChoices[seat]=profile.id;
