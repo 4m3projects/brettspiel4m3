@@ -145,3 +145,10 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .turn-code-panel .turn-code-value{display:block;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--tile);font:700 clamp(1.05rem,3.8vw,1.3rem)/1.4 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
 .turn-code-panel .actions{gap:6px}
 .turn-code-feedback{overflow-wrap:anywhere}
+
+#save-settings summary{min-height:44px;line-height:1.35;padding:10px 0;font-weight:800;cursor:pointer}
+#save-size{margin-top:8px}#save-status:empty{display:none}
+#save-list{list-style:none;padding:0;margin:8px 0 0}
+.save-entry{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.save-entry-heading{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.save-entry p{margin:5px 0}.save-entry .actions{gap:6px}

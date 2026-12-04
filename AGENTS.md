@@ -33,3 +33,9 @@ Lies vor Änderungen den gemeinsamen [4M3-Projektstandard](https://github.com/4m
 - Teste Spielregeln getrennt von der Oberfläche. Prüfe den tatsächlichen Einstieg auf schmalem Handy und Desktop, mit Tastatur, Neu laden und zugesetzter Netzverzögerung. Prüfe den Download unter `file:`, 2D/3D ohne Zustandsänderung und bei Mehrgerätepartien gültige, doppelte und falsche QR- und Textcodes in getrennten Browser-Kontexten.
 - Halte Hilfe und Beschriftungen im selben Pull Request aktuell. Verwende für Tests und Screenshots neutrale Namen und keine echten Einladungslinks. Dokumentiere, was geprüft wurde und was nicht. Veröffentliche erst mit Freigabe und prüfe anschließend die öffentliche Spielseite.
 
+
+## Spielstände und Speicherverwaltung
+
+- Die Speicherverwaltung gehört in die Einstellungen des Katalogs, nicht in jedes Spiel als separate Ablage. Verlinke sie bei Bedarf aus den Einstellungen eines Spiels.
+- Alle Projekte unter derselben 4M3-Adresse können die gemeinsame IndexedDB `4m3-game-saves` verwenden. Der Schlüssel lautet `[project, game, id]`: feste Repository- und Spiel-Kürzel, eindeutige Partie-ID (bei Mehrgerätepartien zusätzlich getrennt nach Spielerplatz). Keine fremden Browserdaten, Bilder, Konten oder Einstellungen in dieser Datenbank ablegen. Andere Domains und HTML-Dateien unter `file:` teilen diese Datenbank nicht.
+- Neue Spiele registrieren einen Format-Adapter mit Versionsprüfung, Fortsetzen-Link und verständlichem Namen. Dokumentation und Dateiformat stehen in [Spielstände](docs/spielstaende.md). Beim Import niemals vorhandene Partien überschreiben. Nur angeschlossene Projekte verwalten; laufende und als wichtig markierte Partien nicht automatisch löschen.

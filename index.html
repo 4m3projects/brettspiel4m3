@@ -1,6 +1,14 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>Brettspiel4M3 | Brettspiele</title><link rel="stylesheet" href="style.css"></head><body>
 <header class="bar"><a href="../infos/projekte/spiele/" data-project-link>4M3</a><span>›</span><a href="../infos/projekte/spiele/" data-project-link>Spiele</a><span>› Brettspiel4M3</span><div class="right"><select id="language" class="language" aria-label="Sprache"><option value="de" lang="de">🇩🇪 DE</option><option value="en" lang="en">🇬🇧 EN</option></select></div></header>
 <main><p class="eyebrow">4M3 · SPIELE</p><h1>Brettspiel4M3</h1><p>Brettspiele für den Browser, am selben Gerät oder zusammen auf mehreren Handys.</p><section class="card catalog"><span class="gameicon" aria-hidden="true">⚄</span><div><h2>Schlag mich nicht</h2><p>Klassisch mit vier Figuren oder auf Kreis, Vieleck und Stern. Spiele gegen den Computer oder mit bis zu acht Personen.</p><a class="primary action" href="schlag-mich-nicht.html" data-app-link="schlag-mich-nicht.html">Zum Spiel</a></div></section></main>
-<footer class="dock"><a href="../infos/projekte/spiele/" data-project-link>4M3</a></footer>
-<script src="i18n.js"></script>
+<footer class="dock"><a href="../infos/projekte/spiele/" data-project-link>4M3</a><button type="button" class="icon" id="catalog-settings" aria-label="Einstellungen" title="Einstellungen" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></svg></button></footer>
+<dialog id="catalog-settings-dialog" aria-labelledby="catalog-settings-title">
+<div class="dialog-head"><h2 id="catalog-settings-title">Einstellungen</h2><form method="dialog"><button class="icon" aria-label="Schließen" autofocus>×</button></form></div>
+<div class="dialog-body"><details id="save-settings"><summary>Speicherverwaltung</summary>
+<p>Spielstände bleiben in diesem Browser. Sichere wichtige Partien als Datei, bevor du den Browser wechselst oder Website-Daten löschst.</p>
+<p>Laufende und als wichtig markierte Partien bleiben erhalten. Von den übrigen abgeschlossenen Partien behält das Spiel die letzten 20.</p>
+<div class="actions"><button type="button" id="save-export" disabled>Alle Spielstände herunterladen</button><button type="button" id="save-choose-file">Datei importieren</button><input id="save-import" type="file" accept=".json,application/json" hidden></div>
+<small id="save-size"></small><p id="save-status" role="status"></p><ul id="save-list"></ul>
+</details></div></dialog>
+<script src="i18n.js"></script><script src="rules.js"></script><script src="saved-games.js"></script><script src="schlag-save.js"></script><script src="save-settings.js"></script>
 </body></html>
