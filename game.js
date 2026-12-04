@@ -1,5 +1,11 @@
 'use strict';
 const R=globalThis.SchlagRules,$=id=>document.getElementById(id);
+const {t,link:languageLink}=globalThis.SchlagI18n;
+function playerName(p,index=config.players.indexOf(p)){
+ const ordinal=index+1,key=p.cpu?'Computer {0}':'Spieler {0}';
+ // Keep names in invitations and move checksums identical across languages.
+ return p.name===key.replace('{0}',ordinal)?t(key,ordinal):p.name;
+}
 const OFFLINE=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline');
 const canonical='https://4m3projects.github.io/brettspiel4m3/schlag-mich-nicht.html';
 const colors=['#d44550','#326dce','#00805b','#d58607','#773ab4','#00818b','#c05187','#69502d'];
@@ -66,7 +72,7 @@ function inviteLink(seat){
  else if(config.quick)settings.push(R.diceCount(config),R.diceSides(config),1);
  else if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
  else if(R.diceCount(config)>1)settings.push(config.dice);
- return canonical+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
+ return languageLink(canonical,false)+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
 }
 function boot(){
  let prev;try{prev=JSON.parse(sessionStorage.getItem(storeKey));}catch{}
@@ -77,7 +83,7 @@ function boot(){
   generation++;animating=false;visual=rollingFaces=selected=null;diceMask=0;
   pending=batch=null;lastError='';config=own.config;local=own.local;state=R.initial(config);save();
  }
- else if(location.hash){$('setup-error').textContent='Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.';$('setup-error').hidden=false;}
+ else if(location.hash){$('setup-error').textContent=t('Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.');$('setup-error').hidden=false;}
  render();
 }
 function setupRows(preserve=true){
@@ -87,10 +93,10 @@ function setupRows(preserve=true){
  $('cpus').value=String(preserve?prev:0);
  $('names').replaceChildren();
  for(let i=0;i<count;i++){
-  const label=el('label',i>=count-(+$('cpus').value)?'Computer '+(i+1):'Spieler '+(i+1));
+  const label=el('label',t(i>=count-(+$('cpus').value)?'Computer {0}':'Spieler {0}',i+1));
   const row=el('span',null,'name-row'), name=el('input'),color=el('input');
   name.maxLength=26;name.placeholder=label.textContent;name.value=before[i*2]||'';
-  color.type='color';color.value=before[i*2+1]||colors[$('board-kind').value==='classic'&&count===2&&i===1?2:i];color.setAttribute('aria-label','Farbe für Platz '+(i+1));
+  color.type='color';color.value=before[i*2+1]||colors[$('board-kind').value==='classic'&&count===2&&i===1?2:i];color.setAttribute('aria-label',t('Farbe für Platz {0}',i+1));
   row.append(name,color);label.append(row);$('names').append(label);
  }
  $('remote').disabled=count-(+$('cpus').value)<2;
@@ -216,7 +222,7 @@ function motionRoll(e){
 function updateShakeHint(){
  const note=$('shake-hint');
  note.hidden=!shakeReady();
- note.textContent=shakeNoData?'Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.':'Zum Würfeln kurz schütteln oder den Knopf antippen.';
+ note.textContent=shakeNoData?t('Keine Bewegung erkannt. Du kannst mit dem Knopf würfeln.'):t('Zum Würfeln kurz schütteln oder den Knopf antippen.');
 }
 function syncMotion(){
  const ready=shakeReady();updateShakeHint();
@@ -236,10 +242,10 @@ function renderShakeControls(){
  const available=supportsMotion(),checked=shakeEnabled||shakeBusy;
  const settingsToggle=$('shake-settings-toggle'),settingsNote=$('shake-settings-note');
  for(const checkbox of [$('shake-toggle'),settingsToggle])if(checkbox){checkbox.checked=checked;checkbox.disabled=!available||shakeBusy;}
- const message=shakeMessage||(!available?'Dieser Browser stellt keine Bewegungssensoren bereit.':shakeBusy?'Bewegungszugriff wird geprüft …':'');
+ const message=t(shakeMessage)||(!available?t('Dieser Browser stellt keine Bewegungssensoren bereit.'):shakeBusy?t('Bewegungszugriff wird geprüft …'):'');
  $('shake-panel-note').textContent=message;
  $('shake-panel-note').hidden=!message;
- if(settingsNote)settingsNote.textContent=message||(shakeEnabled?'An. Gilt nur in diesem Tab bis zum Neuladen.':'Aus. Bewegungssensoren werden nur an deinem Würfelzug genutzt.');
+ if(settingsNote)settingsNote.textContent=message||(shakeEnabled?t('An. Gilt nur in diesem Tab bis zum Neuladen.'):t('Aus. Bewegungssensoren werden nur an deinem Würfelzug genutzt.'));
 }
 async function setShake(enabled){
  if(shakeBusy)return;
@@ -282,17 +288,17 @@ function renderDice(playable){
   const spent=isMulti&&state.rolled&&!state.dice?.[i]&&!rollingFaces;
   const interactive=isMulti&&playable&&state.die&&!!state.dice?.[i];
   const canRoll=playable&&!state.die;
-  const text=v?'Würfel '+(i+1)+': '+v+(spent?', verwendet':''):'Noch nicht gewürfelt';
+  const text=v?t('Würfel {0}: {1}',i+1,v)+(spent?t(', verwendet'):''):t('Noch nicht gewürfelt');
   const w=canRoll?btn('',()=>drop(rollAction()),'die-wrap die-roll')
    :interactive?btn('',()=>{diceMask^=1<<i;selected=null;render();},'die-wrap')
    :el('span',null,'die-wrap');
   if(canRoll)w.dataset.throwDie=i;
   if(interactive){w.dataset.die=i;w.setAttribute('aria-pressed',String(!!(diceMask&(1<<i))));}
-  w.setAttribute('aria-label',canRoll?'Würfeln: Würfel '+(i+1):text);
-  w.title=canRoll?'Tippen zum Würfeln':text;w.classList.toggle('spent',!!spent);w.append(face(v));return w;
+  w.setAttribute('aria-label',canRoll?t('Würfeln: Würfel {0}',i+1):text);
+  w.title=canRoll?t('Tippen zum Würfeln'):text;w.classList.toggle('spent',!!spent);w.append(face(v));return w;
  }));
  if(focusIdx>=0)box.querySelector('[data-die="'+focusIdx+'"]')?.focus({preventScroll:true});
- $('roll-result').textContent=rollingFaces?'Würfel rollen …':values.some(Boolean)?'Gewürfelt: '+values.join(' · '):'Noch nicht gewürfelt';
+ $('roll-result').textContent=rollingFaces?t('Würfel rollen …'):values.some(Boolean)?t('Gewürfelt: {0}',values.join(' · ')):t('Noch nicht gewürfelt');
 }
 function act(a,fromCpu=false){
  if(!state||animating||pending||(fromCpu?!active().cpu:!localTurn()||active().cpu))return;
@@ -321,31 +327,31 @@ function render(){
  $('setup').hidden=playing;$('game').hidden=!playing;$('end').hidden=!playing;$('player-now').hidden=!playing;
  if(!playing){resetCameras();fingers.clear();iGesture=null;syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);
- $('player-now').replaceChildren(dot(p.color),document.createTextNode(finished?p.name+' gewinnt':p.name+' am Zug'));
- const turnLabel=finished?'Gewonnen':state.turn===local?'Du bist dran':'Am Zug';
+ $('player-now').replaceChildren(dot(p.color),document.createTextNode(t(finished?'{0} gewinnt':'{0} am Zug',playerName(p))));
+ const turnLabel=finished?t('Gewonnen'):state.turn===local?t('Du bist dran'):t('Am Zug');
  $('roll-turn').style.setProperty('--player',p.color);
  $('roll-turn-label').textContent=turnLabel;
- $('roll-turn-name').textContent=p.name;
- $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?'Du · ':'')+a.name+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));return s;}));
+ $('roll-turn-name').textContent=playerName(p);
+ $('summary').replaceChildren(...config.players.map((a,i)=>{const s=el('span',null,i===state.turn?'active':null);s.append(dot(a.color),document.createTextNode((i===local?t('Du ·')+' ':'')+playerName(a,i)+': '+state.pieces[a.seat].filter(x=>x>=length).length+'/'+R.pieceCount(config)));return s;}));
  $('invites').hidden=!(local===0&&state.step===0);$('again').hidden=!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
  const options=currentOptions(), playable=!animating&&!pending&&localTurn()&&!p.cpu&&!finished;
  const preview=playable?options.find(m=>m.i===selected):null;
  renderDice(playable);
- $('status').textContent=animating?(rollingFaces?'Würfel rollen …':'Figur zieht …'):finished?p.name+' hat gewonnen!':pending?'Dein Zugcode ist bereit.':!localTurn()?'Warte auf '+p.name+'.':p.cpu?p.name+' spielt …':preview?'Figur '+(preview.i+1)+': Tippe auf das markierte Feld.':state.die?(multi()?(!diceMask?'Wähle einen oder mehrere Würfel.':options.length?'Summe '+R.selection(state,diceMask)+': Wähle eine Figur.':'Mit dieser Summe geht kein Zug. Wähle andere Würfel.'):'Wähle eine Figur für die '+state.die+'.'):local>=0?'Du bist am Zug.':p.name+' ist am Zug.';
+ $('status').textContent=animating?(rollingFaces?t('Würfel rollen …'):t('Figur zieht …')):finished?t('{0} hat gewonnen!',playerName(p)):pending?t('Dein Zugcode ist bereit.'):!localTurn()?t('Warte auf {0}.',playerName(p)):p.cpu?t('{0} spielt …',playerName(p)):preview?t('Figur {0}: Tippe auf das markierte Feld.',preview.i+1):state.die?(multi()?(!diceMask?t('Wähle einen oder mehrere Würfel.'):options.length?t('Summe {0}: Wähle eine Figur.',R.selection(state,diceMask)):t('Mit dieser Summe geht kein Zug. Wähle andere Würfel.')):t('Wähle eine Figur für die {0}.',state.die)):local>=0?t('Du bist am Zug.'):t('{0} ist am Zug.',playerName(p));
  const last=state.last&&config.players.find(a=>a.seat===state.last.seat);
- $('detail').textContent=state.last?.pass?last.name+' würfelt '+(state.last.ds?.join(' · ')||state.last.d)+': kein Zug möglich.':state.last?.hit?last.name+' schlägt eine Figur.':state.last?.remainder?'Die übrigen Würfel passen zu keinem Zug.':state.tries?'Versuch '+(state.tries+1)+' von 3.':variants[config.rule]+(config.quick?' · Mit jeder Augenzahl raus':'');
+ $('detail').textContent=state.last?.pass?t('{0} würfelt {1}: kein Zug möglich.',playerName(last),state.last.ds?.join(' · ')||state.last.d):state.last?.hit?t('{0} schlägt eine Figur.',playerName(last)):state.last?.remainder?t('Die übrigen Würfel passen zu keinem Zug.'):state.tries?t('Versuch {0} von 3.',state.tries+1):t(variants[config.rule])+(config.quick?' · '+t('Mit jeder Augenzahl raus'):'');
  $('roll').disabled=!playable||!!state.die;$('roll').hidden=!playable||!!state.die;
- $('moves').replaceChildren(...(playable?options:[]).map(m=>{const b=btn('Figur '+(m.i+1),()=>selectPiece(m.i));b.setAttribute('aria-pressed',String(m===preview));return b;}));
+ $('moves').replaceChildren(...(playable?options:[]).map(m=>{const b=btn(t('Figur {0}',m.i+1),()=>selectPiece(m.i));b.setAttribute('aria-pressed',String(m===preview));return b;}));
  if(preview){
-  const to=preview.to>=length?'Zielplatz '+(preview.to-length+1):preview.to===0?'Startfeld':'markiertes Feld';
-  const confirm=btn('Zug bestätigen',()=>confirmSelection(preview),'primary');confirm.id='confirm-move';
-  $('moves').append(confirm,el('small','Figur '+(preview.i+1)+' → '+to+(preview.hit?' · schlägt eine Figur':'')));
+  const to=preview.to>=length?t('Zielplatz {0}',preview.to-length+1):preview.to===0?t('Startfeld'):t('markiertes Feld');
+  const confirm=btn(t('Zug bestätigen'),()=>confirmSelection(preview),'primary');confirm.id='confirm-move';
+  $('moves').append(confirm,el('small',t('Figur {0}',preview.i+1)+' → '+to+(preview.hit?' · '+t('schlägt eine Figur'):'')));
  }
  board(playable?options:[],preview);
  $('exchange').hidden=local<0;$('autoqr').checked=auto;$('send').hidden=!pending||animating;
  $('out').textContent=pending||'';$('receive').hidden=local<0||animating||!!pending||localTurn()||finished||(p.cpu&&p.host===local);
- $('message').textContent=lastError;
+ $('message').textContent=t(lastError);
  syncMotion();
  if(p.cpu&&!animating&&!pending&&!finished&&(local<0||p.host===local))timer=setTimeout(()=>{
   const m=state.die?R.cpu(config,state):null;
@@ -367,10 +373,11 @@ const cameraLabel={
 };
 let cameraLabelView;
 function showCameraControls(){
- if(cameraLabelView===view)return;
- cameraLabelView=view;
+ const key=view+':'+globalThis.SchlagI18n.lang;
+ if(cameraLabelView===key)return;
+ cameraLabelView=key;
  for(const [id,[icon,label]] of Object.entries(cameraLabel[view])){
-  const button=$(id);button.textContent=icon;button.title=label;button.setAttribute('aria-label',label);
+  const button=$(id);button.textContent=icon;button.title=t(label);button.setAttribute('aria-label',t(label));
  }
 }
 const fingers=new Map(),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -435,18 +442,18 @@ function board(options,preview){
  for(const {p,i,x,y,allowed} of tokens){
   const marked=allowed&&preview?.i===i;
   const captured=preview?.hit?.[0]===p.seat&&preview?.hit?.[1]===i;
-  const [sx,sy]=project(x,y),g=svg('g',{class:'piece'+(allowed?' allowed':'')+(marked?' piece-selected':'')+(captured?' capture-target':''),...(allowed?{tabindex:0,role:'button','data-piece':i,'aria-pressed':String(marked),'aria-label':'Figur '+(i+1)+' ziehen'}:captured?{'data-capture-target':'true'}:{'pointer-events':'none'})},b);
+  const [sx,sy]=project(x,y),g=svg('g',{class:'piece'+(allowed?' allowed':'')+(marked?' piece-selected':'')+(captured?' capture-target':''),...(allowed?{tabindex:0,role:'button','data-piece':i,'aria-pressed':String(marked),'aria-label':t('Figur {0} ziehen',i+1)}:captured?{'data-capture-target':'true'}:{'pointer-events':'none'})},b);
   const z=camera.zoom*shape.tokenScale;
   if(three)svg('ellipse',{cx:sx,cy:sy,rx:14*z,ry:7*z,fill:'#0004'},g);
   svg('circle',{cx:sx,cy:sy-(three?8*z:0),r:three?12*z:17*z,fill:p.color,class:'token'},g);
-  const t=svg('text',{x:sx,y:sy+(three?-3*z:7*z),'text-anchor':'middle',...(three||!shape.classic?{style:'font-size:'+((three?14:20)*z)+'px'}:{})},g);t.textContent=i+1;
+  const pieceNumber=svg('text',{x:sx,y:sy+(three?-3*z:7*z),'text-anchor':'middle',...(three||!shape.classic?{style:'font-size:'+((three?14:20)*z)+'px'}:{})},g);pieceNumber.textContent=i+1;
   if(allowed){
    g.onclick=e=>selectPiece(i,e.detail===0?'keyboard-board':'board');
    g.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();selectPiece(i,'keyboard-board');}};
   }else if(captured)g.onclick=()=>confirmSelection(preview);
  }
  if(aim){
-  const dest=cell(...aim,shape.targetRadius,{class:'move-target',tabindex:0,role:'button','data-preview':'true','aria-label':'Zielfeld bestätigen: Figur '+(preview.i+1)});
+  const dest=cell(...aim,shape.targetRadius,{class:'move-target',tabindex:0,role:'button','data-preview':'true','aria-label':t('Zielfeld bestätigen: Figur {0}',preview.i+1)});
   dest.onclick=()=>confirmSelection(preview);
   dest.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();confirmSelection(preview);}};
  }
@@ -597,10 +604,10 @@ function qrWriter(){
 }
 async function qr(raw,target){
  target.dataset.loading='true';
- target.replaceChildren(el('p','QR-Code wird vorbereitet …'));
+ target.replaceChildren(el('p',t('QR-Code wird vorbereitet …')));
  let writer;
  try{writer=await qrWriter();}catch{
-  target.replaceChildren(el('p','QR-Code konnte nicht geladen werden. Kopiere stattdessen den Link oder Zugcode.'));
+  target.replaceChildren(el('p',t('QR-Code konnte nicht geladen werden. Kopiere stattdessen den Link oder Zugcode.')));
   delete target.dataset.loading;
   return;
  }
@@ -608,31 +615,31 @@ async function qr(raw,target){
  const matrix=writer.matrix(raw),n=matrix.length,space=n+8;
  target.replaceChildren();
  target.style.width=String(space*Math.max(1,Math.floor(Math.min(288,innerWidth-74)/space)))+'px';
- const box=svg('svg',{viewBox:'0 0 '+space+' '+space,role:'img','aria-label':'QR-Code','shape-rendering':'crispEdges'},target);
+ const box=svg('svg',{viewBox:'0 0 '+space+' '+space,role:'img','aria-label':t('QR-Code'),'shape-rendering':'crispEdges'},target);
  svg('rect',{width:space,height:space,fill:'#fff'},box);
  const commands=[];matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v)commands.push('M'+(x+4)+' '+(y+4)+'h1v1h-1z');}));
  svg('path',{d:commands.join(''),fill:'#000'},box);
- }catch{target.replaceChildren(el('p','Dieser Code ist zu lang für QR. Kopiere stattdessen den Link oder Zugcode.'));}
+ }catch{target.replaceChildren(el('p',t('Dieser Code ist zu lang für QR. Kopiere stattdessen den Link oder Zugcode.')));}
  finally{delete target.dataset.loading;}
 }
 async function copy(raw,target){
- try{await navigator.clipboard.writeText(raw);target.textContent='Kopiert';}
+ try{await navigator.clipboard.writeText(raw);target.textContent=t('Kopiert');}
  catch{const a=el('textarea');a.value=raw;a.readOnly=true;target.replaceWith(a);a.select();}
 }
 function showInvites(){
  const rows=config.players.map((p,i)=>{if(i===local||p.cpu)return null;
   const wrap=el('div',null,'invite'),box=el('div',null,'qr'), actions=el('div',null,'actions'), feedback=el('span'),link=inviteLink(i);
   box.hidden=true;
-  const a=el('a','Link öffnen','action');a.href=link;
-  actions.append(btn('Link kopieren',()=>copy(link,feedback)),btn('QR anzeigen',()=>{box.hidden=!box.hidden;if(!box.hidden&&!box.dataset.loading&&!box.querySelector('svg'))qr(link,box);}),a,feedback);
-  wrap.append(el('strong',p.name+' · Platz '+(i+1)),actions,box);return wrap;
+  const a=el('a',t('Link öffnen'),'action');a.href=link;
+  actions.append(btn(t('Link kopieren'),()=>copy(link,feedback)),btn(t('QR anzeigen'),()=>{box.hidden=!box.hidden;if(!box.hidden&&!box.dataset.loading&&!box.querySelector('svg'))qr(link,box);}),a,feedback);
+  wrap.append(el('strong',playerName(p,i)+' · '+t('Platz {0}',i+1)),actions,box);return wrap;
  }).filter(Boolean);
- modal('Persönliche Einladungen',el('p','Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.'),...rows);
+ modal(t('Persönliche Einladungen'),el('p',t('Jede Person bekommt ihren eigenen Link oder QR-Code. Alle starten mit denselben Regeln.')),...rows);
 }
 function showCode(){
  if(!pending)return;
  const box=el('div',null,'qr'),result=el('span');qr('SMZ:'+pending,box);
- modal('Zugcode zeigen',el('p','Zeig diesen QR-Code allen Mitspielern oder schick ihnen den Textcode.'),box,btn('Code kopieren',()=>copy(pending,result)),btn('✓ Alle haben gescannt',markSent,'primary'),result);
+ modal(t('Zugcode zeigen'),el('p',t('Zeig diesen QR-Code allen Mitspielern oder schick ihnen den Textcode.')),box,btn(t('Code kopieren'),()=>copy(pending,result)),btn(t('✓ Alle haben gescannt'),markSent,'primary'),result);
 }
 function acceptQr(txt,kind){
  if(kind==='invite'){
@@ -656,7 +663,7 @@ let autoCamera=false;
 function scanModal(kind,startCamera=true){
  const video=el('video',null,'preview'),info=el('p'),imageInput=el('input');
  video.hidden=true;video.playsInline=true;video.muted=true;
- imageInput.type='file';imageInput.accept='image/*';imageInput.setAttribute('aria-label','Bild mit QR-Code auswählen');
+ imageInput.type='file';imageInput.accept='image/*';imageInput.setAttribute('aria-label',t('Bild mit QR-Code auswählen'));
  const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
  const detector=async()=>{if('BarcodeDetector' in globalThis){try{return new BarcodeDetector({formats:['qr_code']});}catch{}}
   await reader();return null;};
@@ -668,43 +675,44 @@ function scanModal(kind,startCamera=true){
   return globalThis.jsQR(d.data,d.width,d.height)?.data;
  }
  async function camera(){
-  stopScan();const nonce=scanNonce;info.textContent='Kamera wird geöffnet …';
+  stopScan();const nonce=scanNonce;info.textContent=t('Kamera wird geöffnet …');
   try{
    if(!navigator.mediaDevices?.getUserMedia)throw Error();
    const cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
    if(nonce!==scanNonce){cam.getTracks().forEach(t=>t.stop());return;}
    autoCamera=true;stream=cam;video.srcObject=cam;video.hidden=false;await video.play();const det=await detector();
-   info.textContent='Halte den QR-Code vor die Kamera.';
+   info.textContent=t('Halte den QR-Code vor die Kamera.');
    let last=0;
    async function tick(t){
     if(nonce!==scanNonce)return;
     if(t-last>160&&video.readyState>=2){
      last=t;try{const raw=await from(video,det);if(nonce!==scanNonce)return;
-      if(raw){const result=acceptQr(raw,kind);if(result===true)return;if(result==='continue')info.textContent='Zug übernommen. Warte auf den nächsten QR-Code.';else info.textContent='Dieser QR-Code passt hier nicht.';}
-     }catch{if(nonce!==scanNonce)return;info.textContent='Der Code konnte nicht gelesen werden.';}
+      if(raw){const result=acceptQr(raw,kind);if(result===true)return;if(result==='continue')info.textContent=t('Zug übernommen. Warte auf den nächsten QR-Code.');else info.textContent=t('Dieser QR-Code passt hier nicht.');}
+     }catch{if(nonce!==scanNonce)return;info.textContent=t('Der Code konnte nicht gelesen werden.');}
     }
     frame=requestAnimationFrame(tick);
    }
    if(nonce===scanNonce)frame=requestAnimationFrame(tick);
-  }catch{if(nonce===scanNonce){stopScan();video.hidden=true;info.textContent='Kamera nicht verfügbar. Du kannst ein Bild mit QR-Code auswählen oder den Link bzw. Zugcode nutzen.';}}
+  }catch{if(nonce===scanNonce){stopScan();video.hidden=true;info.textContent=t('Kamera nicht verfügbar. Du kannst ein Bild mit QR-Code auswählen oder den Link bzw. Zugcode nutzen.');}}
  }
  imageInput.onchange=async()=>{
   const f=imageInput.files[0];if(!f)return;
   autoCamera=false;stopScan();video.hidden=true;const nonce=scanNonce,src=URL.createObjectURL(f);
-  try{const img=new Image();img.src=src;await img.decode();const raw=await from(img,await detector());if(nonce===scanNonce&&(!raw||!acceptQr(raw,kind)))info.textContent='Kein passender QR-Code im Bild gefunden.';}
-  catch{if(nonce===scanNonce)info.textContent='Das Bild konnte nicht gelesen werden.';}
+  try{const img=new Image();img.src=src;await img.decode();const raw=await from(img,await detector());if(nonce===scanNonce&&(!raw||!acceptQr(raw,kind)))info.textContent=t('Kein passender QR-Code im Bild gefunden.');}
+  catch{if(nonce===scanNonce)info.textContent=t('Das Bild konnte nicht gelesen werden.');}
   finally{URL.revokeObjectURL(src);imageInput.value='';}
  };
- modal(kind==='invite'?'QR-Einladung scannen':'Zugcode scannen',el('p','Die Kamera und das Bild bleiben auf deinem Gerät.'),video,btn('Kamera verwenden',camera),imageInput,info);
+ modal(kind==='invite'?t('QR-Einladung scannen'):t('Zugcode scannen'),el('p',t('Die Kamera und das Bild bleiben auf deinem Gerät.')),video,btn(t('Kamera verwenden'),camera),imageInput,info);
  if(startCamera&&navigator.mediaDevices?.getUserMedia)camera();
 }
-let helpPromise;
+const helpPromises=new Map();
 function showHelp(){
- const body=el('div');body.append(el('p','Hilfe wird geladen …'));modal('Hilfe',body);
- const embedded=$('embedded-help');
- if(!helpPromise)helpPromise=embedded?Promise.resolve(JSON.parse(embedded.textContent)):fetch('docs/help/topics.json').then(r=>{if(!r.ok)throw Error();return r.json();});
- helpPromise.then(h=>body.replaceChildren(el('h3',h.title),...h.topics.flatMap(t=>[el('h4',t.title),el('p',t.text)]))).catch(()=>{
-  helpPromise=null;body.replaceChildren(el('p','Die Hilfe konnte nicht geladen werden. Würfle zum Start und bringe alle eigenen Figuren ins Ziel.'));
+ const body=el('div');body.append(el('p',t('Hilfe wird geladen …')));modal(t('Hilfe'),body);
+ const lang=globalThis.SchlagI18n.lang, suffix=lang==='en'?'-en':'';
+ const embedded=$('embedded-help'+suffix);
+ if(!helpPromises.has(lang))helpPromises.set(lang,embedded?Promise.resolve().then(()=>JSON.parse(embedded.textContent)):fetch('docs/help/topics'+suffix+'.json').then(r=>{if(!r.ok)throw Error();return r.json();}));
+ helpPromises.get(lang).then(h=>body.replaceChildren(el('h3',h.title),...h.topics.flatMap(topic=>[el('h4',topic.title),el('p',topic.text)]))).catch(()=>{
+  helpPromises.delete(lang);body.replaceChildren(el('p',t('Die Hilfe konnte nicht geladen werden. Würfle zum Start und bringe alle eigenen Figuren ins Ziel.')));
  });
 }
 function theme(value){
@@ -712,33 +720,34 @@ function theme(value){
  try{localStorage.setItem(themeKey,value);}catch{}
 }
 $('settings').onclick=()=>{
- const s=el('select');s.setAttribute('aria-label','Darstellung');
- s.append(new Option('System','system'),new Option('Hell','light'),new Option('Dunkel','dark'));s.value=document.documentElement.dataset.theme||'system';s.onchange=()=>theme(s.value);
- const soundLabel=el('label','Spielton '),on=el('input');on.type='checkbox';on.checked=sound;soundLabel.append(on);
- const volLabel=el('label','Lautstärke '),slider=el('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(volume*100));volLabel.append(slider);
+ const s=el('select');s.setAttribute('aria-label',t('Darstellung'));
+ s.append(new Option(t('System'),'system'),new Option(t('Hell'),'light'),new Option(t('Dunkel'),'dark'));s.value=document.documentElement.dataset.theme||'system';s.onchange=()=>theme(s.value);
+ const soundLabel=el('label',t('Spielton')+' '),on=el('input');on.type='checkbox';on.checked=sound;soundLabel.append(on);
+ const volLabel=el('label',t('Lautstärke')+' '),slider=el('input');slider.type='range';slider.min='0';slider.max='100';slider.value=String(Math.round(volume*100));volLabel.append(slider);
  const remember=()=>{try{localStorage.setItem('4m3-schlag-sound',JSON.stringify({sound,volume}));}catch{}};
  on.onchange=()=>{sound=on.checked;remember();if(sound){initAudio();}};
  slider.oninput=()=>{volume=+slider.value/100;remember();};
- const shakeLabel=el('label','Zum Würfeln schütteln '),toggle=el('input');toggle.type='checkbox';toggle.id='shake-settings-toggle';
+ const shakeLabel=el('label',t('Zum Würfeln schütteln')+' '),toggle=el('input');toggle.type='checkbox';toggle.id='shake-settings-toggle';
  const hint=el('small');hint.id='shake-settings-note';hint.setAttribute('role','status');toggle.setAttribute('aria-describedby',hint.id);
  shakeLabel.append(toggle);toggle.onchange=()=>setShake(toggle.checked);
- modal('Einstellungen',el('p','Darstellung'),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
+ modal(t('Einstellungen'),el('p',t('Darstellung')),s,el('hr'),soundLabel,el('br'),volLabel,el('hr'),shakeLabel,hint);
  renderShakeControls();
 };
-$('share').onclick=()=>{const target=el('span');modal('Spiel teilen',el('p','Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.'),btn('Link kopieren',()=>copy(canonical,target)),...(navigator.share?[btn('Teilen …',()=>navigator.share({title:'Schlag mich nicht',url:canonical}).catch(()=>{}))]:[]),target);};
+$('share').onclick=()=>{const target=el('span');modal(t('Spiel teilen'),el('p',t('Dieser Link führt zum Spiel. Für eine gemeinsame Partie verwende die persönlichen Einladungen.')),btn(t('Link kopieren'),()=>copy(languageLink(canonical),target)),...(navigator.share?[btn(t('Teilen …'),()=>navigator.share({title:t('Schlag mich nicht'),url:languageLink(canonical)}).catch(()=>{}))]:[]),target);};
 $('download').onclick=()=>{
- const link=el('a','Jetzt herunterladen','action primary');link.href='Schlag-mich-nicht.html';link.download='Schlag-mich-nicht.html';
- modal('Schlag mich nicht offline',el('p','Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für Einladungslinks empfiehlt sich die Online-Seite; Kamera-Zugriff kann bei lokalen Dateien eingeschränkt sein.'),link);
+ const link=el('a',t('Jetzt herunterladen'),'action primary');link.href='Schlag-mich-nicht.html';link.download='Schlag-mich-nicht.html';
+ modal(t('Schlag mich nicht offline'),el('p',t('Du lädst nur dieses Spiel als HTML-Datei herunter. Öffne sie im Browser. Spielen am selben Gerät und gegen den Computer geht ohne Internet. Für Einladungslinks empfiehlt sich die Online-Seite; Kamera-Zugriff kann bei lokalen Dateien eingeschränkt sein.')),link);
 };
-$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{modal('Vollbild',el('p','Dieser Browser unterstützt hier kein Vollbild.'));}};
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{modal(t('Vollbild'),el('p',t('Dieser Browser unterstützt hier kein Vollbild.')));}};
 $('exit-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
-document.addEventListener('fullscreenchange',()=>{
- const full=!!document.fullscreenElement;
- $('full').setAttribute('aria-label',full?'Vollbild beenden':'Vollbild');
- $('full').title=full?'Vollbild beenden':'Vollbild';
+function renderFullscreenLabel(){
+ const full=!!document.fullscreenElement,label=t(full?'Vollbild beenden':'Vollbild');
+ $('full').setAttribute('aria-label',label);
+ $('full').title=label;
  $('exit-full').hidden=!full;
-});
-$('help').onclick=showHelp;$('end').onclick=()=>modal('Partie beenden?',el('p','Der Spielstand in diesem Tab wird verworfen.'),btn('Partie beenden',reset,'primary'),btn('Weiterspielen',closeModal));
+}
+document.addEventListener('fullscreenchange',renderFullscreenLabel);
+$('help').onclick=showHelp;$('end').onclick=()=>modal(t('Partie beenden?'),el('p',t('Der Spielstand in diesem Tab wird verworfen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
 $('again').onclick=()=>{
  if(!state||state.winner===null||pending)return;
  if(local===0){config={...config,id:randomId()};state=R.initial(config);save();render();showInvites();}
@@ -750,7 +759,7 @@ $('roll').onclick=()=>drop(rollAction());
 $('shake-toggle').onchange=()=>setShake($('shake-toggle').checked);
 renderShakeControls();
 function exitNote(){
- $('exit-note').textContent=$('quick-exit').checked?'Jeder einzelne Würfel kann eine Figur aufs Startfeld setzen.':'Standard: Zum Raussetzen brauchst du eine '+$('dice-sides').value+'.';
+ $('exit-note').textContent=$('quick-exit').checked?t('Jeder einzelne Würfel kann eine Figur aufs Startfeld setzen.'):t('Standard: Zum Raussetzen brauchst du eine {0}.',$('dice-sides').value);
 }
 $('dice-sides').onchange=exitNote;
 $('quick-exit').onchange=exitNote;
@@ -760,9 +769,13 @@ $('board-kind').onchange=()=>{
  const count=Math.max(min,Math.min(+$('count').value,max));
  $('count').replaceChildren(...Array.from({length:max-min+1},(_,i)=>new Option(String(i+min),String(i+min))));
  $('count').value=String(count);
- const notes={classic:'',ring:'Auf dem Kreis können bis zu acht Personen mitspielen. Alle Startfelder haben denselben Abstand.',polygon:'Bei drei Spielern spielst du auf einem Dreieck, bei vier auf einem Quadrat und so weiter. Jede Ecke hat einen Startplatz.',star:'Jeder Spieler bekommt eine eigene Sternspitze. Der Laufweg folgt den Kanten des Sterns.'};
- $('board-note').textContent=notes[kind];$('board-note').hidden=kind==='classic';setupRows();
+ boardNote();setupRows();
 };
+function boardNote(){
+ const kind=$('board-kind').value;
+ const notes={classic:'',ring:'Auf dem Kreis können bis zu acht Personen mitspielen. Alle Startfelder haben denselben Abstand.',polygon:'Bei drei Spielern spielst du auf einem Dreieck, bei vier auf einem Quadrat und so weiter. Jede Ecke hat einen Startplatz.',star:'Jeder Spieler bekommt eine eigene Sternspitze. Der Laufweg folgt den Kanten des Sterns.'};
+ $('board-note').textContent=t(notes[kind]);$('board-note').hidden=kind==='classic';
+}
 $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
 $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>start(true);
 $('join').onclick=()=>scanModal('invite');$('scan').onclick=()=>scanModal('move');
@@ -772,11 +785,19 @@ $('autoqr').onchange=()=>{auto=$('autoqr').checked;save();if(auto&&pending)showC
 try{theme(localStorage.getItem(themeKey)||'system');const a=JSON.parse(localStorage.getItem('4m3-schlag-sound'));if(a){sound=!!a.sound;volume=Math.min(1,Math.max(0,+a.volume||0));}}catch{}
 if(OFFLINE){
  $('download').hidden=true;$('dockhome').href=canonical;
- document.querySelectorAll('#top nav a').forEach((a,i)=>a.href=i?new URL('./',canonical).href:new URL('../infos/projekte/spiele/',canonical).href);
+ for(const a of document.querySelectorAll('[data-app-link]')){a.dataset.appLink=a.id==='dockhome'?canonical:new URL('./',canonical).href;a.href=languageLink(a.dataset.appLink,false);}
 }
-$('dice-sides').replaceChildren(...Array.from({length:20},(_,i)=>new Option('1 bis '+(i+2)+(i===4?' · Standard':''),String(i+2))));
-$('dice-sides').value='6';
-setupRows(false);boot();
+function diceSideOptions(value){
+ $('dice-sides').replaceChildren(...Array.from({length:20},(_,i)=>new Option(t('1 bis {0}',i+2)+(i===4?' '+t('· Standard'):''),String(i+2))));
+ $('dice-sides').value=value;
+}
+diceSideOptions('6');
+setupRows(false);renderFullscreenLabel();boot();
+document.addEventListener('schlag-languagechange',()=>{
+ diceSideOptions($('dice-sides').value);exitNote();boardNote();setupRows();
+ if(!$('setup-error').hidden)$('setup-error').textContent=t('Diese Einladung ist ungültig. Lass dir den persönlichen Link noch einmal schicken.');
+ renderFullscreenLabel();renderShakeControls();render();
+});
 window.addEventListener('hashchange',()=>{if(location.hash)boot();});
 $('start-local').disabled=false;
 $('join').disabled=false;
