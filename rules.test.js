@@ -259,3 +259,11 @@ test('relay dice preview is tied to the current turn state and never advances it
  const m={...cfg,dice:4,sides:8},ms=R.initial(m),values=[1,8,2,7];
  assert.deepEqual(R.readRollPreview(m,ms,R.rollPreview(m,ms,{t:'w',ds:values})),{step:1,seat:0,values});
 });
+test('board dice placement is separate from the roll and bounded in board coordinates',()=>{
+ const cfg={...c(),quick:true},s=R.initial(cfg),a={t:'r',d:4};
+ const base=R.rollPreview(cfg,s,a);
+ assert.deepEqual(R.splitDiceSpot(base+'@20,-49'),{code:base,spot:[20,-49]});
+ assert.equal(R.readRollPreview(cfg,s,R.splitDiceSpot(base+'@20,-49').code).values[0],4);
+ for(const suffix of ['', '@0.1,50','@1301,500','@500,-301','@abc,50','@1,2,3'])assert.equal(R.splitDiceSpot(base+suffix),null);
+ assert.equal(s.step,0);
+});
