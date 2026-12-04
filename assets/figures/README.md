@@ -14,7 +14,7 @@ eingeladene Partien stabil. Die Bilder werden nicht in die Offline-Datei eingebe
    die kleinen Spielsteine am besten.
 2. Ergänze einen Eintrag in [figure-catalog.js](../../figure-catalog.js) mit neuer,
    stabiler ID und einer Kategorie (`team`, `smileys`, `animals`, `men`, `women`,
-   `boys`, `girls` oder `jobs`), dem lokalen
+   `boys`, `girls`, `jobs-men`, `jobs-women`, `sports`, `fantasy` oder `space`), dem lokalen
    Dateinamen und deutschen/englischen Titeln (`de` und `en`). Optional kann
    `name: {de, en}` den kürzeren Namensvorschlag festlegen (max. 26 Zeichen);
    ein selbst eingetippter Spielername bleibt unberührt.
