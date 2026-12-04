@@ -32,7 +32,17 @@ const relayEnabled=!offline;
 const relayStrings={
  'QR- und Zugcodes ohne Server':'QR and move codes without a server',
  'Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.':'Online: Scan or share the invitation once. Moves then arrive automatically.',
- 'Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.':'Optional display names. They are shared in the invitation link and QR code. Nicknames are recommended.',
+ 'Dein Spielerprofil':'Your player profile',
+ 'Dein Spielername':'Your player name',
+ 'Eigene Spielfigur ändern':'Change your own piece',
+ 'Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.':'Optional. Your name and avatar are saved for this match and in your player profile.',
+ 'Das Profil konnte in diesem Browser nicht gespeichert werden.':'This browser could not save your profile.',
+ 'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Profilfigur werden verschlüsselt an die andere Person übertragen. Teile die Einladung nur mit ihr. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 relays move codes. Your display name and chosen avatar are shared with the other player in encrypted form. Share the invitation only with them. The connection starts only after you confirm.',
+ 'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 relays move codes and technical setup data. The connection starts only after you confirm.',
+ '{0} hat die Partie verlassen.':'{0} left the match.',
+ 'Partie verlassen':'Leave match',
+ 'Die andere Person wird informiert, dass du die Partie verlässt.':'The other player will be told that you left the match.',
+ 'Die Abmeldung ist gespeichert und wird erneut gesendet.':'Your departure notice is saved and will be sent again.',
  'Online über Game4M3':'Online via Game4M3',
  'Online-Partie starten':'Start online match',
  'Online-Partie beitreten':'Join online match',
@@ -68,20 +78,28 @@ const relaySaved=seat=>{
  try{const saved=JSON.parse(sessionStorage.getItem(relayStorage(seat)));return saved?.playerId===seat?saved:null;}catch{return null;}
 };
 let relay=null, relayScript=null, relayTimer=null;
+let relayProfileCodec;
+const cleanOnlineProfile=p=>({name:R.string(p?.name),figure:R.figure(p?.figure)});
 function loadRelay(){
- if(globalThis.Game4M3Relay)return Promise.resolve(globalThis.Game4M3Relay);
- return relayScript??=new Promise((resolve,reject)=>{
-  const script=el('script');script.src='shared/game4m3-relay.js';
-  script.onload=()=>globalThis.Game4M3Relay?resolve(globalThis.Game4M3Relay):reject(Error('missing relay'));
-  script.onerror=()=>{relayScript=null;script.remove();reject(Error('missing relay'));};
-  document.head.append(script);
+ if(globalThis.Game4M3Relay&&relayProfileCodec)return Promise.resolve(globalThis.Game4M3Relay);
+ const load=(src,check)=>new Promise((resolve,reject)=>{
+  const script=el('script');script.src=src;
+  script.onload=()=>check()?resolve():reject(Error('missing relay module'));
+  script.onerror=()=>{script.remove();reject(Error('missing relay module'));};document.head.append(script);
  });
+ return relayScript??=(Promise.all([
+  globalThis.Game4M3Relay||load('shared/game4m3-relay.js',()=>globalThis.Game4M3Relay),
+  globalThis.Game4M3Profiles||load('shared/game4m3-profile.js?v=1',()=>globalThis.Game4M3Profiles)
+ ]).then(()=>{relayProfileCodec=globalThis.Game4M3Profiles.create('Game4M3:Chess:profile:2','CP2');return globalThis.Game4M3Relay;})
+ .catch(e=>{relayScript=null;throw e;}));
 }
 function relayInvitation(hash){
  try{
   if(!hash.startsWith('#chess-online='))return null;
-  const parts=hash.slice(14).split('.'),[gameId,joinKey,encoded]=parts;
-  if(parts.length<2||parts.length>3||!/^[1-9][0-9]{9}$/.test(gameId)||!/^[a-f0-9]{64}$/.test(joinKey)||encoded?.length>500)return null;
+  const parts=hash.slice(14).split('.'),[gameId,joinKey,encoded,key]=parts;
+  if(!/^[1-9][0-9]{9}$/.test(gameId)||!/^[a-f0-9]{64}$/.test(joinKey))return null;
+  if(parts.length===4&&encoded==='v2'&&/^[a-zA-Z0-9_-]{43}$/.test(key))return {gameId,joinKey,roomKey:key,names:[]};
+  if(parts.length<2||parts.length>3||encoded?.length>500)return null;
   const names=encoded?R.decode(encoded):['',''];
   return Array.isArray(names)&&names.length===2&&names.every(n=>typeof n==='string'&&n===R.string(n))?{gameId,joinKey,names}:null;
  }catch{return null;}
@@ -89,41 +107,64 @@ function relayInvitation(hash){
 function relayLink(session){
  const url=new URL(location.href);
  url.search='';url.searchParams.set('lang',I.lang);
- const names=session.gameState?.board?.players.map(p=>R.string(p.name));
- url.hash='chess-online='+session.gameId+'.'+session.joinKey+(names?.some(Boolean)?'.'+R.encode(names):'');return url.href;
+ const state=session.gameState,names=state?.inviteNames||state?.board?.players.map(p=>R.string(p.name));
+ const suffix=state?.roomKey?'.v2.'+state.roomKey:names?.some(Boolean)?'.'+R.encode(names):'';
+ url.hash='chess-online='+session.gameId+'.'+session.joinKey+suffix;return url.href;
 }
-function relayDisclosure(kind,run){
- const p=el('p',ort('Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.'));
- const privacy=el('a',ort('Datenschutzhinweis zu Game4M3'));privacy.href=relayPrivacy();privacy.target='_blank';privacy.rel='noopener noreferrer';
+function relayDisclosure(kind,run,ownProfile=null,sharesProfile=false,offerName=!!ownProfile&&!ownProfile.name){
+ const details=[];
+ if(ownProfile){
+  const show=()=>relayDisclosure(kind,run,ownProfile,sharesProfile,offerName),box=el('div',null,'profile-editor');
+  box.append(el('strong',ort('Dein Spielerprofil')));
+  if(offerName){
+   const label=el('label',ort('Dein Spielername')),name=el('input');name.id='chess-online-player-name';name.autocomplete='nickname';name.maxLength=26;name.value=ownProfile.name;
+   name.oninput=()=>{ownProfile.name=name.value;};label.append(name);box.append(label,el('small',ort('Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.')));
+  }else box.append(el('span',ownProfile.name));
+  const figure=btn(ort('Eigene Spielfigur ändern'),()=>figurePicker(null,ownProfile.figure,id=>{ownProfile.figure=id;show();},show));
+  const avatar=figureUrl(ownProfile.figure);
+  if(avatar){const pic=el('img',null,'figure-thumb');pic.alt='';pic.src=avatar;pic.width=44;pic.height=44;box.append(pic,el('span',figureLabel(ownProfile.figure)));}
+  if(Object.keys(figures).length)box.append(figure);
+  details.push(box);
+ }
+ const p=el('p',ort(sharesProfile?'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Profilfigur werden verschlüsselt an die andere Person übertragen. Teile die Einladung nur mit ihr. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.'));
+ const privacy=el('a',ort('Datenschutzhinweis zu Game4M3'),'game4m3-privacy-link');privacy.href=relayPrivacy();privacy.target='_blank';privacy.rel='noopener noreferrer';
  const status=el('p');status.setAttribute('role','status');
  const button=btn(ort(kind),async()=>{
   if(button.disabled)return;
+  if(offerName){
+   const next=cleanOnlineProfile(ownProfile);Object.assign(ownProfile,next);
+   if(next.name||next.figure){
+    try{localStorage.setItem('4m3-player-profile-v1',JSON.stringify(next));}
+    catch{status.textContent=ort('Das Profil konnte in diesem Browser nicht gespeichert werden.');return;}
+   }
+  }
   button.disabled=true;cancel.disabled=true;status.textContent=ort('Verbindung wird hergestellt …');
   const deny=e=>e.preventDefault();
   dialog.addEventListener('cancel',deny);const cross=dialog.querySelector('.dialog-head button');cross.disabled=true;
   try{await run();}
-  catch(e){status.textContent=ort(e?.chessKey||'Online-Partie konnte nicht gestartet werden. Wurde eine Anfrage möglicherweise angenommen, starte sie nicht blind erneut.');}
+  catch(e){status.textContent=ort(e?.chessKey||'Online-Partie konnte nicht gestartet werden. Wurde eine Anfrage möglicherweise angenommen, starte sie nicht blind erneut.');button.disabled=false;}
   finally{dialog.removeEventListener('cancel',deny);cross.disabled=false;cancel.disabled=false;}
  });
  button.className='primary';
  const cancel=btn(t('Abbrechen'),()=>dialog.close());
  const actions=el('div',null,'actions');actions.append(button,cancel);
- open(ort(kind),p,privacy,status,actions);
+ open(ort(kind),...details,p,privacy,status,actions);
+}
+function relayJoin(invite){
+ const ownProfile=cleanOnlineProfile(profile());
+ relayDisclosure('Online-Partie beitreten',()=>launchRelay(2,{...invite,ownProfile}),ownProfile,!!invite.roomKey);
 }
 function relayStartDialog(){
  const actions=el('div',null,'actions');
- const fields=['w','b'].map((side,i)=>{
-  const label=el('label',color(side)+' '),input=el('input');input.maxLength=26;input.placeholder=color(side);input.value=R.string(setupNames[i]);label.append(input);return {label,input};
- });
  for(const side of ['w','b'])actions.append(btn(color(side),()=>{
-  const names=fields.map(f=>R.string(f.input.value));
-  relayDisclosure('Online-Partie starten',()=>launchRelay(1,{side,aidLevels:setupAids.map(s=>Number(s.value)),names}));
+  const ownProfile=cleanOnlineProfile(profile());
+  relayDisclosure('Online-Partie starten',()=>launchRelay(1,{side,aidLevels:setupAids.map(s=>Number(s.value)),ownProfile}),ownProfile,true);
  }));
  for(const seat of [1,2]){
   const saved=relaySaved(seat);
-  if(saved)actions.append(btn(ort('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat))));
+  if(saved)actions.append(btn(ort('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat),null,!!saved.gameState?.roomKey)));
  }
- open(ort('Online über Game4M3'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),el('p',ort('Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.')),...fields.map(f=>f.label),actions);
+ open(ort('Online über Game4M3'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
 }
 function relayFailure(chessKey){const error=Error(chessKey);error.chessKey=chessKey;return error;}
 async function launchRelay(seat,fresh=null){
@@ -136,14 +177,18 @@ async function launchRelay(seat,fresh=null){
   else throw relayFailure('Es läuft bereits eine gespeicherte Online-Partie. Setze sie fort, bevor du diese Rolle erneut verwendest.');
  }
  if(fresh&&seat===1){
-  const created=await client.create(2);
-  const started=R.relayBoard(created?.gameId??client.getSession()?.gameId,1,{hostSide:fresh.side,aidLevels:fresh.aidLevels});
-  if(!started)throw Error('invalid room');
-  started.players.forEach((p,i)=>{p.name=fresh.names[i];});
-  client.saveGameState({board:started,configured:false});
+  const setup={hostSide:fresh.side,aidLevels:fresh.aidLevels};
+  await client.create(2,{board:null,configured:false,setup,ownProfile:fresh.ownProfile,roomKey:relayProfileCodec.newRoomKey()});
  }else if(fresh){
-  await client.join(fresh.gameId,fresh.joinKey,{board:null,configured:false,names:fresh.names});
+  await client.join(fresh.gameId,fresh.joinKey,{board:null,configured:false,names:fresh.names,ownProfile:fresh.ownProfile,roomKey:fresh.roomKey||null});
  }else if(!previous)throw Error('unavailable room');
+ const initial=client.getSession(),draft=initial?.gameState;
+ if(seat===1&&!draft?.board&&draft?.setup){
+  const board=R.relayBoard(initial.gameId,seat,draft.setup);
+  if(!board)throw Error('invalid room');
+  board.players[board.side==='w'?0:1]=cleanOnlineProfile(draft.ownProfile);
+  client.saveGameState({...draft,board});
+ }
  const session=client.getSession();if(!session||session.playerId!==seat)throw Error('invalid seat');
  relay={client,seat,busy:false,ready:false,closed:false,failures:0,message:'',pendingStop:false,ackPending:session.receivedThrough>0,retryMs:0};
  dialog.close();
@@ -163,6 +208,8 @@ function relayStatus(){
  if(relay.message)return ort(relay.message);
  if(relay.closed)return '';
  const session=relay.client.getSession();
+ if(session?.gameState?.leaving)return ort('Die Abmeldung ist gespeichert und wird erneut gesendet.');
+ if(session?.gameState?.departed&&game)return ort('{0} hat die Partie verlassen.',player(opposite(game.side)));
  if(session?.pending)return ort('Zug wird übertragen …');
  if(!relay.ready)return ort('Warte auf den Beitritt der anderen Person.');
  if(!session?.gameState?.configured)return ort('Warte auf die Spielregeln der Spielleitung.');
@@ -194,13 +241,21 @@ function showRelaySyncError(r,error){
   r.message='Verbindung unterbrochen. Versuche es in Kürze erneut.';
  }
 }
-function receiveRelay(r,entry){
+async function receiveRelay(r,entry){
  const s=r.client.getSession(),state=s.gameState;
  if(entry.id<=s.receivedThrough)return; // A lost ACK can cause a repeat.
  if(!state?.configured&&r.seat===2&&!state?.board&&entry.from===1){
   const config=R.relayConfig(entry.data),board=R.relayBoard(s.gameId,2,config);
   board?.players.forEach((p,i)=>{p.name=R.string(s.gameState?.names?.[i]);});
-  if(board){r.client.accept(entry.id,{board,configured:true});begin(board);return;}
+  if(board){if(state.ownProfile)board.players[board.side==='w'?0:1]=cleanOnlineProfile(state.ownProfile);r.client.accept(entry.id,{...state,board,configured:true});begin(board);return;}
+ }
+ if(entry.from===2&&r.seat===1&&entry.data==='CL1'){
+  r.client.accept(entry.id,{...state,departed:true});return;
+ }
+ if(entry.from===3-r.seat&&state?.roomKey&&game&&entry.data.startsWith('CP2:')){
+  const decoded=await relayProfileCodec.openProfile(state.roomKey,s.gameId,entry.from,entry.data);
+  const players=game.players.slice();players[game.side==='w'?1:0]=cleanOnlineProfile(decoded);
+  r.client.accept(entry.id,{...state,board:{...game,players}});game.players=players;return;
  }
  if(!state?.board||!state.configured||entry.from!==3-r.seat||
     !game||chess.turn()===game.side||chess.isGameOver()){
@@ -215,21 +270,33 @@ async function syncRelay(){
  const r=relay;if(!r||r.closed||r.busy||r.pendingStop||document.hidden)return;
  r.busy=true;
  try{
+  const previous=r.client.getSession();
+  if(previous?.gameState?.leaving){
+   if(previous.pending)await r.client.sendPending();
+   r.client.clear();relay=null;resetChess(false);return;
+  }
   const fresh=await r.client.poll();if(relay!==r)return;
   r.ready=fresh.ready===true;
   let s=r.client.getSession();
   if(r.ready&&r.seat===1&&!s.gameState?.configured&&s.gameState?.board){
    const b=s.gameState.board;
-   r.client.queue(R.relaySetup(b.side,b.aidLevels),{board:b,configured:true});
+   r.client.queue(R.relaySetup(b.side,b.aidLevels),{...s.gameState,board:b,configured:true});
   }
   if(r.ready&&r.client.getSession().pending)await r.client.sendPending();
   if(relay!==r)return;
-  for(const entry of fresh.messages){receiveRelay(r,entry);r.ackPending=true;}
+  for(const entry of fresh.messages){await receiveRelay(r,entry);r.ackPending=true;}
   await r.client.ackReceived();r.ackPending=false;
   if(relay!==r)return;
   s=r.client.getSession();
+  if(r.ready&&s.gameState?.configured&&s.gameState.roomKey&&!s.gameState.profileSent){
+   const data=await relayProfileCodec.sealProfile(s.gameState.roomKey,s.gameId,r.seat,s.gameState.ownProfile);
+   if(!r.client.getSession().pending){
+    r.client.queue(data,{...s.gameState,profileSent:true});
+    await r.client.sendPending();s=r.client.getSession();
+   }
+  }
   if(game?.mode==='server'&&chess.isGameOver()&&!s.pending){
-   if(r.seat===1&&fresh.pending===0){
+   if(r.seat===1&&fresh.pending===0&&!s.gameState?.departed){
     // If this cycle sent the last move, the earlier poll's pending count is stale.
     const current=await r.client.poll();
     if(current.pending===0){await r.client.finish();r.client.clear();r.closed=true;}
@@ -256,14 +323,29 @@ function relayStop(){
  const r=relay;if(!r)return;
  const status=el('p');status.setAttribute('role','status');
  const abort=r.seat===1&&!r.closed;
- const action=btn(ort(abort?'Online-Partie abbrechen':'Verbindung trennen'),async()=>{
+ const action=btn(ort(abort?'Online-Partie abbrechen':'Partie verlassen'),async()=>{
   if(r.busy){status.textContent=ort('Verbindung wird hergestellt …');return;}
   r.pendingStop=true;clearTimeout(relayTimer);action.disabled=true;
-  try{if(abort){await r.client.abort();r.client.clear();}}
-  catch(e){if(e?.status!==404){r.pendingStop=false;action.disabled=false;status.textContent=ort('Abbruch fehlgeschlagen. Die Partie bleibt gespeichert.');relayLater();return;}r.client.clear();}
+  try{
+   if(abort)await r.client.abort();
+   else if(!r.closed){
+    let s=r.client.getSession();
+    if(s.pending){await r.client.sendPending();s=r.client.getSession();}
+    if(!s.gameState?.leaving)r.client.queue('CL1',{...s.gameState,leaving:true});
+    await r.client.sendPending();
+   }
+   r.client.clear();
+  }catch(e){
+   if(e?.status!==404){
+    r.pendingStop=false;action.disabled=false;
+    status.textContent=ort(r.client.getSession()?.gameState?.leaving?'Die Abmeldung ist gespeichert und wird erneut gesendet.':'Abbruch fehlgeschlagen. Die Partie bleibt gespeichert.');
+    relayLater();return;
+   }
+   r.client.clear();
+  }
   relay=null;resetChess(false);
  });
- open(t('Partie beenden'),el('p',ort(abort?'Online-Partie abbrechen? Die andere Person kann dann nicht weiterspielen.':'Online-Partie verlassen? Du kannst sie bis zum Ablauf auf diesem Gerät fortsetzen.')),action,status);
+ open(t('Partie beenden'),el('p',ort(abort?'Online-Partie abbrechen? Die andere Person kann dann nicht weiterspielen.':'Die andere Person wird informiert, dass du die Partie verlässt.')),action,status);
 }
 function initRelay(){
  const launch=$('chess-online-start');launch.hidden=true;
@@ -272,7 +354,7 @@ function initRelay(){
  if(location.hash.startsWith('#chess-online=')){
   const invite=relayInvitation(location.hash);
   history.replaceState(null,'',location.pathname+location.search);
-  if(invite)relayDisclosure('Online-Partie beitreten',()=>launchRelay(2,invite));
+  if(invite)relayJoin(invite);
   else{$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=ort('Einladung ungültig oder abgelaufen.');}
   return true;
  }
@@ -403,8 +485,8 @@ function refreshSetup(){
  });
 
 }
-function figurePicker(i){
- const current=setupFigure[i],grid=el('div',null,'figure-grid');
+function figurePicker(i,current=setupFigure[i],onPick=null,onBack=null){
+ const grid=el('div',null,'figure-grid');
  const filters=el('div',null,'figure-filters'),result=el('small',null,'figure-result');
  let category=figures[current]?.category||'team',type='all';
  const groups={all:'Alle Kategorien',team:'4M3-Team',jobs:'Berufe',adults:'Erwachsene',children:'Kinder',animals:'Tiere',smileys:'Smileys',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
@@ -421,7 +503,7 @@ function figurePicker(i){
    b.setAttribute('aria-pressed',String(current===id));return b;
   }));
  }
- const choose=id=>{pinProfile(i);chosenFigures[i]=id;refreshSetup();dialog.close();};
+ const choose=id=>{if(onPick){onPick(id);return;}pinProfile(i);chosenFigures[i]=id;refreshSetup();dialog.close();};
  const clear=btn(t('Nur Farbe'),()=>choose(''));clear.className='figure-clear figure-clear-head';
  clear.setAttribute('aria-pressed',String(!current));
  for(const [entries,isType,label] of [[groups,false,'Kategorie'],[types,true,'Figurentyp']]){
@@ -437,7 +519,8 @@ function figurePicker(i){
   filters.append(wrap);
  }
  result.setAttribute('role','status');render();
- open(t(i===0?'Figur für Weiß':'Figur für Schwarz'),filters,result,grid);
+ if(onBack)filters.append(btn(t('Zurück zum Profil'),onBack));
+ open(i===null?ort('Eigene Spielfigur ändern'):t(i===0?'Figur für Weiß':'Figur für Schwarz'),filters,result,grid);
  dialog.querySelector('.dialog-head form').before(clear);
  dialog.addEventListener('close',()=>clear.remove(),{once:true});
 }
@@ -513,7 +596,7 @@ function canPlay(){
  if(!game||thinking||chess.isGameOver()||game.pending)return false;
  if(game.mode==='server'){
   const session=relay?.client.getSession();
-  if(!relay?.ready||relay.closed||relay.pendingStop||!session?.gameState?.configured||session.pending)return false;
+  if(!relay?.ready||relay.closed||relay.pendingStop||relay.busy||!session?.gameState?.configured||session.pending||session.gameState.departed||session.gameState.leaving)return false;
  }
  return game.mode==='local'||chess.turn()===game.side;
 }
@@ -1022,7 +1105,7 @@ function join(raw){
    const url=new URL(raw.trim()), here=new URL(location.href), live=new URL(canonical);
    if([here,live].some(u=>u.origin===url.origin&&u.pathname===url.pathname))incoming=relayInvitation(url.hash);
   }catch{}
-  if(incoming){stopScanner?.();stopScanner=null;relayDisclosure('Online-Partie beitreten',()=>launchRelay(2,incoming));return 'disclosed';}
+  if(incoming){stopScanner?.();stopScanner=null;relayJoin(incoming);return 'disclosed';}
  }
  const snapshot=invitation(raw);
  if(!snapshot)return false;

@@ -4,6 +4,7 @@ const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
 fs.mkdirSync(out+'/shared',{recursive:true});
 fs.copyFileSync('shared/game4m3-relay.js',out+'/shared/game4m3-relay.js');
+fs.copyFileSync('shared/game4m3-profile.js',out+'/shared/game4m3-profile.js');
 fs.copyFileSync('schlag-relay.js',out+'/schlag-relay.js');
 for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','game.js','local-players.js','saved-games.js','schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
 const catalogDir=process.env.FOURM3_FIGURES_DIR||'../4m3projects.github.io/spiele-assets/figuren';

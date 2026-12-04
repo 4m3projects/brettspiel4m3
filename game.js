@@ -101,7 +101,7 @@ function relayKit(){
   const load=src=>new Promise((resolve,reject)=>{
    const s=el('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('relay_load_failed'));};document.head.append(s);
   });
-  relayLoading=load('shared/game4m3-relay.js?v=lobby-1').then(()=>load('schlag-relay.js?v=profiles-2')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
+  relayLoading=load('shared/game4m3-relay.js?v=lobby-1').then(()=>load('shared/game4m3-profile.js?v=1')).then(()=>load('schlag-relay.js?v=profiles-3')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
  }
  return relayLoading;
 }
