@@ -31,6 +31,7 @@
 }
 .chess-square:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;z-index:1}
 .chess-piece{color:#17293e;font:clamp(22px,8cqw,58px)/1 'DejaVu Sans','Segoe UI Symbol',sans-serif;pointer-events:none;filter:drop-shadow(0 1px 1px #eff4ff)}
+.chess-square .chess-piece-art{display:block;width:80%;height:80%;object-fit:contain;filter:none!important;forced-color-adjust:none;color-scheme:only light}
 .chess-piece.white{color:#f8fbff;filter:drop-shadow(0 1px 1px #17293e);-webkit-text-stroke:.6px #17293e}
 :root[data-theme=dark] .chess-piece:not(.white){color:#101929;-webkit-text-stroke:.6px #9fb3d0;filter:none}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .chess-piece:not(.white){color:#101929;-webkit-text-stroke:.6px #9fb3d0;filter:none}}
