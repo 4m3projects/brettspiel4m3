@@ -7,6 +7,7 @@ function playerName(p,index=config.players.indexOf(p)){
  return p.name===key.replace('{0}',ordinal)?t(key,ordinal):p.name;
 }
 const OFFLINE=location.protocol==='file:'||document.documentElement.hasAttribute('data-offline');
+const PROFILE_PAGE=document.documentElement.hasAttribute('data-profile-page');
 const figures=OFFLINE?{}:globalThis.SchlagFigures||{};
 const figureGroups={team:'4M3-Team',jobs:'Berufe',adults:'Erwachsene',children:'Kinder',animals:'Tiere',smileys:'Smileys',sports:'Sport',fantasy:'Fantasie',space:'Weltraum'};
 const figureGenders={male:'Männlich',female:'Weiblich',neutral:'Neutral'};
@@ -36,13 +37,30 @@ let journal=[],historyRefresh=null,lastShownTurnCode=null;
 let selected=null,diceMask=0,rollingFaces=null,animating=false,visual=null,generation=0,audio,sound=true,volume=.55;
 const enc=v=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(v)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
 const dec=v=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-const profileKey='4m3-schlag-profile-v1';
+const profileKey=OFFLINE?'4m3-schlag-offline-profile-v1':'4m3-player-profile-v1';
+const legacyProfileKey='4m3-schlag-profile-v1';
 const profileName=value=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,26).replace(/[\ud800-\udbff]$/,'').trim():'';
 function cleanProfile(value){
  return {name:profileName(value?.name),figure:validFigure(value?.figure)?value.figure:''};
 }
-let myProfile=cleanProfile();
-try{myProfile=cleanProfile(JSON.parse(localStorage.getItem(profileKey)));}catch{}
+function readProfile(){
+ try{
+  const shared=localStorage.getItem(profileKey);
+  if(shared!==null)return cleanProfile(JSON.parse(shared));
+  const old=cleanProfile(JSON.parse(localStorage.getItem(legacyProfileKey)));
+  if(old.name||old.figure)try{localStorage.setItem(profileKey,JSON.stringify(old));}catch{}
+  return old;
+ }catch{return cleanProfile();}
+}
+let myProfile=readProfile();
+function adoptProfile(next){
+ const old=myProfile;myProfile=next;
+ const first=$('names').querySelector('.name-card'),field=first?.querySelector('input'),figure=first?.querySelector('.figure-picker');
+ if(field&&field.value===old.name)field.value=next.name;
+ if(figure&&figure.dataset.figure===old.figure)figure.dataset.figure=next.figure;
+ setupRows();
+}
+window.addEventListener('storage',e=>{if(e.key===profileKey)adoptProfile(readProfile());});
 const profileQrCode=profile=>'SMP1:'+enc([profile.name||profileName(figureName(profile.figure)),profile.figure]);
 function parseProfileQr(raw){
  try{
@@ -1129,24 +1147,21 @@ function showProfileEditor(draft={...myProfile}){
   shareProfile.disabled=!(myProfile.name||myProfile.figure)||edited.name!==myProfile.name||edited.figure!==myProfile.figure;
  };
  name.oninput=()=>{draft.name=name.value;status.textContent='';update();};
- actions.append(saveProfile,...(!OFFLINE?[shareProfile]:[]),btn(t('Zurück zu Einstellungen'),()=>{
+ actions.append(saveProfile,...(!OFFLINE?[shareProfile]:[]),btn(t(PROFILE_PAGE?'Schließen':'Zurück zu Einstellungen'),()=>{
+  if(PROFILE_PAGE){closeModal();$('open-profile-page').focus();return;}
   showSettings();$('modal').querySelector('.profile-settings')?.focus({preventScroll:true});
  }));
  form.append(actions,status);
  form.onsubmit=e=>{
   e.preventDefault();
-  const next=cleanProfile(draft),old=myProfile;
+  const next=cleanProfile(draft);
   try{
-   if(next.name||next.figure)localStorage.setItem(profileKey,JSON.stringify(next));else localStorage.removeItem(profileKey);
+   localStorage.setItem(profileKey,JSON.stringify(next));
   }catch{status.textContent=t('Das Profil konnte in diesem Browser nicht gespeichert werden.');return;}
-  myProfile=next;draft.name=name.value=next.name;
-  const first=$('names').querySelector('.name-card'),firstName=first?.querySelector('input'),firstFigure=first?.querySelector('.figure-picker');
-  if(firstName&&firstName.value===old.name)firstName.value=next.name;
-  if(firstFigure&&firstFigure.dataset.figure===old.figure)firstFigure.dataset.figure=next.figure;
-  setupRows();
+  adoptProfile(next);draft.name=name.value=next.name;
   status.textContent=t('Profil gespeichert.');update();
  };
- modal(t('Mein Spielerprofil'),el('p',t('Dein Profil bleibt in diesem Browser. Es füllt den ersten Platz vor, lässt sich dort aber für jede Partie ändern.')),form);
+ modal(t('Mein Spielerprofil'),el('p',t(OFFLINE?'Dein Profil bleibt in diesem Browser. Es füllt den ersten Platz vor, lässt sich dort aber für jede Partie ändern.':'Ein Profil für 4M3-Spiele in diesem Browser. Dein Name ist ein Vorschlag für Platz 1; deine Lieblingsfigur erscheint in Spielen, die Figurenbilder unterstützen.')),form);
  $('modal').scrollTop=0;name.focus({preventScroll:true});update();
 }
 function showSettings(){
@@ -1274,8 +1289,12 @@ document.addEventListener('schlag-languagechange',()=>{
  if(!$('setup-error').hidden)$('setup-error').textContent=t(setupMessage);
  renderFullscreenLabel();renderShakeControls();render();
 });
-window.addEventListener('hashchange',()=>{if(location.hash)boot();});
-boot().finally(()=>{
+window.addEventListener('hashchange',()=>{if(location.hash&&!PROFILE_PAGE)boot();});
+if(PROFILE_PAGE){
+ $('open-profile-page').onclick=()=>showProfileEditor();
+ $('open-profile-page').focus();
+ showProfileEditor();
+}else boot().finally(()=>{
  $('start-local').disabled=false;
  $('join').disabled=false;
  $('boot-note').hidden=true;

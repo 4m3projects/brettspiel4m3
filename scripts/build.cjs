@@ -24,6 +24,10 @@ const withStyles=source.replace(/<link rel="stylesheet" href="style\.css(?:\?[^"
 const live=withStyles.replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','figure-catalog.js','saved-games.js','schlag-save.js','game.js'].map(script).join(''));
 if(/<script src=|rel="stylesheet"/.test(live))throw Error('Externe Abhängigkeit beim Spielstart');
 fs.writeFileSync(out+'/schlag-mich-nicht.html',live);
+const profile=live.replace('<html lang="de">','<html lang="de" data-profile-page>')
+ .replace('<title>Schlag mich nicht | Brettspiel4M3</title>','<title>Mein Spielerprofil</title>')
+ .replace('<section id="shared-profile-page" hidden>','<section id="shared-profile-page">');
+fs.writeFileSync(out+'/spielerprofil.html',profile);
 const catalog=read('index.html')
  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>')
  .replace(/<script src="(i18n|rules|saved-games|schlag-save|save-settings)\.js"><\/script>/g,(_,name)=>script(name+'.js'));

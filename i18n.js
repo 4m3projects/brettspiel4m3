@@ -326,6 +326,10 @@
   "In allen Kategorien suchen": "Search all categories",
   "Figur für Platz {0}": "Character for seat {0}",
   "Neutral: Figuren ohne zugeordnetes Geschlecht, etwa Tiere oder Smileys.": "Neutral: characters without an assigned gender, such as animals or smileys.",
+  "Ein Profil für 4M3-Spiele in diesem Browser. Dein Name ist ein Vorschlag für Platz 1; deine Lieblingsfigur erscheint in Spielen, die Figurenbilder unterstützen.": "One profile for 4M3 games in this browser. Your name is the default for seat 1; your favorite character appears in games that support character artwork.",
+  "Dein Spielerprofil gilt für 4M3-Spiele in diesem Browser. Du brauchst kein Konto.": "Your player profile is shared by 4M3 games in this browser. No account needed.",
+  "Profil öffnen": "Open profile",
+  "Zu den Spielen": "Back to games",
 };
  const root=document.documentElement;
  const preference='4m3-schlag-language';
