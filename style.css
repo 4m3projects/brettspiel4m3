@@ -15,3 +15,6 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 .dice-visual.rolling{animation:dice-jitter .42s ease-in-out}.dice-visual.rolling .die-face{animation:none}@media(prefers-reduced-motion:reduce){.dice-visual.rolling{animation:none}}
 .die-wrap .die-face.numeric{display:grid;grid-template:none;place-items:center;font-size:clamp(17px,5vw,29px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1;padding:2px}
 .game-dock{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}.dock-side,.dock-mid{display:flex;align-items:center;gap:inherit}.dock-right{justify-content:flex-end}.dock-mid{justify-content:center}.boot-note{color:var(--muted);animation:boot-note-reveal 0s .4s both}@keyframes boot-note-reveal{from{visibility:hidden}to{visibility:visible}}
+.piece.allowed,.move-target{user-select:none;-webkit-touch-callout:none}.piece.piece-selected .token{stroke:#ffc345;stroke-width:4.5}.move-target{fill:#fff0;stroke:#a96000;stroke-width:4;stroke-dasharray:7 3;cursor:pointer;pointer-events:all}.move-target:focus-visible{stroke:#ffb000;stroke-width:6;stroke-dasharray:none;outline:none}
+
+.capture-target{cursor:pointer}
