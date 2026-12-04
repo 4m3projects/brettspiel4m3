@@ -22,3 +22,11 @@ Die QR-Erzeugung stammt aus Vier4m3. Der lokale QR-Decoder ist jsQR 1.4.0, lizen
 ### Figuren veröffentlichen
 
 Neue Figuren werden ausschließlich im [Hauptprojekt](https://github.com/4m3projects/4m3projects.github.io/tree/main/spiele-assets/figuren) gepflegt. Sobald dessen öffentliche Galerie den neuen Katalog und die Bilder ausliefert, übernimmt der stündliche Brettspiel-Workflow den Stand. Bei unverändertem Katalog veröffentlicht er nichts. Über „Run workflow“ lässt sich die Übernahme nach dem Hauptseiten-Deploy sofort anstoßen. Ein fehlendes Bild, eine fehlende alte ID oder ein während der Prüfung wechselnder Katalog stoppt die Veröffentlichung; der bisherige Spielstand der Website bleibt online. Die Offline-Datei enthält weiterhin keine Figurenbilder.
+
+## Schach
+
+`schach.html` bietet klassisches Schach (lokal, gegen den Computer oder auf zwei Geräten mit rollenbezogener Einladung und Zugcodes/QR). Die zentrale Speicherverwaltung unterstützt laufende und abgeschlossene Partien; der Zugverlauf ist als PGN exportierbar. Der Name und die Lieblingsfigur aus dem 4M3-Profil sind eine Voreinstellung. Diese Profilfiguren sind Avatare, keine Ersetzung der sechs Schachfigurentypen. Zwei Darstellungsstile, Weiß oder Schwarz gegen den Computer, Brett drehen und Rückgängig im lokalen Spiel.
+
+Die Regelbibliothek [chess.js 1.4.0](https://github.com/jhlywa/chess.js) unter BSD-2-Clause ist für die selbstständige Browser- und Offline-Fassung eingebettet; der Lizenztext steht in `chess/vendor.js`. Die eigene Suchlogik arbeitet in einem Web Worker: iterative Vertiefung, Alpha-Beta-Suche und Zeitbudget von 80 bis 1600 ms. Die tatsächliche Suchtiefe hängt von Stellung und Gerät ab, keine Elo-Zusagen. Dreifache Wiederholung und 50-Züge-Regel werden in dieser Freizeitversion automatisch als Remis erkannt. Die offline herunterladbare Datei `Schach.html` braucht keinen Server; Geräte-Einladungen, Profilbilder und die zentrale Online-Speicherverwaltung sind darin nicht verfügbar. Für laufende Offline-Partien wird, soweit der Browser lokalen Speicher zulässt, eine getrennte Wiederaufnahme gespeichert.
+
+Tests: `node --test chess/chess.test.cjs`. Der reguläre Build erzeugt beide HTML-Versionen.
