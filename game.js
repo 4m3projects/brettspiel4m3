@@ -273,27 +273,11 @@ function openFigurePicker(index,launcher,onPick,onBack){
  close.before(plain);
  draw();category.focus({preventScroll:true});
 }
-let activeProfileCard=null;
-function revealLocalProfile(card){
- if(activeProfileCard&&activeProfileCard!==card)activeProfileCard.querySelector('.local-profile-select').hidden=true;
- activeProfileCard=card;
- const select=card?.querySelector('.local-profile-select');
- if(select)select.hidden=select.dataset.available!=='true';
-}
-function dismissLocalProfile(event){
- if(!activeProfileCard)return;
- const name=activeProfileCard.querySelector('.local-profile-name');
- const select=activeProfileCard.querySelector('.local-profile-select');
- if(event.target!==name&&!select.contains(event.target))revealLocalProfile(null);
-}
-document.addEventListener('click',dismissLocalProfile);
-document.addEventListener('focusin',dismissLocalProfile);
 function setupRows(preserve=true){
  const before=preserve?[...$('names').querySelectorAll('input')].map(n=>n.value):[];
  const count=+$('count').value, prev=Math.min(+$('cpus').value,count-1);
  $('cpus').replaceChildren(...Array.from({length:count},(_,i)=>new Option(String(i),String(i))));
  $('cpus').value=String(preserve?prev:0);
- revealLocalProfile(null);
  $('names').replaceChildren();$('names').dataset.count=String(count);setupRefresh=[];
  for(let i=0;i<count;i++){
   const human=i<count-(+$('cpus').value);
@@ -332,38 +316,43 @@ function setupRows(preserve=true){
    }
    card.append(actions);
   }
-  const profileSelect=el('select',null,'local-profile-select');
-  profileSelect.hidden=true;
-  profileSelect.setAttribute('aria-label',t('Gespeichertes Profil für Platz {0}',i+1));
-  profileSelect.onchange=()=>{
-   setupProfileRows.forEach((profile,seat)=>{
-    if(seat!==i&&setupProfileChoices[seat]===undefined)setupProfileChoices[seat]=profile.id;
+  let profileRows=[],appliedProfile='';
+  const profileButton=btn(t('Spielprofil wählen'),()=>{
+   const title=t('Gespeichertes Profil für Platz {0}',i+1);
+   const options=[{id:'',name:t('Platzvorgabe')},...profileRows.map(profile=>({
+    id:profile.id,name:profile.id===localPlayers.selfId?t('Mein Profil')+(profile.name?' · '+profile.name:''):profile.name
+   }))];
+   const list=localPlayers.profileChoiceList(options,appliedProfile,id=>{
+    if(id&&!profileRows.some(profile=>profile.id===id)){closeModal();return;}
+    if(id!==appliedProfile){
+     setupProfileRows.forEach((profile,seat)=>{
+      if(seat!==i&&setupProfileChoices[seat]===undefined)setupProfileChoices[seat]=profile.id;
+     });
+     setupProfileChoices[i]=id;
+     setupNames[i]=setupFigures[i]=undefined;
+     refreshLocalDefaults();
+    }
+    closeModal();
    });
-   setupProfileChoices[i]=profileSelect.value;
-   setupNames[i]=setupFigures[i]=undefined;
-   refreshLocalDefaults();
-  };
-  if(human){
-   const anchor=el('div',null,'local-profile-anchor');
-   anchor.append(profileSelect);label.after(anchor);
-   name.addEventListener('focus',()=>revealLocalProfile(card));
-   name.addEventListener('click',()=>revealLocalProfile(card));
-  }
+   // A button tap, rather than focus on the input, opens the choices without a keyboard.
+   profileButton.focus({preventScroll:true});
+   const dialog=$('dialog');
+   dialog.addEventListener('close',()=>{
+    if(profileButton.isConnected&&!profileButton.hidden&&!state)profileButton.focus({preventScroll:true});
+   },{once:true});
+   modal(title,list);
+   (list.querySelector('[aria-current=true]')||list.querySelector('button'))?.focus({preventScroll:true});
+  },'local-profile-button');
+  profileButton.hidden=true;
+  profileButton.setAttribute('aria-haspopup','dialog');
+  profileButton.setAttribute('aria-label',t('Gespeichertes Profil für Platz {0}',i+1));
+  if(human)label.after(profileButton);
   $('names').append(card);
-  let profileItems='';
   setupRefresh.push((defaults,options,hasProfiles)=>{
    if(setupNames[i]===undefined)name.value=human?defaults.name:'';
    if(setupFigures[i]===undefined)applyFigure(human?defaults.figure:'');
-   profileSelect.dataset.available=String(human&&hasProfiles);
-   profileSelect.hidden=activeProfileCard!==card||!hasProfiles;
-   if(!human||!hasProfiles)return;
-   const items=JSON.stringify(options);
-   if(items!==profileItems){
-    profileItems=items;
-    profileSelect.replaceChildren(new Option(t('Platzvorgabe'),''),...options.map(profile=>
-     new Option(profile.id===localPlayers.selfId?t('Mein Profil')+(profile.name?' · '+profile.name:''):profile.name,profile.id)));
-   }
-   profileSelect.value=defaults.id;
+   profileRows=options;appliedProfile=defaults.id;
+   profileButton.hidden=!human||!hasProfiles;
   });
  }
  // Rebuilding controls during language/layout changes should not swap out the
