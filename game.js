@@ -21,11 +21,18 @@ function parseInvite(value){
   if(url.origin!=='https://4m3projects.github.io'||url.pathname!==new URL(canonical).pathname)return null;
   const raw=/^#sm1=([A-Za-z0-9_-]{1,2500})$/.exec(url.hash)?.[1];if(!raw)return null;
   const [v,settings,seat,check]=dec(raw);
-  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5].includes(settings.length)||!Array.isArray(settings[3]))return null;
+  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6].includes(settings.length)||!Array.isArray(settings[3]))return null;
   let previousHost=0;
   const c={id:settings[0],rule:R.MODES[settings[1]],level:settings[2],
    players:settings[3].map(([pos,name,color,cpu],i)=>{if(!cpu)previousHost=i;return {seat:pos,name,color:'#'+color,cpu:cpu===1,host:previousHost};})};
-  if(settings.length===5){if(![2,3,4].includes(settings[4]))return null;c.dice=settings[4];}
+  if(settings.length>=5){
+   if(![1,2,3,4].includes(settings[4]))return null;
+   if(settings[4]>1)c.dice=settings[4];
+  }
+  if(settings.length===6){
+   if(!Number.isInteger(settings[5])||settings[5]<2||settings[5]>21)return null;
+   if(settings[5]!==6)c.sides=settings[5];
+  }
   if(!Array.isArray(c.players)||c.players.length<2||c.players.length>4||
   typeof c.id!=='string'||!/^[a-z0-9]+$/.test(c.id)||!R.MODES.includes(c.rule)||!Number.isInteger(c.level)||c.level<1||c.level>5||
   !Number.isInteger(seat)||!c.players[seat]||c.players[seat].cpu||c.players.filter(p=>!p.cpu).length<2||c.players[0].cpu)return null;
@@ -41,7 +48,8 @@ function parseInvite(value){
 }
 function inviteLink(seat){
  const settings=[config.id,R.MODES.indexOf(config.rule),config.level,config.players.map(p=>[p.seat,p.name,p.color.slice(1),p.cpu?1:0])];
- if(R.diceCount(config)>1)settings.push(config.dice);
+ if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
+ else if(R.diceCount(config)>1)settings.push(config.dice);
  return canonical+'#sm1='+enc([1,settings,seat,R.checksum([settings,seat])]);
 }
 function boot(){
@@ -57,7 +65,7 @@ function setupRows(preserve=true){
  const before=preserve?[...$('names').querySelectorAll('input')].map(n=>n.value):[];
  const count=+$('count').value, prev=Math.min(+$('cpus').value,count-1);
  $('cpus').replaceChildren(...Array.from({length:count},(_,i)=>new Option(String(i),String(i))));
- $('cpus').value=String(preserve?prev:1);
+ $('cpus').value=String(preserve?prev:0);
  $('names').replaceChildren();
  for(let i=0;i<count;i++){
   const label=el('label',i>=count-(+$('cpus').value)?'Computer '+(i+1):'Spieler '+(i+1));
@@ -77,6 +85,7 @@ function start(remote=false){
  config={id:randomId(),rule:document.querySelector('[name=rule]:checked').value,level:+$('level').value,
   players:seats.map((seat,i)=>({seat,name:fields[i*2].value.trim()||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
  if(+$('dice-count').value>1)config.dice=+$('dice-count').value;
+ if(+$('dice-sides').value!==6)config.sides=+$('dice-sides').value;
  diceMask=0;selected=null;state=R.initial();local=remote?0:-1;pending=batch=null;lastError='';save();window.scrollTo(0,0);render();
  if(remote)showInvites();
 }
@@ -88,7 +97,8 @@ function reset(){
  closeModal();render();window.scrollTo(0,0);
 }
 function randDie(){
- const n=new Uint8Array(1);do{crypto.getRandomValues(n);}while(n[0]>=252);return n[0]%6+1;
+ const sides=R.diceSides(config),limit=Math.floor(256/sides)*sides,n=new Uint8Array(1);
+ do{crypto.getRandomValues(n);}while(n[0]>=limit);return n[0]%sides+1;
 }
 function initAudio(){
  if(!sound)return;
@@ -137,7 +147,7 @@ function animateRoll(faces,complete){
  function spin(){
   if(id!==generation)return;
   if(step>=6){rollingFaces=null;animating=false;complete();return;}
-  rollingFaces=faces.map((v,i)=>step===5?v:1+(v+i*3+step*5)%6);step++;
+  rollingFaces=faces.map((v,i)=>step===5?v:1+(v+i*3+step*5)%R.diceSides(config));step++;
   render();setTimeout(spin,step===6?110:52);
  }
  spin();
@@ -145,6 +155,7 @@ function animateRoll(faces,complete){
 function rollAction(){return multi()?{t:'w',ds:Array.from({length:config.dice},randDie)}:{t:'r',d:randDie()};}
 function face(value){
  const d=el('span',null,'die-face');d.setAttribute('aria-hidden','true');
+ if(R.diceSides(config)!==6){d.classList.add('numeric');d.textContent=value||'–';return d;}
  const dots={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[value]||[];
  for(let i=0;i<9;i++)d.append(el('span',null,dots.includes(i)?'pip active':'pip'));
  return d;
@@ -498,4 +509,6 @@ if(OFFLINE){
  $('download').hidden=true;$('dockhome').href=canonical;
  document.querySelectorAll('#top nav a').forEach((a,i)=>a.href=i?new URL('./',canonical).href:new URL('../infos/projekte/spiele/',canonical).href);
 }
+$('dice-sides').replaceChildren(...Array.from({length:20},(_,i)=>new Option('1 bis '+(i+2)+(i===4?' · Standard':''),String(i+2))));
+$('dice-sides').value='6';
 setupRows(false);boot();

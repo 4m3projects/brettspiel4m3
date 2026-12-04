@@ -103,3 +103,21 @@ test('multi-dice code replay respects remaining dice and checks the full batch',
  assert.equal(R.read(cfg,base,R.code(cfg,base,actions.slice(0,3))),null);
  assert.equal(R.read({...cfg,dice:3},base,R.code(cfg,base,actions)),null);
 });
+test('alternative dice release on their highest face, including W2, W4 and W21',()=>{
+ for(const sides of [2,4,8,21]){
+  const cfg={...c(),sides},s=R.initial();
+  assert.equal(R.apply(cfg,s,r(sides+1)),null);
+  assert.equal(R.apply(cfg,s,r(sides-1)).die,0);
+  const a=[r(sides),m(0)];const n=R.read(cfg,s,R.code(cfg,s,a));
+  assert.equal(n.pieces[0][0],0);assert.equal(n.turn,0);
+  assert.equal(R.read({...cfg,sides:6},s,R.code(cfg,s,a)),null);
+ }
+});
+test('high-faced multi-dice values survive compact codes and cannot be reused',()=>{
+ const cfg={...c(),sides:21,dice:4},s=R.initial();
+ const a=[{t:'w',ds:[14,7,10,12]},{t:'p',i:0,mask:3},{t:'p',i:0,mask:4},{t:'p',i:0,mask:8}];
+ const n=R.read(cfg,s,R.code(cfg,s,a));
+ assert.deepEqual(n.rolled,[14,7,10,12]);assert.equal(n.turn,1);assert.equal(n.pieces[0][0],22);
+ const bad=[...a.slice(0,2),{t:'p',i:0,mask:1}];
+ assert.equal(R.read(cfg,s,R.code(cfg,s,bad)),null);
+});

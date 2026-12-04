@@ -14,7 +14,7 @@ function moves(s,c,d=s.die){
   return null;};
  const options=[];
  own.forEach((p,i)=>{
-  if(p<0&&d!==6)return;
+  if(p<0&&d!==diceSides(c))return;
   let to=p<0?0:p+d;
   if(to>43||own.includes(to))return;
   if(to>=40&&own.some(v=>v>=40&&v>p&&v<to))return;
@@ -28,6 +28,7 @@ function moves(s,c,d=s.die){
  return options.some(m=>own[m.i]<0)?options.filter(m=>own[m.i]<0):options;
 }
 function diceCount(c){return c.dice||1;}
+function diceSides(c){return c.sides||6;}
 function selection(s,mask){
  if(!Number.isInteger(mask)||mask<1||mask>=1<<s.dice.length)return 0;
  let sum=0;
@@ -49,7 +50,7 @@ function multiApply(c,s,a){
  const advance=()=>{n.turn=(n.turn+1)%c.players.length;n.die=0;};
  const hasMove=()=>multiMoves(n,c).length>0;
  if(a.t==='w'){
-  if(s.die||!Array.isArray(a.ds)||a.ds.length!==diceCount(c)||!a.ds.every(d=>Number.isInteger(d)&&d>=1&&d<=6))return null;
+  if(s.die||!Array.isArray(a.ds)||a.ds.length!==diceCount(c)||!a.ds.every(d=>Number.isInteger(d)&&d>=1&&d<=diceSides(c)))return null;
   n.dice=a.ds.slice();n.rolled=a.ds.slice();n.die=1;n.last={...a,seat,pass:false};
   if(!hasMove()){n.last.pass=true;advance();}
  }else if(a.t==='p'){
@@ -74,10 +75,10 @@ function apply(c,s,a){
  const n=structuredClone(s), seat=c.players[s.turn].seat;
  const advance=()=>{n.turn=(n.turn+1)%c.players.length;n.tries=0;};
  if(a.t==='r'){
-  if(s.die||!Number.isInteger(a.d)||a.d<1||a.d>6)return null;
+  if(s.die||!Number.isInteger(a.d)||a.d<1||a.d>diceSides(c))return null;
   n.die=a.d;n.last={...a,seat,pass:false};
   if(!moves(n,c).length){n.die=0;n.last.pass=true;
-   if(a.d===6)n.tries=0;
+   if(a.d===diceSides(c))n.tries=0;
    else if(s.pieces[seat].every(p=>p===-1)&&s.tries<2)n.tries++;
    else advance();
   }
@@ -88,7 +89,7 @@ function apply(c,s,a){
   n.last={...a,seat,to:m.to,hit:m.hit,d:s.die};
   n.die=0;n.tries=0;
   if(n.pieces[seat].every(p=>p>=40))n.winner=s.turn;
-  else if(s.die!==6)advance();
+  else if(s.die!==diceSides(c))advance();
  }else return null;
  n.step++;return n;
 }
@@ -103,10 +104,12 @@ function checksum(v){let h=2166136261;for(const c of JSON.stringify(v))h=Math.im
 function proof(c,s){
  const v=[c.id,c.rule,c.players,c.level,s.step,s.turn,s.die,s.tries,s.pieces,s.winner];
  if(diceCount(c)>1)v.push(c.dice,s.dice||[],s.rolled||[]);
+ if(diceSides(c)!==6)v.push(diceSides(c));
  return checksum(v);
 }
 function encodeAction(a){
- if(a.t==='w')return 'w'+a.ds.length+a.ds.join('');
+ if(a.t==='w')return (a.ds.some(d=>d>6)?'z':'w')+a.ds.length+a.ds.map(d=>d.toString(36)).join('');
+ if(a.t==='r'&&a.d>6)return 's'+a.d.toString(36);
  if(a.t==='p')return 'p'+a.i+a.mask.toString(16);
  return a.t+(a.t==='r'?a.d:a.i);
 }
@@ -115,11 +118,12 @@ function decodeActions(text){
  for(let i=0;i<text.length;){
   const t=text[i++];
   if(t==='r'&&/[1-6]/.test(text[i]||''))a.push({t,d:+text[i++]});
+  else if(t==='s'&&/[7-9a-l]/.test(text[i]||''))a.push({t:'r',d:parseInt(text[i++],36)});
   else if(t==='m'&&/[0-3]/.test(text[i]||''))a.push({t,i:+text[i++]});
-  else if(t==='w'&&/[2-4]/.test(text[i]||'')){
+  else if((t==='w'||t==='z')&&/[2-4]/.test(text[i]||'')){
    const n=+text[i++],values=text.slice(i,i+n);
-   if(values.length!==n||!/^[1-6]+$/.test(values))return null;
-   a.push({t,ds:[...values].map(Number)});i+=n;
+   if(values.length!==n||!(t==='w'?/^[1-6]+$/:/^[1-9a-l]+$/).test(values))return null;
+   a.push({t:'w',ds:[...values].map(d=>parseInt(d,36))});i+=n;
   }else if(t==='p'&&/[0-3]/.test(text[i]||'')&&/[1-9a-f]/.test(text[i+1]||''))a.push({t,i:+text[i++],mask:parseInt(text[i++],16)});
   else return null;
   if(a.length>160)return null;
@@ -143,7 +147,7 @@ function read(c,s,raw){
  if(s.die||(s.winner===null&&c.players[s.turn].cpu))return null;
  return s;
 }
-const R={TRACK,LANES,MODES,initial,at,moves,diceCount,selection,multiMoves,apply,cpu,checksum,code,read};
+const R={TRACK,LANES,MODES,initial,at,moves,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 

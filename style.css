@@ -13,3 +13,4 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 @keyframes dice-jitter{0%,100%{transform:translateY(0)}28%{transform:translateY(-5px) rotate(9deg)}57%{transform:translateY(-2px) rotate(-8deg)}80%{transform:translateY(-4px) rotate(3deg)}}
 @media(prefers-reduced-motion:reduce){.dice-visual.rolling .die-face{animation:none}}
 .dice-visual.rolling{animation:dice-jitter .42s ease-in-out}.dice-visual.rolling .die-face{animation:none}@media(prefers-reduced-motion:reduce){.dice-visual.rolling{animation:none}}
+.die-wrap .die-face.numeric{display:grid;grid-template:none;place-items:center;font-size:clamp(17px,5vw,29px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1;padding:2px}
