@@ -33,15 +33,15 @@
 <button type="button" class="icon" id="zoom-in" aria-label="Hineinzoomen" title="Hineinzoomen">+</button>
 </div>
 </div>
-<div class="card play"><small id="shake-hint" hidden></small><div class="playline"><div><p id="status" role="status"></p><small id="detail"></small></div></div><div class="move-choices" id="moves"></div>
+<div class="card play"><small id="shake-hint" hidden></small><small id="detail"></small>
 <div id="exchange" hidden><label class="auto"><input type="checkbox" id="autoqr"> QR automatisch anzeigen</label><div id="send" hidden><p>Schick deinen Zugcode an alle Mitspieler.</p><output id="out"></output><div class="actions"><button id="copy">Code kopieren</button><button id="showqr">Als QR zeigen</button><button id="sent">✓ Gesendet</button></div></div><form id="receive" hidden><label for="inc">Zugcode eintragen</label><div class="actions"><input id="inc" autocomplete="off" spellcheck="false"><button class="primary" type="submit">Übernehmen</button><button type="button" id="scan">QR scannen</button></div></form><p id="message" role="status"></p></div>
 </div></section>
 </main>
 <div id="game-bottom">
 <div id="dice-tray" hidden><div class="dice-tray">
 <div class="turn-line">
-<div id="roll-turn" class="roll-turn" role="status"><small id="roll-turn-label"></small><strong id="roll-turn-name"></strong></div>
-<button id="roll" class="primary">Würfeln</button>
+<div id="roll-turn" class="roll-turn"><small id="roll-turn-label"></small><strong id="roll-turn-name"></strong><small id="status" role="status"></small></div>
+<button id="roll" class="primary">Würfeln</button><div class="move-controls" id="moves" hidden></div>
 </div>
 <div class="dice-line">
 <div id="dice-visual" class="dice-visual" role="group" aria-label="Würfel"></div>
