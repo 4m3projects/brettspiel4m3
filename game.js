@@ -91,7 +91,7 @@ function parseProfileQr(raw){
 const el=(tag,txt,cls)=>{const a=document.createElement(tag);if(txt)a.textContent=txt;if(cls)a.className=cls;return a;};
 const btn=(txt,fn,cls)=>{const a=el('button',txt,cls);a.type='button';a.onclick=fn;return a;};
 const active=()=>config?.players[state.turn];
-const relayTest=!OFFLINE&&!PROFILE_PAGE&&new URL(location.href).searchParams.get('game4m3-test')==='1';
+const relayEnabled=!OFFLINE&&!PROFILE_PAGE;
 let relay=null, relayLoading, relayOptions=null, relayTimer, relayBusy=false, relayReady=false, relayNotice='', relayPaused=false, relayBackoff=0;
 const relayStoreKey='4m3-schlag-relay-test-v1';
 function relayKit(){
@@ -104,9 +104,9 @@ function relayKit(){
  return relayLoading;
 }
 function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions};}
-function relayConfig(o,id){
+function relayConfig(o,id,names=[]){
  const seats=o.board==='classic'&&o.count===2?[0,2]:Array.from({length:o.count},(_,i)=>i);
- return {id:'online'+id,rule:o.rule,level:3,players:seats.map((seat,i)=>({seat,name:'Spieler '+(i+1),color:colors[i],cpu:false,host:i})),
+ return {id:'online'+id,rule:o.rule,level:3,players:seats.map((seat,i)=>({seat,name:profileName(names[i])||'Spieler '+(i+1),color:colors[i],cpu:false,host:i})),
   ...(o.board==='classic'?{}:{board:o.board}),...(o.pieces===4?{}:{pieces:o.pieces}),...(o.dice===1?{}:{dice:o.dice}),
   ...(o.sides===6?{}:{sides:o.sides}),...(o.quick?{quick:true}:{})};
 }
@@ -127,34 +127,34 @@ function relayDialog(label,action){
   proceed.disabled=true;closeModal();
   try{await action();}
   catch(error){
-   setupMessage=error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Test konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
+   setupMessage=error.code==='local_storage_unavailable'?'Der Browser kann diese Online-Partie nicht speichern.':'Online-Partie konnte nicht gestartet werden. Einladungen und Anlegen nach einem Netzfehler nicht einfach wiederholen.';
    $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
   }
  },'primary');
- modal(t('Game4M3 · Online-Test'),el('p',t('Nur für Testpartien mit Menschen. Es werden nur Zugcodes übertragen, keine Profil- oder Spielernamen. Der Webserver verarbeitet beim Verbinden auch technische Zugriffsdaten. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,el('div',null,'actions'));
+ modal(t('Game4M3 · Online-Partie'),el('p',t('Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.')),a,el('div',null,'actions'));
  $('modal').lastElementChild.append(proceed,btn(t('Schließen'),closeModal));
 }
-function relayEnter(kind){
- if(!relayTest||state)return;
- relayDialog(kind==='host'?'Online-Test starten':kind==='join'?'Online-Einladung annehmen':'Online-Partie fortsetzen',async()=>{
+function relayEnter(kind,hash=location.hash,names=[]){
+ if(!relayEnabled||state)return;
+ relayDialog(kind==='host'?'Online-Partie starten':kind==='join'?'Online-Einladung annehmen':'Online-Partie fortsetzen',async()=>{
   const kit=await relayKit();
   let s=kit.relay.getSession();
   if(kind==='join'&&!s){
-   const inv=kit.parse(location.hash);if(!inv)throw Error('invalid_invite');
-   const c=relayConfig(inv.opts,inv.gameId);
+   const inv=kit.parse(hash);if(!inv)throw Error('invalid_invite');
+   const c=relayConfig(inv.opts,inv.gameId,inv.names);
    s=await kit.relay.join(inv.gameId,inv.joinKey,{config:c,state:R.initial(c),options:inv.opts,view:2,batch:null,journal:[]});
    if(s.playerId>inv.opts.count)throw Error('invalid_invite');
   }else if(kind==='host'&&!s){
    const opts=kit.settings({rule:document.querySelector('[name=rule]:checked').value,board:$('board-kind').value,
     pieces:+$('piece-count').value,dice:+$('dice-count').value,sides:+$('dice-sides').value,quick:$('quick-exit').checked,count:+$('count').value});
    if(!opts)throw Error('invalid_rules');
-   s=await kit.relay.create(opts.count,{options:opts});
+   s=await kit.relay.create(opts.count,{options:opts,names});
   }else if(kind==='join'){
-   const inv=kit.parse(location.hash);
+   const inv=kit.parse(hash);
    if(!inv||inv.gameId!==s?.gameId)throw Error('room_already_open');
   }
   if(s?.playerId===1&&s.gameState?.options&&!s.gameState.state){
-   const opts=s.gameState.options,c=relayConfig(opts,s.gameId);
+   const opts=s.gameState.options,c=relayConfig(opts,s.gameId,s.gameState.names);
    kit.relay.saveGameState({config:c,state:R.initial(c),options:opts,view:2,batch:null,journal:[]});
    s=kit.relay.getSession();
   }
@@ -209,9 +209,10 @@ async function relayTick(){
 }
 function relayShowInvite(){
  const s=relay?.getSession();if(!s?.joinKey)return;
- const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions);
+ const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,config.players.map(p=>p.name)),box=el('div',null,'qr');
  const field=el('input');field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
- modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),feedback);
+ modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),box,feedback);
+ qr(raw,box);
 }
 function relayLeave(){
  const s=relay?.getSession();if(!s)return;
@@ -236,10 +237,10 @@ function relayLeave(){
 }
 function setupRelayEntry(){
  const start=$('start-relay'),guest=$('join-relay'),resume=$('resume-relay');
- if(!relayTest)return;
+ if(!relayEnabled)return;
  const invitation=/^#smrelay=/.test(location.hash);
  let existing=false;try{existing=!!sessionStorage.getItem(relayStoreKey);}catch{}
- start.hidden=invitation||existing;guest.hidden=!invitation;resume.hidden=!existing||invitation;
+ start.hidden=true;guest.hidden=!invitation;resume.hidden=!existing||invitation;
  start.onclick=()=>relayEnter('host');guest.onclick=()=>relayEnter('join');resume.onclick=()=>relayEnter('resume');
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&relay)relaySchedule(0);});
@@ -357,7 +358,7 @@ function inviteLink(seat){
 }
 async function boot(){
  setupRelayEntry();
- if(relayTest&&/^#smrelay=/.test(location.hash)){render();return;}
+ if(relayEnabled&&/^#smrelay=/.test(location.hash)){render();return;}
  const requested=!OFFLINE&&/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
  if(requested){
   const before=location.hash;
@@ -1342,6 +1343,15 @@ function showCode(preferQr=auto){
 }
 function acceptQr(txt,kind){
  if(kind==='invite'){
+  if(relayEnabled){
+   try{
+    const url=new URL(txt.trim()),here=new URL(location.href),live=new URL(canonical);
+    if([here,live].some(u=>u.origin===url.origin&&u.pathname===url.pathname)&&/^#smrelay=[A-Za-z0-9_-]{1,2048}$/.test(url.hash)){
+     stopScan();
+     relayEnter('join',url.hash);return true;
+    }
+   }catch{}
+  }
   const inv=parseInvite(txt);if(!inv)return false;
   ({config,local}=inv);archiveId=null;state=R.initial(config);journal=[];pending=batch=null;lastError='';
   try{const here=new URL(location.href);here.hash='sm1='+invitePayload(txt);history.replaceState(null,'',here.href);}catch{}
@@ -1593,7 +1603,22 @@ function boardNote(){
  $('board-note').textContent=t(notes[kind]);$('board-note').hidden=kind==='classic';
 }
 $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
-$('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>start(true);
+$('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>{
+ if(!relayEnabled)return start(true);
+ let existing=false;try{existing=!!sessionStorage.getItem(relayStoreKey);}catch{}
+ const startOnline=()=>{
+  const count=+$('count').value;
+  const fields=Array.from({length:count},(_,i)=>{
+   const label=el('label',t('Spieler {0}',i+1)+' '),input=el('input');
+   input.maxLength=26;input.value=profileName(setupNames[i]);label.append(input);return {label,input};
+  });
+  modal(t('Online über Game4M3'),el('p',t('Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.')),...fields.map(f=>f.label),btn(t('Weiter'),()=>relayEnter('host','',fields.map(f=>profileName(f.input.value))),'primary'));
+ };
+ const online=existing?btn(t('Online-Partie fortsetzen'),()=>relayEnter('resume')):btn(t('Online über Game4M3'),startOnline);
+ if(+$('cpus').value&&!existing){online.disabled=true;online.title=t('Online-Partien sind nur ohne Computerspieler möglich.');}
+ modal(t('Auf mehreren Geräten'),el('p',t('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),online,
+  btn(t('QR- und Zugcodes ohne Server'),()=>{closeModal();start(true);}));
+};
 $('join').onclick=()=>scanModal('invite');$('scan').onclick=()=>scanModal('move');
 $('receive').onsubmit=e=>{e.preventDefault();accept($('inc').value);};
 $('reopen-turn-code').onclick=()=>showCode();$('showqr').onclick=()=>showCode(true);$('sent').onclick=markSent;$('copy').onclick=()=>copy(pending,$('message'));

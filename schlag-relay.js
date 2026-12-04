@@ -18,18 +18,18 @@
  function encode(value){
   return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
  }
- function invite(session,opts){
+ function invite(session,opts,names=[]){
   if(!idOk(session?.gameId)||!joinKeyOk(session?.joinKey)||!settings(opts))throw Error('invalid_invite');
-  const url=new URL(location.href);url.search=new URLSearchParams({'game4m3-test':'1',...(document.documentElement.lang==='en'?{lang:'en'}:{})});
-  url.hash='smrelay='+encode([1,session.gameId,session.joinKey,settings(opts)]);
+  const url=new URL(location.href);url.search=new URLSearchParams(document.documentElement.lang==='en'?{lang:'en'}:{});
+  url.hash='smrelay='+encode([1,session.gameId,session.joinKey,settings(opts),names]);
   return url.href;
  }
  function parse(hash){
   try{
-   const extracted=/^#smrelay=([a-zA-Z0-9_-]{1,1024})$/.exec(hash);
+   const extracted=/^#smrelay=([a-zA-Z0-9_-]{1,2048})$/.exec(hash);
    if(!extracted)return null;
-   const [version,gameId,joinKey,opts]=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(extracted[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-   if(version===1&&idOk(gameId)&&joinKeyOk(joinKey)&&settings(opts))return {gameId,joinKey,opts:settings(opts)};
+   const [version,gameId,joinKey,opts,names=[]]=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(extracted[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+   if(version===1&&idOk(gameId)&&joinKeyOk(joinKey)&&settings(opts)&&Array.isArray(names)&&(names.length===0||names.length===opts.count)&&names.every(n=>typeof n==='string'&&n.length<=26))return {gameId,joinKey,opts:settings(opts),names};
   }catch{}
   return null;
  }

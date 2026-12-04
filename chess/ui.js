@@ -28,15 +28,18 @@ let chess=null,game=null,archive=null,selected='',captureChoice=null,viewOverrid
 let coachRequest=null,coachMove=null,coachFailed=false,coachPreview=false,coachAnalysis=null,positionFailed=false;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
-const relayEnabled=!offline&&new URLSearchParams(location.search).get('game4m3-test')==='1';
+const relayEnabled=!offline;
 const relayStrings={
- 'Online-Test (Game4M3)':'Online test (Game4M3)',
+ 'QR- und Zugcodes ohne Server':'QR and move codes without a server',
+ 'Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.':'Online: Scan or share the invitation once. Moves then arrive automatically.',
+ 'Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.':'Optional display names. They are shared in the invitation link and QR code. Nicknames are recommended.',
+ 'Online über Game4M3':'Online via Game4M3',
  'Online-Partie starten':'Start online match',
  'Online-Partie beitreten':'Join online match',
  'Online-Partie fortsetzen':'Resume online match',
- 'Bei diesem Test tauscht Game4M3 Zugcodes und technische Spielregeln über unseren Server aus. Kein Konto, keine Namen oder Profile. Erst mit der Bestätigung wird eine Verbindung hergestellt.':'In this test, Game4M3 exchanges move codes and technical game settings via our server. No account, names or profiles. You connect only after you confirm.',
+ 'Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.':'Game4M3 exchanges move codes and technical game settings. The web server processes technical access data. Display names only appear in the invitation and on the players’ devices. You connect only after you confirm.',
  'Datenschutzhinweis zu Game4M3':'Game4M3 privacy notice',
- 'Gespeicherte Testpartie ({0}) fortsetzen':'Resume saved test match ({0})',
+ 'Gespeicherte Online-Partie ({0}) fortsetzen':'Resume saved online match ({0})',
  'Es läuft bereits eine gespeicherte Online-Partie. Setze sie fort, bevor du diese Rolle erneut verwendest.':'An online match is already saved. Resume it before using this role again.',
  'Einladung ungültig oder abgelaufen.':'Invitation is invalid or has expired.',
  'Verbindung wird hergestellt …':'Connecting …',
@@ -77,17 +80,20 @@ function loadRelay(){
 function relayInvitation(hash){
  try{
   if(!hash.startsWith('#chess-online='))return null;
-  const parts=hash.slice(14).split('.'),[gameId,joinKey]=parts;
-  return parts.length===2&&/^[1-9][0-9]{9}$/.test(gameId)&&/^[a-f0-9]{64}$/.test(joinKey)?{gameId,joinKey}:null;
+  const parts=hash.slice(14).split('.'),[gameId,joinKey,encoded]=parts;
+  if(parts.length<2||parts.length>3||!/^[1-9][0-9]{9}$/.test(gameId)||!/^[a-f0-9]{64}$/.test(joinKey)||encoded?.length>500)return null;
+  const names=encoded?R.decode(encoded):['',''];
+  return Array.isArray(names)&&names.length===2&&names.every(n=>typeof n==='string'&&n===R.string(n))?{gameId,joinKey,names}:null;
  }catch{return null;}
 }
 function relayLink(session){
  const url=new URL(location.href);
- url.search='';url.searchParams.set('lang',I.lang);url.searchParams.set('game4m3-test','1');
- url.hash='chess-online='+session.gameId+'.'+session.joinKey;return url.href;
+ url.search='';url.searchParams.set('lang',I.lang);
+ const names=session.gameState?.board?.players.map(p=>R.string(p.name));
+ url.hash='chess-online='+session.gameId+'.'+session.joinKey+(names?.some(Boolean)?'.'+R.encode(names):'');return url.href;
 }
 function relayDisclosure(kind,run){
- const p=el('p',ort('Bei diesem Test tauscht Game4M3 Zugcodes und technische Spielregeln über unseren Server aus. Kein Konto, keine Namen oder Profile. Erst mit der Bestätigung wird eine Verbindung hergestellt.'));
+ const p=el('p',ort('Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.'));
  const privacy=el('a',ort('Datenschutzhinweis zu Game4M3'));privacy.href=relayPrivacy();privacy.target='_blank';privacy.rel='noopener noreferrer';
  const status=el('p');status.setAttribute('role','status');
  const button=btn(ort(kind),async()=>{
@@ -106,12 +112,18 @@ function relayDisclosure(kind,run){
 }
 function relayStartDialog(){
  const actions=el('div',null,'actions');
- for(const side of ['w','b'])actions.append(btn(color(side),()=>relayDisclosure('Online-Partie starten',()=>launchRelay(1,{side,aidLevels:setupAids.map(s=>Number(s.value))}))));
+ const fields=['w','b'].map((side,i)=>{
+  const label=el('label',color(side)+' '),input=el('input');input.maxLength=26;input.placeholder=color(side);input.value=R.string(setupNames[i]);label.append(input);return {label,input};
+ });
+ for(const side of ['w','b'])actions.append(btn(color(side),()=>{
+  const names=fields.map(f=>R.string(f.input.value));
+  relayDisclosure('Online-Partie starten',()=>launchRelay(1,{side,aidLevels:setupAids.map(s=>Number(s.value)),names}));
+ }));
  for(const seat of [1,2]){
   const saved=relaySaved(seat);
-  if(saved)actions.append(btn(ort('Gespeicherte Testpartie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat))));
+  if(saved)actions.append(btn(ort('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat))));
  }
- open(ort('Online-Test (Game4M3)'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
+ open(ort('Online über Game4M3'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),el('p',ort('Optionale Anzeigenamen. Sie werden mit dem Einladungslink und QR-Code geteilt. Verwende am besten Spitznamen.')),...fields.map(f=>f.label),actions);
 }
 function relayFailure(chessKey){const error=Error(chessKey);error.chessKey=chessKey;return error;}
 async function launchRelay(seat,fresh=null){
@@ -127,9 +139,10 @@ async function launchRelay(seat,fresh=null){
   const created=await client.create(2);
   const started=R.relayBoard(created?.gameId??client.getSession()?.gameId,1,{hostSide:fresh.side,aidLevels:fresh.aidLevels});
   if(!started)throw Error('invalid room');
+  started.players.forEach((p,i)=>{p.name=fresh.names[i];});
   client.saveGameState({board:started,configured:false});
  }else if(fresh){
-  await client.join(fresh.gameId,fresh.joinKey,{board:null,configured:false});
+  await client.join(fresh.gameId,fresh.joinKey,{board:null,configured:false,names:fresh.names});
  }else if(!previous)throw Error('unavailable room');
  const session=client.getSession();if(!session||session.playerId!==seat)throw Error('invalid seat');
  relay={client,seat,busy:false,ready:false,closed:false,failures:0,message:'',pendingStop:false,ackPending:session.receivedThrough>0,retryMs:0};
@@ -142,7 +155,7 @@ async function launchRelay(seat,fresh=null){
   $('chess-setup-status').hidden=false;
   relayRender();
  }
- if(fresh&&seat===1)sharing(ort('Einladungslink für die andere Person'),relayLink(session));
+ if(fresh&&seat===1)sharing(ort('Einladungslink für die andere Person'),relayLink(session),true);
  syncRelay();
 }
 function relayStatus(){
@@ -186,6 +199,7 @@ function receiveRelay(r,entry){
  if(entry.id<=s.receivedThrough)return; // A lost ACK can cause a repeat.
  if(!state?.configured&&r.seat===2&&!state?.board&&entry.from===1){
   const config=R.relayConfig(entry.data),board=R.relayBoard(s.gameId,2,config);
+  board?.players.forEach((p,i)=>{p.name=R.string(s.gameState?.names?.[i]);});
   if(board){r.client.accept(entry.id,{board,configured:true});begin(board);return;}
  }
  if(!state?.board||!state.configured||entry.from!==3-r.seat||
@@ -252,9 +266,9 @@ function relayStop(){
  open(t('Partie beenden'),el('p',ort(abort?'Online-Partie abbrechen? Die andere Person kann dann nicht weiterspielen.':'Online-Partie verlassen? Du kannst sie bis zum Ablauf auf diesem Gerät fortsetzen.')),action,status);
 }
 function initRelay(){
- const launch=$('chess-online-start');launch.hidden=!relayEnabled;
+ const launch=$('chess-online-start');launch.hidden=true;
  if(!relayEnabled)return false;
- launch.textContent=ort('Online-Test (Game4M3)');launch.onclick=relayStartDialog;
+ launch.textContent=ort('Online über Game4M3');launch.onclick=relayStartDialog;
  if(location.hash.startsWith('#chess-online=')){
   const invite=relayInvitation(location.hash);
   history.replaceState(null,'',location.pathname+location.search);
@@ -350,7 +364,7 @@ window.addEventListener('focus',refreshLocalDefaults);
 window.addEventListener('pageshow',refreshLocalDefaults);
 function refreshSetup(){
  $('chess-cpu').hidden=mode.value!=='cpu';
- if(relayEnabled)$('chess-online-start').textContent=ort('Online-Test (Game4M3)');
+ if(relayEnabled)$('chess-online-start').textContent=ort('Online über Game4M3');
  $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
  const nameInputs=names(),p=profile(),roster=localPlayers.read(),isLocal=mode.value==='local';
@@ -482,13 +496,18 @@ function beginSetup(remoteSide){
  return true;
 }
 $('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);beginSetup();};
-$('chess-multiplayer').onclick=()=>{
+function codeStartDialog(){
  const actions=el('div',null,'actions');
  for(const colorChoice of ['w','b'])actions.append(btn(color(colorChoice),()=>{
   dialog.close();history.replaceState(null,'',location.pathname+location.search);
   if(beginSetup(colorChoice))showInvite();
  }));
  open(t('Auf mehreren Geräten'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
+}
+$('chess-multiplayer').onclick=()=>{
+ if(!relayEnabled)return codeStartDialog();
+ open(t('Auf mehreren Geräten'),el('p',ort('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),
+  btn(ort('Online über Game4M3'),relayStartDialog),btn(ort('QR- und Zugcodes ohne Server'),codeStartDialog));
 };
 function canPlay(){
  if(!game||thinking||chess.isGameOver()||game.pending)return false;
@@ -973,7 +992,7 @@ function showPlayer(c){
 $('chess-active-info').onclick=()=>showPlayer(chess.turn());
 $('chess-reopen').onclick=showPending;
 $('chess-invite').onclick=()=>{
- if(game.mode==='server'){const s=relay?.client.getSession();if(s?.joinKey)sharing(ort('Einladungslink für die andere Person'),relayLink(s));}
+ if(game.mode==='server'){const s=relay?.client.getSession();if(s?.joinKey)sharing(ort('Einladungslink für die andere Person'),relayLink(s),true);}
  else showInvite();
 };
 function accept(raw){
@@ -997,6 +1016,14 @@ function invitation(raw){
  }catch{return null;}
 }
 function join(raw){
+ if(relayEnabled){
+  let incoming;
+  try{
+   const url=new URL(raw.trim()), here=new URL(location.href), live=new URL(canonical);
+   if([here,live].some(u=>u.origin===url.origin&&u.pathname===url.pathname))incoming=relayInvitation(url.hash);
+  }catch{}
+  if(incoming){stopScanner?.();stopScanner=null;relayDisclosure('Online-Partie beitreten',()=>launchRelay(2,incoming));return 'disclosed';}
+ }
  const snapshot=invitation(raw);
  if(!snapshot)return false;
  try{const here=new URL(location.href);here.hash='chess='+R.encode(snapshot);history.replaceState(null,'',here.href);}catch{}
@@ -1021,7 +1048,7 @@ function scan(handler){
  input.type='file';input.accept='image/*';input.setAttribute('aria-label',t('QR-Bild auswählen'));
  let active=true,stream=null,raf=0;const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
  const stop=()=>{active=false;cancelAnimationFrame(raf);stream?.getTracks().forEach(x=>x.stop());};
- const consume=raw=>{if(raw&&handler(raw)){stop();if(dialog.open)dialog.close();return true;}if(raw)status.textContent=t('Dieser QR-Code passt hier nicht.');return false;};
+ const consume=raw=>{const result=raw&&handler(raw);if(result){stop();if(result!=='disclosed'&&dialog.open)dialog.close();return true;}if(raw)status.textContent=t('Dieser QR-Code passt hier nicht.');return false;};
  function decode(source,w,h,scanQr){if(!w||!h)return false;const factor=Math.min(1,640/Math.max(w,h));canvas.width=Math.max(1,w*factor);canvas.height=Math.max(1,h*factor);ctx.drawImage(source,0,0,canvas.width,canvas.height);const data=ctx.getImageData(0,0,canvas.width,canvas.height);return consume(scanQr(data.data,data.width,data.height)?.data);}
  const cam=btn(t('Kamera starten'),async()=>{
   cam.disabled=true;
