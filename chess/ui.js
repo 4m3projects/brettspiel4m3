@@ -17,11 +17,11 @@ const letters={k:'K',q:'Q',r:'R',b:'B',n:'N',p:'P'};
 const figures=offline?{}:globalThis.SchlagFigures||{};
 const figureUrl=id=>Object.hasOwn(figures,id)?'/spiele-assets/figuren/'+figures[id].file:'';
 const figureLabel=id=>Object.hasOwn(figures,id)?figures[id][I.lang]:'';
-const themeKey='4m3-theme', soundKey='4m3-chess-sound-v1';
+const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1',targetsKey='4m3-chess-show-targets-v1';
 const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
 let revision=0;
-let sound=read(soundKey)!=='off',audio=null, setupFigure=[R.figure(profile().figure),''],setupProfileSide=0;
-let chess=null,game=null,archive=null,selected='',flipped=false,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
+let sound=read(soundKey)!=='off',showTargets=read(targetsKey)!=='off',audio=null, setupFigure=[R.figure(profile().figure),''],setupProfileSide=0;
+let chess=null,game=null,archive=null,selected='',viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
 function open(title,...body){
@@ -97,11 +97,11 @@ function figurePicker(i){
  dialog.addEventListener('close',()=>clear.remove(),{once:true});
 }
 const id=()=>D?.randomId()||Math.random().toString(36).slice(2);
-function begin(snapshot,restore=null,restoredRevision=0){
+function begin(snapshot,restore=null,restoredRevision=0,restoredView=null){
  cancelComputer();
  const v=R.validate(snapshot);
  if(!v)return false;
- chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';flipped=game.mode!=='local'&&game.side==='b';squareFocus=flipped?'e7':'e2';
+ chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';viewOverride=restoredView;squareFocus=R.blackAtBottom(game,chess,viewOverride)?'e7':'e2';
  $('chess-setup').hidden=true;$('chess-play').hidden=false;$('part-actions').hidden=false;$('chess-tray').hidden=false;
  globalThis.ChessView.home(2);
  $('chess-game-status').textContent='';
@@ -116,10 +116,13 @@ function buildConfig(remoteSide){
  }),moves:[],pending:''};
 }
 function player(c){return game.players[c==='w'?0:1].name||t(game.mode==='cpu'&&c!==game.side?'Computer':c==='w'?'Weiß':'Schwarz');}
+function rememberView(){
+ if(game)put(resumeKey,JSON.stringify({archive,game,revision,viewOverride}));
+}
 function persist(){
  if(!game)return;
  const data=JSON.parse(JSON.stringify(game));
- put(resumeKey,JSON.stringify({archive,game:data,revision:++revision}));
+ revision++;rememberView();
  if(!D||offline)return;
  D.write({id:archive,project:R.project,game:R.game,updated:Date.now(),finished:chess.isGameOver()&&!game.pending,revision,data},{trim:true}).catch(()=>{});
 }
@@ -146,7 +149,9 @@ function apply(move,remote=false,cpu=false){
  const prefix=game.moves.slice();
  try{chess.move(R.toMove(move));}catch{return false;}
  game.moves.push(move);if(game.mode==='remote'&&!remote)game.pending=R.pack(game.match,prefix,move);
- selected='';squareFocus=move.slice(2,4);notice('');playSound();persist();render();queueComputer();
+ selected='';squareFocus=move.slice(2,4);notice('');playSound();
+ if(game.mode==='local')viewOverride=null;
+ persist();render();queueComputer();
  if(game.pending&&!remote)showPending();
  return true;
 }
@@ -159,8 +164,49 @@ function playSquare(s){
   for(const item of matching)options.append(btn(t(pieceNames[item.promotion]),()=>{dialog.close();apply(item.lan);}));
   open(t('Bauernumwandlung'),el('p',t('Wähle die neue Figur.')),options);return;
  }
+ selectPiece(s,true);
+}
+function selectPiece(s,focus=false){
+ if(!canPlay())return;
  selected=chess.get(s)?.color===chess.turn()&&selected!==s?s:'';
- squareFocus=s;renderBoard(true);refreshConfirm();
+ squareFocus=s;renderBoard(focus);refreshPicker();refreshConfirm();
+}
+function pieceGlyph(p){
+ if(styles.value!=='letters')return pieces[p];
+ return (I.lang==='de'?{...letters,q:'D',b:'L',n:'S',r:'T',p:'B'}:letters)[p];
+}
+function pieceIcon(type,c){
+ const icon=el('span',pieceGlyph(type),'chess-mini-piece'+(c==='w'?' is-white':''));
+ icon.setAttribute('aria-hidden','true');return icon;
+}
+function refreshPicker(){
+ const row=$('chess-piece-picker'),active=chess.turn();
+ row.hidden=!canPlay();
+ if(row.hidden)return;
+ const groups=R.roster(chess,active);
+ const key=I.lang+':'+styles.value+':'+active+':'+groups.map(g=>g.type+g.squares.join('')).join(',');
+ if(row.dataset.roster!==key){
+  const focused=row.contains(document.activeElement);
+  const items=groups.flatMap(g=>g.squares.map(square=>{
+   const b=btn('',()=>selectPiece(square));
+   b.dataset.pickSquare=square;
+   b.setAttribute('aria-label',t(pieceNames[g.type])+' · '+square);
+   b.append(pieceIcon(g.type,active),el('span',square));return b;
+  }));
+  row.replaceChildren(...items);row.dataset.roster=key;
+  if(row.dataset.side!==active)row.scrollLeft=0;
+  row.dataset.side=active;
+  if(focused)row.firstElementChild?.focus({preventScroll:true});
+ }
+ for(const b of row.children){
+  const chosen=b.dataset.pickSquare===selected;
+  b.setAttribute('aria-pressed',String(chosen));
+  if(chosen){
+   const parent=row.getBoundingClientRect(),child=b.getBoundingClientRect();
+   if(child.left<parent.left)row.scrollLeft+=child.left-parent.left;
+   if(child.right>parent.right)row.scrollLeft+=child.right-parent.right;
+  }
+ }
 }
 function refreshConfirm(){
  const button=$('chess-confirm');
@@ -170,18 +216,19 @@ function refreshConfirm(){
  button.onclick=move?()=>apply(move.lan):null;
 }
 function renderBoard(focus=false){
- const board=$('chess-board'),all=flipped?'hgfedcba':'abcdefgh',rank=flipped?'12345678':'87654321';
+ const board=$('chess-board'),flipped=R.blackAtBottom(game,chess,viewOverride),all=flipped?'hgfedcba':'abcdefgh',rank=flipped?'12345678':'87654321';
  const legal=selected?new Set(chess.moves({square:selected,verbose:true}).map(m=>m.to)):new Set(),last=game.moves.at(-1)||'';
  const output=[];
+ board.toggleAttribute('data-black-at-bottom',flipped);
  for(let y=0;y<8;y++){
   const row=el('div',null,'chess-rank');row.setAttribute('role','row');
   for(let x=0;x<8;x++){
    const s=all[x]+rank[y],p=chess.get(s),b=btn('',()=>playSquare(s));
-   b.className='chess-square'+((x+y)%2?' dark':'')+(last&&(last.slice(0,2)===s||last.slice(2,4)===s)?' last':'')+(legal.has(s)?' target'+(p?' capture':''):'');
-   b.dataset.square=s;b.setAttribute('role','gridcell');b.setAttribute('aria-selected',String(s===selected));
+   b.className='chess-square'+((x+y)%2?' dark':'')+(last&&(last.slice(0,2)===s||last.slice(2,4)===s)?' last':'')+(showTargets&&legal.has(s)?' target'+(p?' capture':''):'');
+   b.dataset.square=s;b.toggleAttribute('data-legal-destination',legal.has(s));b.setAttribute('role','gridcell');b.setAttribute('aria-selected',String(s===selected));
    b.setAttribute('aria-label',s+(p?' · '+color(p.color)+' · '+t(pieceNames[p.type]):''));
    b.tabIndex=s===squareFocus?0:-1;
-   if(p){const glyph=el('span',styles.value==='letters'?(I.lang==='de'?{...letters,q:'D',b:'L',n:'S',r:'T',p:'B'}:letters)[p.type]:pieces[p.type],'chess-piece'+(p.color==='w'?' white':''));glyph.setAttribute('aria-hidden','true');b.append(glyph);}
+   if(p){b.dataset.piece=p.type;b.dataset.color=p.color;const glyph=el('span',pieceGlyph(p.type),'chess-piece'+(p.color==='w'?' white':''));glyph.setAttribute('aria-hidden','true');b.append(glyph);}
    if(y===7||x===0){const coord=el('small',(x===0?rank[y]:'')+(y===7?all[x]:''),'chess-coord');coord.setAttribute('aria-hidden','true');b.append(coord);}
    b.onkeydown=e=>{
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
@@ -235,7 +282,7 @@ function render(){
   $('chess-send').replaceChildren(el('strong',t('Dein Zugcode')),el('p',game.pending),copy,qr,btn(t('✓ Gesendet'),finishSharing));
  }
  renderBoard($('chess-board').contains(document.activeElement));
- refreshConfirm();
+ refreshPicker();refreshConfirm();
 }
 function cancelComputer(){clearTimeout(workerTimer);if(worker)worker.terminate();worker=null;thinking=false;}
 function queueComputer(){
@@ -255,19 +302,38 @@ $('chess-undo').onclick=()=>{
  if(!game||game.mode==='remote'||!game.moves.length)return;
  cancelComputer();
  do{game.moves.pop();chess.undo();}while(game.mode==='cpu'&&game.moves.length&&chess.turn()!==game.side);
- selected='';persist();render();queueComputer();
+ selected='';if(game.mode==='local')viewOverride=null;
+ persist();render();queueComputer();
 };
+function historyList(rows,showPlayers){
+ if(!rows.length)return el('p',t('Noch keine Züge.'));
+ const list=el('ol',null,'chess-move-log');
+ for(const {move:m,number,isLast} of rows){
+  const line=el('li',null,isLast?'latest':''),origin=el('span',null,'chess-log-who'),move=el('span',null,'chess-log-move');
+  const count=el('strong',number+(m.color==='w'?'.':'…'));
+  count.setAttribute('aria-label',t('Zug {0} · {1}',number,color(m.color)));
+  origin.append(count);
+  if(showPlayers)origin.append(el('span',player(m.color)+(game.players[m.color==='w'?0:1].name?' · '+color(m.color):'')));
+  const notes=[t(pieceNames[m.piece])+' '+m.from+' → '+m.to];
+  if(m.captured)notes.push(t('Geschlagen: {0}',t(pieceNames[m.captured])));
+  if(m.promotion)notes.push(t('Umwandlung: {0}',t(pieceNames[m.promotion])));
+  if(m.san.startsWith('O-O'))notes.push(t('Rochade'));
+  move.append(el('strong',m.san),el('small',notes.join(' · ')));
+  if(isLast)line.setAttribute('aria-current','true');
+  line.append(origin,move);list.append(line);
+ }
+ return list;
+}
 $('chess-history').onclick=()=>{
- const list=el('ol');
- for(const m of chess.history({verbose:true}))list.append(el('li',color(m.color)+' · '+m.san));
- const body=list.children.length?list:el('p',t('Noch keine Züge.'));
+ const rows=R.moveLog(chess);
+ const summary=el('p',result()||t('{0} ist am Zug.',player(chess.turn())));
  const pgn=btn(t('PGN speichern'),()=>downloadText('Schach.pgn',chess.pgn(),'application/x-chess-pgn'));
- open(t('Zugverlauf'),body,pgn);
+ open(t('Zugverlauf'),summary,historyList(rows,true),pgn);
 };
 function downloadText(name,text,type){
  const url=URL.createObjectURL(new Blob([text],{type})),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
-$('chess-flip').onclick=()=>{flipped=!flipped;renderBoard();};
+$('chess-flip').onclick=()=>{viewOverride=!R.blackAtBottom(game,chess,viewOverride);rememberView();renderBoard();};
 $('chess-rematch').onclick=()=>begin({...game,match:id(),moves:[],pending:''});
 $('chess-end').onclick=()=>{
  const end=btn(t('Zurück zur Auswahl'),()=>{
@@ -307,10 +373,21 @@ function showPending(){
  dialogBody.append(btn(t('✓ Gesendet'),finishSharing));
 }
 function showPlayer(c){
- const record=game.players[c==='w'?0:1],src=figureUrl(record.figure),blocks=[];
- if(src){const img=el('img',null,'player-info-portrait');img.src=src;img.alt='';img.width=88;img.height=88;blocks.push(img);}
- const moves=chess.history({verbose:true}).filter(m=>m.color===c).length;
- blocks.push(el('p',color(c)+' · '+t('{0} Züge',moves)));open(player(c),...blocks);
+ const record=game.players[c==='w'?0:1],src=figureUrl(record.figure),info=el('div',null,'chess-player-info');
+ const moves=R.moveLog(chess).filter(row=>row.move.color===c);
+ const groups=R.roster(chess,c),count=groups.reduce((n,g)=>n+g.squares.length,0);
+ const taken=moves.filter(row=>row.move.captured).length;
+ if(src){const img=el('img',null,'player-info-portrait');img.src=src;img.alt='';img.width=72;img.height=72;info.append(img);}
+ const summary=el('div'),tags=[color(c),t(moves.length===1?'1 Zug':'{0} Züge',moves.length),t('{0} geschlagen',taken)];
+ summary.append(el('strong',tags.join(' · ')));
+ if(chess.turn()===c&&!chess.isGameOver())summary.append(el('p',t('Am Zug')));
+ info.append(summary);
+ const roster=el('dl',null,'chess-player-roster');
+ for(const {type,squares} of groups){
+  const name=el('dt');name.append(pieceIcon(type,c),el('span',t(pieceNames[type])+' × '+squares.length));
+  roster.append(name,el('dd',squares.join(' · ')));
+ }
+ open(player(c),info,el('h3',t('Figuren auf dem Brett ({0})',count)),roster,el('h3',t('Eigener Zugverlauf')),historyList(moves,false));
 }
 $('chess-active-info').onclick=()=>showPlayer(chess.turn());
 $('chess-reopen').onclick=showPending;
@@ -391,10 +468,14 @@ $('chess-settings').onclick=()=>{
  theme.value=read(themeKey)||'system';theme.onchange=()=>{put(themeKey,theme.value);applyTheme();};
  const toggle=btn(t(sound?'Ton ausschalten':'Ton einschalten'),()=>{sound=!sound;put(soundKey,sound?'on':'off');toggle.textContent=t(sound?'Ton ausschalten':'Ton einschalten');});
  const options=el('select');options.setAttribute('aria-label',t('Figurenstil'));options.add(new Option(t('Klassisch'),'classic'));options.add(new Option(t('Buchstaben'),'letters'));options.value=styles.value;
- options.onchange=()=>{styles.value=options.value;configSave();if(game)renderBoard();};
+ options.onchange=()=>{styles.value=options.value;configSave();if(game){renderBoard();refreshPicker();}};
  const profile=el('a',t('Mein Spielerprofil'),'action');profile.href=I.link('spielerprofil.html');profile.target='_blank';profile.rel='noopener';
  const saves=el('a',t('Speicherverwaltung'),'action');saves.href=I.link('./?settings=storage');
- open(t('Einstellungen'),theme,options,toggle,...(offline?[]:[profile,saves]));
+ const hintLabel=el('label',null,'chess-hint-setting'),hints=el('input');
+ hints.type='checkbox';hints.checked=showTargets;
+ hints.onchange=()=>{showTargets=hints.checked;put(targetsKey,showTargets?'on':'off');if(game)renderBoard();};
+ hintLabel.append(hints,el('span',t('Mögliche Zielfelder anzeigen')));
+ open(t('Einstellungen'),theme,options,toggle,hintLabel,...(offline?[]:[profile,saves]));
 };
 function applyTheme(){const theme=read(themeKey);if(['dark','light'].includes(theme))document.documentElement.dataset.theme=theme;else delete document.documentElement.dataset.theme;}
 $('chess-full').onclick=async()=>{try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();return;}}catch{} document.body.classList.add('chess-focus');$('exit-full').hidden=false;};
@@ -405,7 +486,9 @@ $('chess-download').onclick=()=>{
  const a=el('a',t('Jetzt herunterladen'),'primary action');a.href='Schach.html';a.download='Schach.html';
  open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.')),a);
 };
-$('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur und dann eines ihrer markierten Zielfelder. Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt.')),
+$('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Die Markierungen für mögliche Züge kannst du ausschalten. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
+ el('p',t('Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.')),
+ el('p',t('Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt. Tippe auf einen Spielernamen, um seine Figuren und Züge zu sehen.')),
  el('p',t('Auf zwei Geräten: Einladung in der jeweiligen App scannen, danach Zugcodes per Text oder QR austauschen. Das geht auch ohne Internet, wenn beide die HTML-Datei geöffnet haben. Wenn die Kamera nicht verfügbar ist, nutze ein QR-Bild oder den Textcode. Höhere Computerstufen suchen länger und tiefer, solange das Zeitlimit reicht.')));
 document.addEventListener('schlag-languagechange',()=>{if(dialog.open)dialog.close();refreshSetup();render();});
 const reserveBottom=()=>document.documentElement.style.setProperty('--game-bottom-height',Math.ceil($('game-bottom').getBoundingClientRect().height)+'px');
@@ -418,7 +501,7 @@ applyTheme();refreshSetup();
  if(saved&&D&&!offline){try{const row=await D.read(R.project,R.game,saved[1]);if(row&&begin(row.data,row.id,row.revision||0))return;}catch{} $('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Dieser Spielstand wurde nicht gefunden.');return;}
  try{
   const last=JSON.parse(read(resumeKey));
-  if((!startHash.startsWith('#chess=')||gameInvite)&&last?.game&&(!gameInvite||last.game.match===gameInvite.match&&last.game.side===gameInvite.side)&&begin(last.game,last.archive,last.revision||0))return;
+  if((!startHash.startsWith('#chess=')||gameInvite)&&last?.game&&(!gameInvite||last.game.match===gameInvite.match&&last.game.side===gameInvite.side)&&begin(last.game,last.archive,last.revision||0,last.viewOverride))return;
  }catch{}
  if(gameInvite)begin(gameInvite);else if(startHash.startsWith('#chess=')){$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Diese Einladung ist ungültig.');}
 })();

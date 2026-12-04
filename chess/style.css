@@ -39,3 +39,22 @@
 .chess-qr{background:white;display:block;margin:.75rem auto;width:min(100%,240px);height:auto;color:#000}
 .chess-camera{width:100%;max-height:280px;background:#1a2130;object-fit:contain}
 #chess-turn.chess-status-quiet{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.chess-piece-picker{display:flex;gap:4px;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-block:2px;touch-action:pan-x}
+.chess-piece-picker button{flex:0 0 auto;min-width:44px;min-height:44px;padding:2px 6px;display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;font-size:.81rem}
+.chess-piece-picker button[aria-pressed=true]{border-color:var(--solid);box-shadow:inset 0 0 0 1px var(--solid);background:var(--tile)}
+.chess-mini-piece{color:#17293e;font:1.24rem/1 'DejaVu Sans','Segoe UI Symbol',sans-serif;filter:drop-shadow(0 1px 1px #eff4ff)}
+.chess-mini-piece.is-white{color:#f8fbff;filter:drop-shadow(0 1px 1px #17293e);-webkit-text-stroke:.6px #17293e}
+:root[data-theme=dark] .chess-mini-piece:not(.is-white){color:#e2edfb;filter:none}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .chess-mini-piece:not(.is-white){color:#e2edfb;filter:none}}
+.chess-player-info{display:flex;align-items:center;gap:.8rem;margin-block-end:1rem}
+.chess-player-info p{margin:.35rem 0 0}
+.chess-player-info img{flex:none}
+.chess-player-roster{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:.7rem;row-gap:.3rem;margin-block:.6rem 1.1rem}
+.chess-player-roster dt{display:flex;align-items:center;gap:.4rem;font-weight:650}
+.chess-player-roster dd{margin:0;align-content:center;overflow-wrap:anywhere}
+.chess-move-log{list-style:none;padding:0;margin:.55rem 0 1rem}
+.chess-move-log li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:.6rem;padding:.45rem .35rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.chess-move-log li.latest{background:var(--tile);border-radius:.35rem}
+.chess-log-who,.chess-log-move{display:grid;align-content:start;gap:.2rem}
+.chess-log-who span,.chess-log-move small{font-size:.84rem}
+.chess-hint-setting{display:flex;align-items:center;gap:.55rem;min-height:44px}

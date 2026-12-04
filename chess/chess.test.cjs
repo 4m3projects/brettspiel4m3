@@ -50,3 +50,28 @@ test('engine sees mate and makes a legal move even at timeout; no state corrupti
  assert.ok(chess.moves({verbose:true}).some(m=>m.lan===result.move));
  assert.equal(result.depth,0); assert.equal(chess.fen(),position);
 });
+test('live piece roster reflects a capture; full history keeps the original turn numbers',()=>{
+ const chess=R.replay(['e2e4','d7d5','e4d5','g8f6']);
+ assert.deepEqual(R.roster(chess,'w').at(-1),{type:'p',squares:['a2','b2','c2','d2','d5','f2','g2','h2']});
+ assert.deepEqual(R.roster(chess,'b').at(-1),{type:'p',squares:['a7','b7','c7','e7','f7','g7','h7']});
+ const log=R.moveLog(chess);
+ assert.deepEqual(log.map(r=>[r.number,r.move.color,r.move.san,r.isLast]),[[1,'w','e4',false],[1,'b','d5',false],[2,'w','exd5',false],[2,'b','Nf6',true]]);
+ assert.equal(log[2].move.captured,'p');
+ chess.undo();
+ assert.deepEqual(R.roster(chess,'b').find(g=>g.type==='n').squares,['b8','g8']);
+ const custom=new Chess('8/P3k3/8/8/8/8/8/4K3 w - - 0 1');
+ custom.move(R.toMove('a7a8q'));
+ assert.deepEqual(R.roster(custom,'w'),[{type:'k',squares:['e1']},{type:'q',squares:['a8']}]);
+});
+test('same-device view follows turns; multi-device and CPU stay player-relative',()=>{
+ const before=R.replay([]),after=R.replay(['e2e4']),mate=R.replay(['f2f3','e7e5','g2g4','d8h4']);
+ assert.equal(R.blackAtBottom({mode:'local',side:'w'},before),false);
+ assert.equal(R.blackAtBottom({mode:'local',side:'w'},after),true);
+ assert.equal(R.blackAtBottom({mode:'local',side:'w'},after,false),false);
+ assert.equal(R.blackAtBottom({mode:'local',side:'w'},mate),true);
+ for(const mode of ['cpu','remote']){
+  assert.equal(R.blackAtBottom({mode,side:'w'},after),false);
+  assert.equal(R.blackAtBottom({mode,side:'b'},before),true);
+  assert.equal(R.blackAtBottom({mode,side:'b'},before,false),false);
+ }
+});

@@ -1,6 +1,19 @@
 ;(() => {
  'use strict';
  const en={
+  "Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.": "Use 2D or 3D to change the view without changing the game. The 3D chess pieces also work in the downloaded file.",
+  "Eigene Schachfiguren": "Your chess pieces",
+  "Mögliche Zielfelder anzeigen": "Show legal destinations",
+  "Zug {0} · {1}": "Move {0} · {1}",
+  "Geschlagen: {0}": "Captured: {0}",
+  "Umwandlung: {0}": "Promoted to: {0}",
+  "Rochade": "Castling",
+  "1 Zug": "1 move",
+  "{0} geschlagen": "{0} captured",
+  "Figuren auf dem Brett ({0})": "Pieces on the board ({0})",
+  "Eigener Zugverlauf": "This player's moves",
+  "Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Die Markierungen für mögliche Züge kannst du ausschalten. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.": "Select a piece on the board or in the bottom bar, then tap its destination. You can turn off hints for legal destinations. When sharing one device, the board turns to face the player whose turn it is. You can also use “Flip board” to turn it manually.",
+  "Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt. Tippe auf einen Spielernamen, um seine Figuren und Züge zu sehen.": "White moves first. Pick a new piece when promoting a pawn. Castling, en passant and draws are recognised. Tap a player’s name to see their remaining pieces and moves.",
   "Gegen den Computer spielen": "Play against the computer",
   "Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.": "Choose your side. You will get an invitation for the other player.",
   "Figur für Weiß": "Character for White",

@@ -21,6 +21,10 @@ for(const file of ['Schach.html','Schlag-mich-nicht.html']){
  assert.ok(offline.includes('data-offline'));
  assert.ok(offline.includes('QR Model 2 encoder'));
  assert.ok(offline.includes('jsQR'));
+ if(file==='Schach.html'){
+  assert.ok(offline.includes('chess-model-canvas'));
+  assert.ok(offline.includes('chess-piece-picker'));
+ }
  assert.doesNotMatch(offline,/<script src=|rel="stylesheet"/);
 }
 console.log('Shared top/footer/camera markup, ordered actions, and bundled QR source in both offline games.');

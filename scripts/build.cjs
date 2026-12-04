@@ -63,8 +63,8 @@ function chessBundle(offline){
  const vendor='<script id="chess-vendor">'+inline(read('chess/vendor.js'))+'</script>';
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.
  const engine='<script type="text/plain" id="chess-engine">'+inline(read('chess/engine.js'))+'</script>';
- const html=source.replace('<!--STYLES-->',()=>'<style>'+read('style.css')+read('chess/style.css')+'</style>')
- .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+assets+engine+script('chess/camera.js')+script('chess/ui.js'));
+ const html=source.replace('<!--STYLES-->',()=>'<style>'+read('style.css')+read('chess/style.css')+read('chess/pieces3d.css')+'</style>')
+ .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/ui.js'));
  if(/<script src=|rel="stylesheet"/.test(html))throw Error('Externe Abhängigkeit beim Schachstart');
  return html;
 }

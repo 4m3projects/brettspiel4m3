@@ -23,7 +23,21 @@ function validate(data){
  if(pending&&(data.mode!=='remote'||!data.moves.length||pending!==pack(data.match,data.moves.slice(0,-1),data.moves.at(-1))||game.turn()===data.side))return null;
  return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,moves:data.moves.slice(),pending}};
 }
-const api={project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
+const pieceOrder=['k','q','r','b','n','p'];
+function roster(chess,side){
+ const remaining=chess.board().flat().filter(p=>p?.color===side);
+ return pieceOrder.map(type=>({type,squares:remaining.filter(p=>p.type===type).map(p=>p.square).sort()})).filter(g=>g.squares.length);
+}
+function moveLog(chess){
+ return chess.history({verbose:true}).map((move,index,rows)=>({move,number:Math.floor(index/2)+1,isLast:index===rows.length-1}));
+}
+function blackAtBottom(game,chess,override){
+ if(typeof override==='boolean')return override;
+ if(game.mode!=='local')return game.side==='b';
+ // There is no next turn after the result, so keep the last mover at the bottom.
+ return (chess.isGameOver()?chess.turn()==='w':chess.turn()==='b');
+}
+const api={roster,moveLog,blackAtBottom,project:'brettspiel4m3',game:'schach',name:'Schach',validate,replay,toMove,fields,string,figure,encode,decode,pack,unpack,
  describe:(s,t)=>s.players.map((p,i)=>p.name||t(i?'Schwarz':'Weiß')).join(' · '),openLink:id=>'schach.html#save='+id};
 root.Schach=api;
 if(typeof module!=='undefined')module.exports=api;
