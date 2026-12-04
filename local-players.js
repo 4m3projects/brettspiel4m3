@@ -24,7 +24,8 @@ function remember(entries,keepFigures=false,storage){
   const players=roster(data);
   entries.forEach((value,i)=>{
    const p=clean(value);
-   if(keepFigures)p.figure=players[i]?.figure||'';
+   // Omitted means unavailable in the picker; an explicit empty ID clears it.
+   if(keepFigures||value?.figure===undefined)p.figure=players[i]?.figure||'';
    players[i]=p;
   });
   store.setItem(key,JSON.stringify({version:1,players}));return true;

@@ -22,7 +22,7 @@ test('only a wholly empty first seat falls back to personal profile',()=>{
 });
 test('saving a short roster retains remaining seats; offline cannot erase unavailable art',()=>{
  const storage=memory(JSON.stringify({version:1,players:[{name:'A',figure:'jens'},{name:'B',figure:'andy'},null,{name:'D',figure:'isa'}]}));
- assert.equal(L.remember([{name:' Neu '},{name:'B2',figure:'kai'}],false,storage),true);
+ assert.equal(L.remember([{name:' Neu ',figure:''},{name:'B2',figure:'kai'}],false,storage),true);
  assert.deepEqual(L.read(storage),[{name:'Neu',figure:''},{name:'B2',figure:'kai'},{name:'',figure:''},{name:'D',figure:'isa'}]);
  assert.equal(L.remember([{name:'Offline A'},{name:'Offline B'}],true,storage),true);
  assert.equal(L.read(storage)[1].figure,'kai');
@@ -38,4 +38,15 @@ test('a valid different schema version is never overwritten by a local game',()=
  const broken=memory('not JSON');
  assert.equal(L.remember([{name:'Ben'},{name:'Cara'}],false,broken),true);
  assert.equal(L.read(broken)[0].name,'Ben');
+});
+
+test('an unavailable implicit figure survives a name update, but an explicit clear removes it',()=>{
+ const snapshot=[{name:'Ada',figure:'future-team-member'},{name:'Ben',figure:'fox'},...Array(5).fill(null),{name:'Hana',figure:'isa'}];
+ const storage=memory(JSON.stringify({version:1,players:snapshot}));
+ assert.equal(L.remember([{name:'Ada neu'},{name:'Ben',figure:'fox'}],false,storage),true);
+ assert.deepEqual(L.read(storage)[0],{name:'Ada neu',figure:'future-team-member'});
+ assert.equal(L.remember([{name:'Ada neu',figure:''},{name:'Ben',figure:'fox'}],false,storage),true);
+ assert.deepEqual(L.read(storage)[0],{name:'Ada neu',figure:''});
+ assert.deepEqual(L.read(storage)[1],snapshot[1]);
+ assert.deepEqual(L.read(storage)[7],snapshot[7]);
 });
