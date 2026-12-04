@@ -11,4 +11,6 @@ Brettspielsammlung für den Browser. Erstes Spiel: **Schlag mich nicht**. Die Gr
 
 `node --test rules.test.js` testet die Regeln. `node scripts/build.cjs public` baut die GitHub-Pages-Ausgabe samt eigenständiger Datei `Schlag-mich-nicht.html`. Lokal z. B. mit `python3 -m http.server 8000 -d public` öffnen. GitHub Pages veröffentlicht per [Workflow](.github/workflows/pages.yml).
 
+Beim Pages-Build sind Gestaltung und Spiellogik direkt in der Startdatei enthalten. QR-Erzeugung, QR-Scanner und Online-Hilfe werden erst bei Bedarf geladen. Die Offline-Datei enthält diese Teile bereits.
+
 Die QR-Erzeugung stammt aus Vier4m3. Der lokale QR-Decoder ist jsQR 1.4.0, lizenziert unter Apache-2.0; der Lizenztext steht im Quellkopf von `qr-reader.js` und bleibt in der Einzeldatei enthalten. Keine externen Kamera- oder Bildanfragen.

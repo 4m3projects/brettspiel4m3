@@ -14,3 +14,4 @@ dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);borde
 @media(prefers-reduced-motion:reduce){.dice-visual.rolling .die-face{animation:none}}
 .dice-visual.rolling{animation:dice-jitter .42s ease-in-out}.dice-visual.rolling .die-face{animation:none}@media(prefers-reduced-motion:reduce){.dice-visual.rolling{animation:none}}
 .die-wrap .die-face.numeric{display:grid;grid-template:none;place-items:center;font-size:clamp(17px,5vw,29px);font-weight:850;font-variant-numeric:tabular-nums;line-height:1;padding:2px}
+.game-dock{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}.dock-side,.dock-mid{display:flex;align-items:center;gap:inherit}.dock-right{justify-content:flex-end}.dock-mid{justify-content:center}.boot-note{color:var(--muted);animation:boot-note-reveal 0s .4s both}@keyframes boot-note-reveal{from{visibility:hidden}to{visibility:visible}}
