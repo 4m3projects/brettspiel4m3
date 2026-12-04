@@ -17,11 +17,13 @@ const pack=(match,moves,move)=>'S1-'+move+'-'+hash(match+'|'+moves.concat(move).
 function unpack(value,match,moves){const code=String(value).trim();const m=/^S1-([a-h][1-8][a-h][1-8][qrbn]?)-[A-Z0-9]+$/.exec(code);return m&&pack(match,moves,m[1])===code?m[1]:null;}
 function validate(data){
  if(!data||data.version!==1||!['local','cpu','remote'].includes(data.mode)||!['w','b'].includes(data.side)||typeof data.match!=='string'||!ids.test(data.match)||!Array.isArray(data.players)||data.players.length!==2||data.players.some(x=>typeof x?.name!=='string'||typeof x.figure!=='string')||!Number.isInteger(data.level)||data.level<1||data.level>5)return null;
+ // Invitations and saves made before this option have hints enabled.
+ if(data.showTargets!==undefined&&typeof data.showTargets!=='boolean')return null;
  const game=replay(data.moves);
  if(!game)return null;
  const pending=data.pending||'';
  if(pending&&(data.mode!=='remote'||!data.moves.length||pending!==pack(data.match,data.moves.slice(0,-1),data.moves.at(-1))||game.turn()===data.side))return null;
- return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,moves:data.moves.slice(),pending}};
+ return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,showTargets:data.showTargets??true,moves:data.moves.slice(),pending}};
 }
 const pieceOrder=['k','q','r','b','n','p'];
 function roster(chess,side){

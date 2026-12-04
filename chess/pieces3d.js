@@ -158,7 +158,7 @@ function paint(){
    screenY+(M.m12*x+M.m22*y+M.m32*z+M.m42)/w,
    (M.m13*x+M.m23*y+M.m33*z+M.m43)/w];
  };
- const scene=[];
+ const scene=[],captures=[];
  for(const cell of pieces){
   const type=cell.dataset.piece,side=cell.dataset.color;
   if(!Object.hasOwn(getMesh,type)||!Object.hasOwn(palette,side))continue;
@@ -172,6 +172,16 @@ function paint(){
   const direction=(side==='w'?1:-1)*(board.hasAttribute('data-black-at-bottom')?-1:1);
   const model=meshes[type]??=(getMesh[type]());
   const points=model.vertices.map(([a,b,c])=>project(x+a*k*direction,y+b*k*direction,c*k));
+  if(cell.classList.contains('capture')||cell.classList.contains('capture-victim')){
+   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+   for(const [u,v] of points){left=Math.min(left,u);top=Math.min(top,v);right=Math.max(right,u);bottom=Math.max(bottom,v);}
+   if(right>0&&left<width&&bottom>0&&top<height){
+    const r=Math.max(5,Math.min(7,k*.14));
+    const bx=Math.max(r+2,Math.min(width-r-2,right+r*.20));
+    const by=Math.max(r+2,Math.min(height-r-2,top+Math.min(9,(bottom-top)*.22)+r*.10));
+    captures.push([bx,by,r]);
+   }
+  }
   const footprint=RING.map(([a,b])=>project(x+(.35*a+.035)*k,y+(.37*b+.08)*k,0));
   path(footprint);ctx.fillStyle='rgba(12,21,34,.24)';ctx.fill();
   for(const f of model.faces){
@@ -192,6 +202,19 @@ function paint(){
  scene.sort((a,b)=>a.z-b.z);
  ctx.lineWidth=.52;ctx.lineJoin='round';
  for(const f of scene){path(f.p);ctx.fillStyle=ctx.strokeStyle=f.fill;ctx.fill();ctx.stroke();}
+ // Screen-facing badges stay legible above the models at steep camera angles.
+ // The canvas and badges stay pointer-transparent; the square remains the target.
+ if(captures.length){
+  const style=getComputedStyle(viewport);
+  ctx.fillStyle=style.getPropertyValue('--chess-capture-fill').trim();
+  ctx.strokeStyle=style.getPropertyValue('--chess-capture-ink').trim();
+  ctx.lineWidth=1.25;ctx.lineCap='round';
+  for(const [x,y,r] of captures){
+   ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();ctx.stroke();
+   const d=r*.41;
+   ctx.beginPath();ctx.moveTo(x-d,y-d);ctx.lineTo(x+d,y+d);ctx.moveTo(x-d,y+d);ctx.lineTo(x+d,y-d);ctx.stroke();
+  }
+ }
  last=scene;visible=scene.length>0;
  viewport.classList.toggle('chess-model-active',visible);
 }

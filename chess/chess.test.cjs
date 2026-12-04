@@ -116,3 +116,13 @@ test('2D camera stops at the scaled board edges and releases page scroll at fit'
  click('view3');assert.equal(el('camera-up').disabled,false);
  assert.ok(!view.classes.has('chess-page-scroll'));
 });
+
+test('the host’s target hint choice survives invitation and saved-game validation',()=>{
+ const existing=s();
+ assert.equal(R.validate(existing).snapshot.showTargets,true);
+ const created={...existing,showTargets:false};
+ const invitation=R.decode(R.encode({...created,side:'b'}));
+ assert.equal(R.validate(invitation).snapshot.showTargets,false);
+ assert.equal(R.validate({...created,moves:['e2e4']}).snapshot.showTargets,false);
+ assert.equal(R.validate({...created,showTargets:'false'}),null);
+});

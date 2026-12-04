@@ -17,10 +17,10 @@ const letters={k:'K',q:'Q',r:'R',b:'B',n:'N',p:'P'};
 const figures=offline?{}:globalThis.SchlagFigures||{};
 const figureUrl=id=>Object.hasOwn(figures,id)?'/spiele-assets/figuren/'+figures[id].file:'';
 const figureLabel=id=>Object.hasOwn(figures,id)?figures[id][I.lang]:'';
-const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1',targetsKey='4m3-chess-show-targets-v1';
+const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1';
 const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
 let revision=0;
-let sound=read(soundKey)!=='off',showTargets=read(targetsKey)!=='off',audio=null, setupFigure=[R.figure(profile().figure),''],setupProfileSide=0;
+let sound=read(soundKey)!=='off',audio=null, setupFigure=[R.figure(profile().figure),''],setupProfileSide=0;
 let chess=null,game=null,archive=null,selected='',viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
@@ -33,8 +33,8 @@ function open(title,...body){
  dialogBody.scrollTop=0;dialog.querySelector('button').focus({preventScroll:true});
 }
 dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopScanner=null;if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
-const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level');
-try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';}catch{}
+const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level'),setupTargets=$('chess-show-targets');
+try{const p=JSON.parse(read('4m3-chess-config-v1'));if(p&&['local','cpu'].includes(p.mode))mode.value=p.mode;if(p?.level)level.value=p.level;if(p?.style==='letters')styles.value='letters';if(p?.cpu==='b')$('chess-cpu-side').value='b';if(typeof p?.showTargets==='boolean')setupTargets.checked=p.showTargets;}catch{}
 if(offline)$('chess-download').hidden=true;
 $('chess-name-w').value=R.string(profile().name);
 const names=()=>['w','b'].map(c=>$('chess-name-'+c));
@@ -110,7 +110,7 @@ function begin(snapshot,restore=null,restoredRevision=0,restoredView=null){
 }
 function buildConfig(remoteSide){
  const side=remoteSide||(mode.value==='cpu'?$('chess-cpu-side').value:'w'),gameMode=remoteSide?'remote':mode.value;
- return {version:1,mode:gameMode,side,match:id(),level:Number(level.value),players:names().map((n,i)=>{
+ return {version:1,mode:gameMode,side,match:id(),level:Number(level.value),showTargets:setupTargets.checked,players:names().map((n,i)=>{
   const c=i?'b':'w',cpu=gameMode==='cpu'&&c!==side;
   return {name:cpu?'':R.string(n.value),figure:cpu?'':setupFigure[i]};
  }),moves:[],pending:''};
@@ -132,8 +132,8 @@ function inviteLink(){
  const link=new URL(canonical);link.searchParams.set('lang',I.lang);link.hash='chess='+payload;return link.href;
 }
 function notice(msg){$('chess-game-status').textContent=msg;}
-function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value}));}
-for(const input of [mode,styles,level,$('chess-cpu-side')])input.onchange=()=>{configSave();refreshSetup();};
+function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value,showTargets:setupTargets.checked}));}
+for(const input of [mode,styles,level,$('chess-cpu-side'),setupTargets])input.onchange=()=>{configSave();refreshSetup();};
 $('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);begin(buildConfig());};
 $('chess-multiplayer').onclick=()=>{
  const actions=el('div',null,'actions');
@@ -210,23 +210,27 @@ function refreshPicker(){
 }
 function refreshConfirm(){
  const button=$('chess-confirm');
- const legal=selected&&canPlay()?chess.moves({square:selected,verbose:true}):[];
+ const legal=game.showTargets&&selected&&canPlay()?chess.moves({square:selected,verbose:true}):[];
  const move=legal.length===1?legal[0]:legal.filter(m=>m.to===squareFocus).length===1?legal.find(m=>m.to===squareFocus):null;
  button.hidden=!move;
  button.onclick=move?()=>apply(move.lan):null;
 }
 function renderBoard(focus=false){
  const board=$('chess-board'),flipped=R.blackAtBottom(game,chess,viewOverride),all=flipped?'hgfedcba':'abcdefgh',rank=flipped?'12345678':'87654321';
- const legal=selected?new Set(chess.moves({square:selected,verbose:true}).map(m=>m.to)):new Set(),last=game.moves.at(-1)||'';
+ const moves=selected?chess.moves({square:selected,verbose:true}):[],last=game.moves.at(-1)||'';
+ const legal=new Map(moves.map(m=>[m.to,m]));
+ const enPassantVictims=game.showTargets?new Set(moves.filter(m=>m.flags.includes('e')).map(m=>m.to[0]+m.from[1])):new Set();
  const output=[];
  board.toggleAttribute('data-black-at-bottom',flipped);
  for(let y=0;y<8;y++){
   const row=el('div',null,'chess-rank');row.setAttribute('role','row');
   for(let x=0;x<8;x++){
    const s=all[x]+rank[y],p=chess.get(s),b=btn('',()=>playSquare(s));
-   b.className='chess-square'+((x+y)%2?' dark':'')+(last&&(last.slice(0,2)===s||last.slice(2,4)===s)?' last':'')+(showTargets&&legal.has(s)?' target'+(p?' capture':''):'');
+   const destination=game.showTargets?legal.get(s):null,victim=enPassantVictims.has(s);
+   b.className='chess-square'+((x+y)%2?' dark':'')+(last&&(last.slice(0,2)===s||last.slice(2,4)===s)?' last':'')+
+    (destination?' target'+(destination.captured?' capture':''):'')+(victim?' capture-victim':'');
    b.dataset.square=s;b.toggleAttribute('data-legal-destination',legal.has(s));b.setAttribute('role','gridcell');b.setAttribute('aria-selected',String(s===selected));
-   b.setAttribute('aria-label',s+(p?' · '+color(p.color)+' · '+t(pieceNames[p.type]):''));
+   b.setAttribute('aria-label',s+(p?' · '+color(p.color)+' · '+t(pieceNames[p.type]):'')+(destination?' · '+t(destination.captured?'Schlagziel':'Mögliches Zielfeld'):victim?' · '+t('En passant schlagbar'):''));
    b.tabIndex=s===squareFocus?0:-1;
    if(p){b.dataset.piece=p.type;b.dataset.color=p.color;const glyph=el('span',pieceGlyph(p.type),'chess-piece'+(p.color==='w'?' white':''));glyph.setAttribute('aria-hidden','true');b.append(glyph);}
    if(y===7||x===0){const coord=el('small',(x===0?rank[y]:'')+(y===7?all[x]:''),'chess-coord');coord.setAttribute('aria-hidden','true');b.append(coord);}
@@ -471,11 +475,7 @@ $('chess-settings').onclick=()=>{
  options.onchange=()=>{styles.value=options.value;configSave();if(game){renderBoard();refreshPicker();}};
  const profile=el('a',t('Mein Spielerprofil'),'action');profile.href=I.link('spielerprofil.html');profile.target='_blank';profile.rel='noopener';
  const saves=el('a',t('Speicherverwaltung'),'action');saves.href=I.link('./?settings=storage');
- const hintLabel=el('label',null,'chess-hint-setting'),hints=el('input');
- hints.type='checkbox';hints.checked=showTargets;
- hints.onchange=()=>{showTargets=hints.checked;put(targetsKey,showTargets?'on':'off');if(game)renderBoard();};
- hintLabel.append(hints,el('span',t('Mögliche Zielfelder anzeigen')));
- open(t('Einstellungen'),theme,options,toggle,hintLabel,...(offline?[]:[profile,saves]));
+ open(t('Einstellungen'),theme,options,toggle,...(offline?[]:[profile,saves]));
 };
 function applyTheme(){const theme=read(themeKey);if(['dark','light'].includes(theme))document.documentElement.dataset.theme=theme;else delete document.documentElement.dataset.theme;}
 $('chess-full').onclick=async()=>{try{if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();return;}}catch{} document.body.classList.add('chess-focus');$('exit-full').hidden=false;};
@@ -486,7 +486,7 @@ $('chess-download').onclick=()=>{
  const a=el('a',t('Jetzt herunterladen'),'primary action');a.href='Schach.html';a.download='Schach.html';
  open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.')),a);
 };
-$('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Die Markierungen für mögliche Züge kannst du ausschalten. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
+$('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Der Spielleiter legt vor dem Start fest, ob alle Zughinweise sehen. Schlagziele haben eine eigene Markierung. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
  el('p',t('Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.')),
  el('p',t('Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.')),
  el('p',t('Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt. Tippe auf einen Spielernamen, um seine Figuren und Züge zu sehen.')),
