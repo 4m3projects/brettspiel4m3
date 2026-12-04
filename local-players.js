@@ -60,8 +60,20 @@ function remember(entries,keepFigures=false,storage){
   store.setItem(key,JSON.stringify({version:1,players}));return true;
  }catch{return false;}
 }
+// The shared game dialog supplies the heading, close control and focus trap.
+function profileChoiceList(rows,current,onPick){
+ const list=root.document.createElement('ul');list.className='local-profile-list';
+ for(const {id,name} of rows){
+  const item=root.document.createElement('li'),button=root.document.createElement('button');
+  button.type='button';button.textContent=name;button.dataset.localProfile=id;
+  if(id===current)button.setAttribute('aria-current','true');
+  button.onclick=()=>onPick(id);
+  item.append(button);list.append(item);
+ }
+ return list;
+}
 const settingsLink=lang=>'https://4m3projects.github.io'+(lang==='en'?'/en/projects/games/':'/infos/projekte/spiele/')+'#lokale-spieler';
-const api={key,profilesKey,selfId,clean,decode,read,defaults,profiles,profileOptions,lineup,remember,settingsLink};
+const api={key,profilesKey,selfId,clean,decode,read,defaults,profiles,profileOptions,lineup,profileChoiceList,remember,settingsLink};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.FourM3LocalPlayers=api;
 })(globalThis);
