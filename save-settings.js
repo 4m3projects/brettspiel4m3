@@ -4,6 +4,29 @@ const db=globalThis.FourM3Saves,{t,link}=globalThis.SchlagI18n;
 const game=globalThis.SchlagSave;
 const adapters=new Map([game,globalThis.Schach].filter(Boolean).map(a=>[a.project+'/'+a.game,a]));
 const validators=new Map([...adapters].map(([key,adapter])=>[key,adapter.validate]));
+// Load the other project's adapter and only its rule engines when storage is opened.
+let vierAdapter;
+function registerVier(){
+ if(vierAdapter)return vierAdapter;
+ vierAdapter=(async()=>{
+  for(const file of ['rules.js?v=9','cube-rules.js?v=4','fourme-rules.js?v=4','fourme-save.js?v=1']){
+   await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=new URL('../vier4m3/'+file,location.href);
+    const timeout=setTimeout(()=>{script.remove();reject(new Error('Vier4m3 adapter timeout'));},4000);
+    script.onload=()=>{clearTimeout(timeout);resolve();};
+    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Vier4m3 adapter unavailable'));};
+    document.head.append(script);
+   });
+  }
+  const adapter=globalThis.VierFourMeSave;
+  if(adapter?.project!=='vier4m3'||adapter.game!=='vier4m3'||typeof adapter.validate!=='function')return;
+  const key=adapter.project+'/'+adapter.game;
+  adapters.set(key,adapter);validators.set(key,adapter.validate);
+ })().catch(()=>{ /* The two built-in game adapters remain usable. */ });
+ return vierAdapter;
+}
+
 const $=id=>document.getElementById(id);
 const dialog=$('catalog-settings-dialog'),details=$('save-settings'),list=$('save-list'),status=$('save-status');
 const file=$('save-import'),output=$('save-size'),exportAll=$('save-export');
@@ -31,6 +54,7 @@ async function modify(operation,message,focusId){
 async function refresh(focusId){
  const request=++rendered;
  try{
+  await registerVier();
   // Only projects/games explicitly connected to this manager may be changed.
   const entries=(await db.list()).filter(r=>adapters.has(r.project+'/'+r.game));
   if(request!==rendered||!details.open||!dialog.open)return;
@@ -82,6 +106,7 @@ file.onchange=async()=>{
  if(!selected||busy)return;
  busy=true;file.disabled=true;
  try{
+  await registerVier();
   if(selected.size>db.maxBytes)throw new Error('Too large');
   const records=db.prepareImport(JSON.parse(await selected.text()),validators);
   await db.importRows(records);
