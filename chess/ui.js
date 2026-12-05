@@ -22,6 +22,7 @@ const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
 let revision=0,archiveFailed=false;
 let sound=read(soundKey)!=='off',audio=null;
 const setupFigure=['',''],setupNames=[],chosenFigures=[],selectedProfiles=[],appliedProfiles=[];
+let cpuFigure='';
 const sideIds=['w','b'];
 const profileMenus=[[],[]];
 let chess=null,game=null,archive=null,selected='',captureChoice=null,viewOverride=null,squareFocus='e2',thinking=false,worker=null,workerTimer=null,stopScanner=null,dialogTrigger=null;
@@ -556,11 +557,12 @@ function refreshSetup(){
    slot.append(strength);
   }
   else if(strength.parentNode===slot)strength.remove();
-  setupFigure[i]=offline?'':(chosenFigures[i]??defaults.figure??'');
+  setupFigure[i]=offline?'':isComputer?cpuFigure:(chosenFigures[i]??defaults.figure??'');
   nameInputs[i].disabled=isComputer;nameInputs[i].placeholder=t(isComputer?'Computer':c==='w'?'Weiß':'Schwarz');
-  pick.hidden=offline||isComputer||!Object.keys(figures).length;
+  pick.hidden=offline||!Object.keys(figures).length;
+  pick.setAttribute('aria-haspopup','dialog');
   pick.textContent=figureLabel(setupFigure[i])||t('Profilfigur auswählen');
-  pick.onclick=()=>figurePicker(i);
+  pick.onclick=()=>figurePicker(i,setupFigure[i],isComputer?id=>{cpuFigure=id;refreshSetup();dialog.close();}:null);
  });
 
 }
@@ -625,7 +627,7 @@ function buildConfig(remoteSide){
    const own=side===c?localPlayers.clean(profile()):{name:'',figure:''};
    return {name:R.string(setupNames[i]??own.name),figure:offline?'':(chosenFigures[i]??own.figure)};
   }
-  return {name:cpu?'':R.string(n.value),figure:cpu?'':setupFigure[i]};
+  return {name:cpu?'':R.string(n.value),figure:setupFigure[i]};
  }),moves:[],pending:''};
 }
 function player(c){return game.players[c==='w'?0:1].name||t(game.mode==='cpu'&&c!==game.side?'Computer':c==='w'?'Weiß':'Schwarz');}
@@ -659,6 +661,7 @@ function beginSetup(remoteSide){
   localPlayers.remember(next.players.map((player,i)=>appliedProfiles[i]?old[i]||{}:player),offline);
  }
  setupNames.length=chosenFigures.length=selectedProfiles.length=0;
+ cpuFigure='';
  return true;
 }
 $('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);beginSetup();};
