@@ -7,14 +7,14 @@ const schlag=read('schlag-mich-nicht.html');
 const chess=read('schach.html');
 const pick=(s,re)=>{const a=s.match(re);assert.ok(a);return a[0];};
 function shape(s){
- return s.replace(/id="(?:chess-)?(history|end|settings|download|full|share|join|resume-saves)"/g,'id="$1"');
+ return s.replace(/id="(?:chess-)?(history|end|settings|download|full|share|dock-scan|resume-saves)"/g,'id="$1"');
 }
 for(const block of [/<header class="bar" id="top">[^]*?<\/header>/,/<footer class="dock game-dock">[^]*?<\/footer>/]){
  assert.equal(shape(pick(schlag,block)),shape(pick(chess,block)));
 }
 const camera=/<div id="camera-tools"[^]*?<div class="camera-zoom"[^]*?<\/div>\s*<\/div>/;
 assert.equal(pick(chess,camera),pick(schlag,camera));
-const setupShortcuts=/<button[^>]+id="(?:chess-)?join"[^>]*>[^<]+<\/button><button[^>]+id="(?:chess-)?resume-saves"[^>]*>[^<]+<\/button>/;
+const setupShortcuts=/<button[^>]+id="(?:chess-)?resume-saves"[^>]*>[^<]+<\/button>/;
 assert.equal(shape(pick(chess,setupShortcuts)),shape(pick(schlag,setupShortcuts)));
 
 function assertCoach(s){
@@ -24,7 +24,7 @@ function assertCoach(s){
 }
 assertCoach(chess);
 const order=(s,ids)=>ids.map(id=>s.indexOf('id="'+id+'"')).every((n,i,a)=>n>=0&&(i===0||n>a[i-1]));
-assert.ok(order(chess,['chess-start','chess-multiplayer','chess-join','chess-resume-saves','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-share']));
+assert.ok(order(chess,['chess-start','chess-multiplayer','chess-resume-saves','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-dock-scan','chess-share']));
 for(const file of ['Schach.html','Schlag-mich-nicht.html']){
  const offline=read(file);
  assert.ok(offline.includes('data-offline'));

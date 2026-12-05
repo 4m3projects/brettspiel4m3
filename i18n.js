@@ -328,6 +328,7 @@
   "Zugcode eintragen": "Enter move code",
   "Übernehmen": "Apply",
   "QR scannen": "Scan QR code",
+  "Hier kannst du vor der Partie eine Einladung und während einer QR-Partie den erwarteten Zugcode scannen.": "Scan an invitation before the game, or an incoming move code during a QR game.",
   "Zur Brettspielsammlung": "Back to board games",
   "Einstellungen": "Settings",
   "Offline herunterladen": "Download offline",
