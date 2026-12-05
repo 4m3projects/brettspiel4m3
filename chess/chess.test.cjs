@@ -230,7 +230,7 @@ test('position evaluation counts the fifty-move draw without overriding checkmat
 
 test('relay seat and chess color are independent and setup is anonymous',()=>{
  const mode=R.relaySetup('b',[2,4]);
- assert.equal(mode,'C1-b-24');
+ assert.equal(mode,'C2-b-24');
  const setup=R.relayConfig(mode);
  const host=R.relayBoard('1234567890',1,setup),guest=R.relayBoard('1234567890',2,setup);
  assert.equal(host.side,'b');
@@ -240,9 +240,9 @@ test('relay seat and chess color are independent and setup is anonymous',()=>{
  assert.equal(R.blackAtBottom(guest,R.replay(guest.moves)),false);
  assert.deepEqual(host.players,[{name:'',figure:''},{name:'',figure:''}]);
  assert.equal(R.validate(guest).snapshot.mode,'server');
- assert.equal(R.relayBoard('1234567890',2,R.relayConfig('C1-b-29')),null);
+ assert.equal(R.relayBoard('1234567890',2,R.relayConfig('C2-b-29')),null);
  assert.equal(R.relayBoard('1234567890',7,setup),null);
- assert.equal(R.relayConfig('C1-b-24 Ada'),null);
+ assert.equal(R.relayConfig('C2-b-24 Ada'),null);
  assert.equal(R.relaySetup('b',[1,6]),null);
 });
 test('trainer calls reveal no candidate, and use is attached to the played legal move only',()=>{
@@ -260,10 +260,10 @@ test('trainer calls reveal no candidate, and use is attached to the played legal
  assert.equal(R.readCoachMove(used,match,moves,false),null);
  assert.equal(R.readCoachMove(used,match,[],true),null);
 });
-test('online coach levels and the history survive a reload, while old setup still decodes',()=>{
- const config=R.relayConfig(R.relaySetup('b',[0,5],true));
+test('online coach levels and the history survive a reload',()=>{
+ const config=R.relayConfig(R.relaySetup('b',[0,5]));
  assert.deepEqual(config,{hostSide:'b',aidLevels:[0,5],coachAudit:true});
- assert.deepEqual(R.relayConfig('C1-b-25'),{hostSide:'b',aidLevels:[2,5]});
+ assert.equal(R.relayConfig('C1-b-25'),null);
  const board=R.relayBoard('1234567890',1,config);
  assert.deepEqual(R.validate({...board,moves:['e2e4','e7e5'],coachEvents:[[1,'h'],[1,'u']]}).snapshot.coachEvents,[[1,'h'],[1,'u']]);
  assert.equal(R.validate({...board,moves:['e2e4','e7e5'],coachEvents:[[1,'u']]}),null);

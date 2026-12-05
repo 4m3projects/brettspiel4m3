@@ -2,7 +2,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 
 globalThis.Game4M3Profiles=require('./shared/game4m3-profile.js');
-globalThis.Game4M3Relay={createClient:()=>({})};
+globalThis.Game4M3Invite=require('./shared/game4m3-invite.js');
+globalThis.Game4M3Relay={createClient:()=>({}),sessionKey:require('./shared/game4m3-relay.js').sessionKey};
 globalThis.location={href:'https://games.invalid/schlag-mich-nicht.html'};
 globalThis.document={documentElement:{lang:'de'}};
 require('./schlag-relay.js');
@@ -14,9 +15,9 @@ test('room privacy key stays in the invitation fragment, with no profile in the 
  const roomKey=newRoomKey();
  const url=new URL(invite({gameId,joinKey},opts,roomKey));
  assert.equal(url.search,'');
- assert.deepEqual(parse(url.hash),{gameId,joinKey,opts,names:[],roomKey});
- const legacy=new URL(invite({gameId,joinKey},opts));
- assert.deepEqual(parse(legacy.hash),{gameId,joinKey,opts,names:[]});
+ assert.ok(url.hash.startsWith('#schlag-online='));
+ assert.deepEqual(parse(url.hash),{gameId,joinKey,opts,roomKey});
+ assert.throws(()=>invite({gameId,joinKey},opts));
  assert.notEqual(roomKey,newRoomKey());
 });
 test('display data is authenticated for the matching room and seat',async()=>{
@@ -37,15 +38,4 @@ test('Chess and Schlag share a codec but authenticate separate game contexts',as
  assert.match(message,/^CP2:/);
  assert.deepEqual(await chess.openProfile(roomKey,gameId,2,message),profile);
  assert.equal(await openProfile(roomKey,gameId,2,message.replace(/^CP2:/,'SMP2:')),null);
-});
-test('a roll-preview room announces support without altering the sharing key',()=>{
- const roomKey=newRoomKey();
- const url=new URL(invite({gameId,joinKey},opts,roomKey,true));
- assert.deepEqual(parse(url.hash),{gameId,joinKey,opts,names:[],roomKey,liveDice:true});
-});
-test('new invitations advertise board dice while older invitations stay readable',()=>{
- const roomKey=newRoomKey();
- const url=new URL(invite({gameId,joinKey},opts,roomKey,true,true));
- assert.equal(parse(url.hash),null);
- assert.deepEqual(parse(url.hash,true),{gameId,joinKey,opts,names:[],roomKey,liveDice:true,boardDice:true});
 });

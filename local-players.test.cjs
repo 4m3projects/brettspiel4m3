@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const L=require('./local-players.js');
+const L=require('./shared/local-players.js');
 function memory(value){
  return {raw:value,getItem(k){assert.equal(k,L.key);return this.raw;},setItem(k,v){assert.equal(k,L.key);this.raw=v;}};
 }

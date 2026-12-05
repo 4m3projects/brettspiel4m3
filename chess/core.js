@@ -81,19 +81,20 @@ function validate(data){
  return {finished:game.isGameOver()&&!pending,revision:data.moves.length,snapshot:{version:1,mode:data.mode,side:data.side,match:data.match,players:data.players.map(x=>({name:string(x.name),figure:figure(x.figure)})),level:data.level,aidLevels,showTargets:aidLevels.every(n=>n>=2),moves:data.moves.slice(),pending,...(audit?{coachAudit:true,coachEvents}:{})}};
 }
 // Anonymous setup message; transport seat 1 is the host, not necessarily White.
-function relaySetup(hostSide,levels,audit=false){
+// Online games always show coach use to both players.
+function relaySetup(hostSide,levels){
  if(!['w','b'].includes(hostSide)||!validAidLevels(levels))return null;
- return (audit?'C2-':'C1-')+hostSide+'-'+levels.join('');
+ return 'C2-'+hostSide+'-'+levels.join('');
 }
 function relayConfig(message){
- const match=/^(C1|C2)-([wb])-([0-5])([0-5])$/.exec(message);
- return match?{hostSide:match[2],aidLevels:[Number(match[3]),Number(match[4])],...(match[1]==='C2'?{coachAudit:true}:{})}:null;
+ const match=/^C2-([wb])-([0-5])([0-5])$/.exec(message);
+ return match?{hostSide:match[1],aidLevels:[Number(match[2]),Number(match[3])],coachAudit:true}:null;
 }
 function relayBoard(gameId,seat,config){
  if(typeof gameId!=='string'||!/^[1-9][0-9]{9}$/.test(gameId)||![1,2].includes(seat)||!relaySetup(config?.hostSide,config?.aidLevels))return null;
  const hostIsWhite=config.hostSide==='w';
  return {version:1,mode:'server',side:(seat===1)===hostIsWhite?'w':'b',match:gameId,
-  level:1,aidLevels:[...config.aidLevels],...(config.coachAudit?{coachAudit:true,coachEvents:[]}:{}),players:[{name:'',figure:''},{name:'',figure:''}],moves:[],pending:''};
+  level:1,aidLevels:[...config.aidLevels],coachAudit:true,coachEvents:[],players:[{name:'',figure:''},{name:'',figure:''}],moves:[],pending:''};
 }
 const pieceOrder=['k','q','r','b','n','p'];
 function roster(chess,side){
