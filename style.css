@@ -172,6 +172,11 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
 .save-entry{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .save-entry-heading{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
 .save-entry p{margin:5px 0}.save-entry .actions{gap:6px}
+.resume-save-list{list-style:none;padding:0;margin:0}
+.resume-save-entry{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.resume-save-entry div{flex:1 1 11rem;min-width:0}
+.resume-save-entry small{display:block;color:var(--muted)}
+.resume-save-entry button{min-height:44px}
 
 [data-profile-page] #setup,[data-profile-page] #game,[data-profile-page] .game-dock,[data-profile-page] #dice-tray,[data-profile-page] #help{display:none!important}
 

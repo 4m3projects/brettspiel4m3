@@ -413,7 +413,7 @@ function save(){
  const snapshot={config,state,local,view,auto,pending,batch};
  try{sessionStorage.setItem(storeKey,JSON.stringify({...snapshot,boardDice,archiveId,archiveWritten:true}));}catch{}
  try{sessionStorage.setItem(logKey,JSON.stringify({id:config.id,local,events:journal}));}catch{}
- if(OFFLINE||!saveDb)return;
+ if(!saveDb)return;
  const data=structuredClone({version:1,...snapshot,journal});
  const id=archiveId||config.id+'-'+(local<0?'local':local);
  saveDb.write({project:saveAdapter.project,game:saveAdapter.game,id,updated:Date.now(),finished:state.winner!==null&&!pending,revision:state.step,data},{trim:true}).then(()=>{
@@ -427,12 +427,24 @@ async function resumeSaved(id){
   const entry=await saveDb.read(saveAdapter.project,saveAdapter.game,id);
   const saved=saveAdapter.validate(entry?.data);
   if(!saved)throw Error('Missing save');
-  ({config,state,local,view,auto,pending,batch,journal}=saved.snapshot);
-  archiveId=id;camera=viewCameras[view];save();
+  applySaved(entry,saved);
  }catch{
   setupMessage='Dieser Spielstand ist nicht mehr verfügbar.';
   $('setup-error').textContent=t(setupMessage);$('setup-error').hidden=false;
  }
+}
+function applySaved(entry,saved){
+ ({config,state,local,view,auto,pending,batch,journal}=saved.snapshot);
+ archiveId=entry.id;camera=viewCameras[view];save();
+}
+function showSavedGames(){
+ let online=false;try{online=relayEnabled&&!!sessionStorage.getItem(relayStoreKey);}catch{}
+ saveDb.resumeDialog({adapter:saveAdapter,t,open:modal,stillOpen:()=>$('dialog').open,
+  online:online?[{label:t('Online-Partie fortsetzen'),action:()=>relayEnter('resume')}]:[],
+  resume:(entry,saved)=>{
+   if(state||relay)return false;
+   applySaved(entry,saved);closeModal();render();window.scrollTo(0,0);return true;
+  }});
 }
 function restoreJournal(){
  journal=[];
@@ -515,7 +527,7 @@ function inviteLink(seat){
 async function boot(){
  setupRelayEntry();
  if(relayEnabled&&/^#smrelay=/.test(location.hash)){render();await relayEnter('join');return;}
- const requested=!OFFLINE&&/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
+ const requested=/^#save=([a-z0-9-]{1,96})$/.exec(location.hash);
  if(requested){
   const before=location.hash;
   await resumeSaved(requested[1]);
@@ -526,7 +538,7 @@ async function boot(){
  const own=location.hash?parseInvite(canonical+location.hash):null;
  if(prev?.state&&(!own||(prev.config?.id===own.config.id&&prev.local===own.local))){
   ({config,state,local,view,auto,pending,batch}=prev);archiveId=prev.archiveId||null;boardDice=validBoardDice(prev.boardDice);camera=viewCameras[view];restoreJournal();
-  if(!OFFLINE&&!prev.archiveWritten)save();
+  if(!prev.archiveWritten||OFFLINE&&!prev.archiveId)save();
  }else if(own){
   generation++;animating=false;visual=rollingFaces=selected=null;diceMask=0;
   pending=batch=archiveId=null;lastError='';config=own.config;local=own.local;state=R.initial(config);journal=[];save();
@@ -1840,7 +1852,7 @@ function renderFullscreenLabel(){
 }
 document.addEventListener('fullscreenchange',renderFullscreenLabel);
 $('history').onclick=()=>showHistory();$('active-info').onclick=()=>showPlayerInfo(state.turn);
-$('help').onclick=showHelp;$('end').onclick=()=>relay?relayLeave():modal(t('Partie beenden?'),el('p',t(OFFLINE||archiveNotice?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später in der Speicherverwaltung der Brettspiele wieder öffnen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
+$('help').onclick=showHelp;$('end').onclick=()=>relay?relayLeave():modal(t('Partie beenden?'),el('p',t(archiveNotice?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später über „Spielstand fortsetzen“ wieder öffnen.')),btn(t('Partie beenden'),reset,'primary'),btn(t('Weiterspielen'),closeModal));
 $('again').onclick=()=>{
  if(!state||state.winner===null||pending)return;
  if(local===0){archiveId=null;config={...config,id:randomId()};state=R.initial(config);journal=[];save();render();showInvites();}
@@ -1889,6 +1901,7 @@ $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').oncli
  modal(t('Auf mehreren Geräten'),el('p',t('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),online,
   btn(t('QR- und Zugcodes ohne Server'),()=>{closeModal();start(true);}));
 };
+$('resume-saves').onclick=showSavedGames;
 $('join').onclick=()=>scanModal('invite');$('scan').onclick=()=>scanModal('move');
 $('receive').onsubmit=e=>{e.preventDefault();accept($('inc').value);};
 $('reopen-turn-code').onclick=()=>showCode();$('showqr').onclick=()=>showCode(true);$('sent').onclick=markSent;$('copy').onclick=()=>copy(pending,$('message'));
@@ -1917,5 +1930,6 @@ if(PROFILE_PAGE){
 }else boot().finally(()=>{
  $('start-local').disabled=false;
  $('join').disabled=false;
+ $('resume-saves').disabled=false;
  $('boot-note').hidden=true;
 });

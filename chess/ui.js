@@ -19,7 +19,7 @@ const figureUrl=id=>Object.hasOwn(figures,id)?'/spiele-assets/figuren/'+figures[
 const figureLabel=id=>Object.hasOwn(figures,id)?figures[id][I.lang]:'';
 const themeKey='4m3-theme',soundKey='4m3-chess-sound-v1';
 const resumeKey=offline?'4m3-chess-offline-v1':'4m3-chess-resume-v1';
-let revision=0;
+let revision=0,archiveFailed=false;
 let sound=read(soundKey)!=='off',audio=null;
 const setupFigure=['',''],setupNames=[],chosenFigures=[],selectedProfiles=[],appliedProfiles=[];
 const sideIds=['w','b'];
@@ -598,7 +598,7 @@ function begin(snapshot,restore=null,restoredRevision=0,restoredView=null){
  cancelComputer();stopCoach();
  const v=R.validate(snapshot);
  if(!v||(v.snapshot.mode==='server'&&!relay))return false;
- chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';captureChoice=null;viewOverride=restoredView;squareFocus=R.blackAtBottom(game,chess,viewOverride)?'e7':'e2';
+ chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';captureChoice=null;archiveFailed=false;viewOverride=restoredView;squareFocus=R.blackAtBottom(game,chess,viewOverride)?'e7':'e2';
  $('chess-online-leave').hidden=true;
  $('chess-setup').hidden=true;$('chess-play').hidden=false;$('part-actions').hidden=false;$('chess-tray').hidden=false;
  globalThis.ChessView.home(2);
@@ -626,8 +626,12 @@ function persist(){
  if(!game||game.mode==='server')return;
  const data=JSON.parse(JSON.stringify(game));
  revision++;rememberView();
- if(!D||offline)return;
- D.write({id:archive,project:R.project,game:R.game,updated:Date.now(),finished:chess.isGameOver()&&!game.pending,revision,data},{trim:true}).catch(()=>{});
+ if(!D)return;
+ const current=archive;
+ D.write({id:current,project:R.project,game:R.game,updated:Date.now(),finished:chess.isGameOver()&&!game.pending,revision,data},{trim:true}).then(
+  ()=>{if(archive===current)archiveFailed=false;},
+  ()=>{if(archive===current)archiveFailed=true;}
+ );
 }
 function inviteLink(){
  const payload=R.encode({...game,side:opposite(game.side),moves:[],pending:''});
@@ -1104,7 +1108,7 @@ function resetChess(clearLocal=true){
 $('chess-end').onclick=()=>{
  if(game?.mode==='server')return relayStop();
  const end=btn(t('Zurück zur Auswahl'),resetChess);
- open(t('Partie beenden'),el('p',t('Der Spielstand bleibt in der Speicherverwaltung.')),end);
+ open(t('Partie beenden'),el('p',t(archiveFailed?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später über „Spielstand fortsetzen“ wieder öffnen.')),end);
 };
 function copyText(value,status){navigator.clipboard?.writeText(value).then(()=>{status.textContent=t('Kopiert.');},()=>{status.textContent=t('Bitte kopiere den Text manuell.');})??(status.textContent=t('Bitte kopiere den Text manuell.'));}
 function qrSvg(value){
@@ -1228,6 +1232,16 @@ $('chess-join').onclick=()=>{
  form.append(input,submit,status);form.onsubmit=e=>{e.preventDefault();if(!join(input.value))status.textContent=t('Diese Einladung ist ungültig.');};
  open(t('Einladung öffnen'),form,btn(t('QR scannen'),()=>scan(join)));
 };
+$('chess-resume-saves').onclick=()=>D.resumeDialog({adapter:R,t,open,stillOpen:()=>dialog.open,
+ online:relayEnabled?[1,2].flatMap(seat=>{
+  const saved=relaySaved(seat);
+  return saved?[{label:ort('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),
+   action:()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat),null,!!saved.gameState?.roomKey)}]:[];
+ }):[],
+ resume:(entry,checked)=>{
+  if(game||relay||!begin(checked.snapshot,entry.id,checked.revision))return false;
+  dialog.close();window.scrollTo(0,0);return true;
+ }});
 $('chess-scan').onclick=()=>scan(accept);
 let qrReader;
 function reader(){
@@ -1288,6 +1302,7 @@ $('chess-download').onclick=()=>{
  open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.')),a);
 };
 $('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Vor dem Start legt der Spielleiter die Lernstufe für Weiß und Schwarz getrennt fest. Über die Fragezeichen erfährst du, was die Stufen anzeigen. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
+ el('p',t('Tippe auf der Startseite auf „Spielstand fortsetzen“, um eine gespeicherte Partie dieses Spiels zu öffnen.')),
  el('p',t('Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.')),
  el('p',t('Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.')),
  el('p',t('Weiß beginnt. Bei der Bauernumwandlung wählst du die neue Figur. Rochade, en passant und Remis werden erkannt. Tippe auf einen Spielernamen, um seine Figuren und Züge zu sehen.')),
@@ -1302,14 +1317,19 @@ if(typeof ResizeObserver==='function')new ResizeObserver(reserveBottom).observe(
 addEventListener('resize',reserveBottom);reserveBottom();
 applyTheme();refreshSetup();
 (async()=>{
+ try{
  if(initRelay())return;
  const saved=/^#save=([a-z0-9-]{1,96})$/.exec(startHash);
  const gameInvite=startHash.startsWith('#chess=')?invitation(canonical+startHash):null;
- if(saved&&D&&!offline){try{const row=await D.read(R.project,R.game,saved[1]);if(row&&begin(row.data,row.id,row.revision||0))return;}catch{} $('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Dieser Spielstand wurde nicht gefunden.');return;}
+ if(saved&&D){try{const row=await D.read(R.project,R.game,saved[1]);if(row&&begin(row.data,row.id,row.revision||0))return;}catch{} $('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Dieser Spielstand wurde nicht gefunden.');return;}
  try{
   const last=JSON.parse(read(resumeKey));
   if((!startHash.startsWith('#chess=')||gameInvite)&&last?.game&&(!gameInvite||last.game.match===gameInvite.match&&last.game.side===gameInvite.side)&&begin(last.game,last.archive,last.revision||0,last.viewOverride))return;
  }catch{}
  if(gameInvite)begin(gameInvite);else if(startHash.startsWith('#chess=')){$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Diese Einladung ist ungültig.');}
+ }finally{
+  $('chess-join').disabled=false;
+  $('chess-resume-saves').disabled=false;
+ }
 })();
 })();
