@@ -443,7 +443,8 @@ function open(title,...body){
  dialogBody.scrollTop=0;dialog.querySelector('button').focus({preventScroll:true});
 }
 dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopScanner=null;if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
-const mode=$('chess-mode'),styles=$('chess-style'),level=$('chess-level');
+const mode=$('chess-mode'),styles=$('chess-style');
+const strength=$('chess-strength-template').content.firstElementChild.cloneNode(true),level=strength.querySelector('select');
 const setupAids=['w','b'].map(c=>$('chess-aid-'+c));
 const aidNames=['Aus','Freie Zielfelder','Auch Schlagziele','Alle Schlagzüge','Figurenwerte','Zugvorschlag'];
 const aidHelp=[
@@ -545,7 +546,16 @@ function refreshSetup(){
   let fallback=localPlayers.defaults(roster,i,p);
   if(selectedProfiles[i]===''||planned.some(x=>x&&x.name===fallback.name&&x.figure===fallback.figure))fallback={};
   const defaults=isLocal?(person||fallback):localPlayers.clean(i===human?p:{});
-  if(setupNames[i]===undefined)nameInputs[i].value=defaults.name||'';
+  nameInputs[i].value=isComputer?t('Computer'):setupNames[i]??defaults.name??'';
+  const slot=$('chess-ability-'+c);
+  slot.querySelector('.chess-aid-setup').hidden=isComputer;
+  setupAids[i].disabled=isComputer;
+  if(isComputer){
+   strength.firstChild.textContent=t('Spielstärke');
+   ['1 · Einstieg','2 · Leicht','3 · Mittel','4 · Stark','5 · Taktisch'].forEach((label,i)=>{level.options[i].textContent=t(label);});
+   slot.append(strength);
+  }
+  else if(strength.parentNode===slot)strength.remove();
   setupFigure[i]=offline?'':(chosenFigures[i]??defaults.figure??'');
   nameInputs[i].disabled=isComputer;nameInputs[i].placeholder=t(isComputer?'Computer':c==='w'?'Weiß':'Schwarz');
   pick.hidden=offline||isComputer||!Object.keys(figures).length;
@@ -1309,6 +1319,7 @@ $('chess-download').onclick=()=>{
  open(t('Herunterladen'),el('p',t('Die HTML-Datei läuft auch ohne Netz: allein gegen den Computer, am selben Gerät oder auf mehreren Geräten mit QR- und Textcodes. Profilbilder lädt nur die Online-Version.')),a);
 };
 $('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett oder in der unteren Leiste. Tippe dann auf ihr Zielfeld. Vor dem Start legt der Spielleiter die Lernstufe für Weiß und Schwarz getrennt fest. Über die Fragezeichen erfährst du, was die Stufen anzeigen. Beim Spielen am selben Gerät wechselt die Ansicht mit dem Zug. Über „Brett drehen“ kannst du die Ansicht auch manuell wenden.')),
+ el('p',t('Die Lernhilfe ist für Menschen. Wenn du gegen den Computer spielst, stellst du bei seinem Namen seine Spielstärke ein.')),
  el('p',t('Tippe auf der Startseite auf „Spielstand fortsetzen“, um eine gespeicherte Partie dieses Spiels zu öffnen.')),
  el('p',t('Mit 2D oder 3D wechselst du nur die Ansicht. Die räumlichen Schachfiguren funktionieren auch in der heruntergeladenen Datei.')),
  el('p',t('Ist das ganze 2D-Brett sichtbar, scrollst du durch Wischen auf dem Brett die Seite. Zoome mit zwei Fingern oder mit + und −. Vergrößert lässt sich das Brett bis zu seinen Kanten verschieben.')),

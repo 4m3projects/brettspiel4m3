@@ -37,3 +37,13 @@ test('imports make new IDs, keep stars, recalculate status and reject another pr
  assert.equal(a.finished,false);assert.equal(a.revision,0);
  assert.throws(()=>db.prepareImport(db.archive([r,{...r,project:'other-project'}]),validators));
 });
+test('individual CPU levels survive an archive; legacy parties retain the shared level',()=>{
+ const snapshot=data();
+ snapshot.config.players.push({seat:3,name:'CPU',color:'#ffffff',cpu:true,host:1});
+ snapshot.state=R.initial(snapshot.config);
+ assert.equal(S.validate(snapshot).snapshot.config.cpuLevels,undefined);
+ snapshot.config.cpuLevels=[null,null,5];
+ assert.deepEqual(S.validate(snapshot).snapshot.config.cpuLevels,[null,null,5]);
+ snapshot.config.cpuLevels=[null,2,6];
+ assert.equal(S.validate(snapshot),null);
+});

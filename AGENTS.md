@@ -11,6 +11,8 @@ Lies vor Änderungen den gemeinsamen [4M3-Projektstandard](https://github.com/4m
 
 ## Einheitliche Bedienung und Gestaltung
 
+- Lies auch den [4M3-Spielaufbau im Hauptrepository](https://github.com/4m3projects/4m3projects.github.io/blob/main/docs/4m3-projektstandard.md#11-gemeinsamer-spielaufbau). Richte Spielerfelder oben aus, damit Rollen, Namen und vergleichbare Bedienelemente auf gleicher Höhe liegen. Lernhilfe nur für Menschen; die Spielstärke steht im Feld des jeweiligen Computers. Mehrere Computer erhalten getrennte Stufen. Frühere Spielstände ohne Einzelstufen behalten ihre bisherige gemeinsame Stufe.
+
 - **Gemeinsame Bausteine zuerst.** Prüfe vor jedem neuen Bedienelement, ob es schon einen gemeinsamen Baustein gibt, und binde ihn ein, statt ihn zu kopieren oder neu nachzubauen. Elemente, die mehrere Spiele sinnvoll gleich einsetzen, einmal als gemeinsame Vorlage, Stil oder Funktion programmieren und beim Build einbinden. Spielabhängige Texte, IDs und Aktionen als Parameter oder Adapter übergeben. Änderungen an gemeinsamen Bausteinen in allen angeschlossenen Spielen prüfen, einschließlich Offline-HTML.
 
 - Nutze dieselben Farben, Abstände, Bedienelemente und SVG-Symbole wie in der Sammlung. Die untere Leiste jedes Spiels hat von links nach rechts zwei Gruppen: **4M3, Einstellungen, Download** links und **Vollbild, QR-Scanner, Teilen** rechts. Teilen bleibt ganz außen. Im Offline-Download entfällt der Downloadknopf. Der QR-Scanner nimmt vor dem Start Einladungen und in einer QR-Partie erwartete Zugcodes an. Ohne passenden Spielzustand erklärt er seine Funktion, ohne die Kamera zu öffnen. Der Download startet erst nach dem erklärenden Dialog und Bestätigung.

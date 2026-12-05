@@ -70,6 +70,7 @@ function validate(data){
  if(data.showTargets!==undefined&&typeof data.showTargets!=='boolean')return null;
  if(data.aidLevels!==undefined&&!validAidLevels(data.aidLevels))return null;
  const aidLevels=defaultAidLevels(data);
+ if(data.mode==='cpu')aidLevels[data.side==='w'?1:0]=0;
  const game=replay(data.moves);
  if(!game)return null;
  const audit=data.mode==='server'&&data.coachAudit===true;

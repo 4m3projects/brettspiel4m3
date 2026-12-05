@@ -108,10 +108,12 @@ function apply(c,s,a){
  }else return null;
  n.step++;return n;
 }
+const validCpuLevels=(players,levels)=>Array.isArray(levels)&&levels.length===players.length&&
+ players.every((p,i)=>p.cpu?Number.isInteger(levels[i])&&levels[i]>=1&&levels[i]<=5:levels[i]===null);
 function cpu(c,s,rng=Math.random){
  const ms=preferredRelease(s,c,diceCount(c)>1?multiMoves(s,c):moves(s,c));if(!ms.length)return null;
  const rank=m=>(m.hit?36:0)+(m.to>=trackLength(c)?45:0)+(s.pieces[c.players[s.turn].seat][m.i]<0?28:0)+m.to*.55+(m.mask?m.mask.toString(2).replace(/0/g,'').length*.15:0);
- const level=c.level||3;
+ const level=c.cpuLevels?.[s.turn]??(c.level||3);
  if(level===1||rng()>([0,0,.4,.7,.9,1][level]))return ms[Math.floor(rng()*ms.length)];
  return [...ms].sort((a,b)=>rank(b)-rank(a))[0];
 }
@@ -123,6 +125,7 @@ function proof(c,s){
  if(c.quick)v.push('quick');
  if(boardKind(c)!=='classic')v.push(boardKind(c));
  if(pieceCount(c)!==4)v.push('pieces',pieceCount(c));
+ if(c.cpuLevels)v.push('cpu-levels',c.cpuLevels);
  return checksum(v);
 }
 function encodeAction(a){
@@ -192,7 +195,7 @@ function readTurn(c,s,raw,log=true){
  return {state:s,events};
 }
 function read(c,s,raw){return readTurn(c,s,raw,false)?.state??null;}
-const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,checksum,code,read,readTurn,historyEntry,rollPreview,readRollPreview,diceSpot,splitDiceSpot};
+const R={TRACK,LANES,MODES,BOARDS,boardKind,pieceCount,armLength,startGap,seatSlots,initial,at,trackLength,moves,preferredRelease,diceCount,diceSides,selection,multiMoves,apply,cpu,validCpuLevels,checksum,code,read,readTurn,historyEntry,rollPreview,readRollPreview,diceSpot,splitDiceSpot};
 if(typeof module!=='undefined')module.exports=R;else root.SchlagRules=R;
 })(globalThis);
 

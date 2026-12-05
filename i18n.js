@@ -266,6 +266,8 @@
   "Augen pro Würfel": "Die range",
   "1 bis 6 · Standard": "1 to 6 · Default",
   "Computerstufe": "Computer difficulty",
+  "Spielstärke": "Difficulty",
+  "Die Lernhilfe ist für Menschen. Wenn du gegen den Computer spielst, stellst du bei seinem Namen seine Spielstärke ein.": "Learning aids are for people. When playing against the computer, choose its difficulty next to its name.",
   "1 · Zufall": "1 · Random",
   "2 · Leicht": "2 · Easy",
   "3 · Mittel": "3 · Medium",

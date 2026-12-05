@@ -267,3 +267,12 @@ test('board dice placement is separate from the roll and bounded in board coordi
  for(const suffix of ['', '@0.1,50','@1301,500','@500,-301','@abc,50','@1,2,3'])assert.equal(R.splitDiceSpot(base+suffix),null);
  assert.equal(s.step,0);
 });
+test('CPU selection uses the active seat strength rather than the shared fallback',()=>{
+ const c={id:'level-test',rule:'capture',level:3,players:[
+  {seat:0,name:'A',cpu:false,host:0},{seat:1,name:'B',cpu:true,host:0},{seat:2,name:'C',cpu:true,host:0}
+ ],cpuLevels:[null,1,5]};
+ const a=R.initial(c); a.turn=1;a.die=2;a.pieces[1]=[0,14,-1,-1];
+ const b=R.initial(c); b.turn=2;b.die=2;b.pieces[2]=[0,14,-1,-1];
+ assert.equal(R.cpu(c,a,()=>0).i,0);
+ assert.equal(R.cpu(c,b,()=>0).i,1);
+});

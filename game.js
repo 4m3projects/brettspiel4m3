@@ -56,7 +56,7 @@ function readProfile(){
  }catch{return cleanProfile();}
 }
 let myProfile=readProfile(),setupRefresh=[],setupProfileRows=[];
-const setupNames=[],setupFigures=[],setupProfileChoices=[];
+const setupNames=[],setupFigures=[],setupProfileChoices=[],setupCpuLevels=[];
 function refreshLocalDefaults(){
  if(state)return;
  const numbered=localPlayers.read(),localHumans=+$('cpus').value===0;
@@ -468,7 +468,7 @@ function parseInvite(value){
  try{
   const raw=invitePayload(value);if(!raw)return null;
   const [v,settings,seat,check]=dec(raw);
-  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6,7,8,9].includes(settings.length)||!Array.isArray(settings[3]))return null;
+  if(v!==1||check!==R.checksum([settings,seat])||!Array.isArray(settings)||![4,5,6,7,8,9,10].includes(settings.length)||!Array.isArray(settings[3]))return null;
   let previousHost=0;
   const c={id:settings[0],rule:R.MODES[settings[1]],level:settings[2],
    players:settings[3].map(([pos,name,color,cpu],i)=>{if(!cpu)previousHost=i;return {seat:pos,name,color:'#'+color,cpu:cpu===1,host:previousHost};})};
@@ -492,9 +492,13 @@ function parseInvite(value){
    if(!Number.isInteger(settings[7])||!R.BOARDS[settings[7]])return null;
    if(settings[7])c.board=R.BOARDS[settings[7]];
   }
-  if(settings.length===9){
+  if(settings.length>=9){
    if(!Number.isInteger(settings[8])||settings[8]<1||settings[8]>8)return null;
    if(settings[8]!==4)c.pieces=settings[8];
+  }
+  if(settings.length===10){
+   if(!R.validCpuLevels(c.players,settings[9]))return null;
+   c.cpuLevels=settings[9];
   }
   const classic=R.boardKind(c)==='classic';
   const minPlayers=['polygon','star'].includes(c.board)?3:2;
@@ -517,7 +521,8 @@ function inviteLink(seat){
   if(validFigure(id))data.push(id);
   return data;
  })];
- if(config.board||config.pieces)settings.push(R.diceCount(config),R.diceSides(config),config.quick?1:0,R.BOARDS.indexOf(R.boardKind(config)),R.pieceCount(config));
+ if(config.cpuLevels)settings.push(R.diceCount(config),R.diceSides(config),config.quick?1:0,R.BOARDS.indexOf(R.boardKind(config)),R.pieceCount(config),config.cpuLevels);
+ else if(config.board||config.pieces)settings.push(R.diceCount(config),R.diceSides(config),config.quick?1:0,R.BOARDS.indexOf(R.boardKind(config)),R.pieceCount(config));
  else if(config.quick)settings.push(R.diceCount(config),R.diceSides(config),1);
  else if(R.diceSides(config)!==6)settings.push(R.diceCount(config),R.diceSides(config));
  else if(R.diceCount(config)>1)settings.push(config.dice);
@@ -619,6 +624,15 @@ function setupRows(preserve=true){
   color.type='color';color.value=before[i*2+1]||colors[$('board-kind').value==='classic'&&count===2&&i===1?2:i];color.setAttribute('aria-label',t('Farbe für Platz {0}',i+1));
   row.append(name,color);label.append(row);
   const card=el('div',null,'name-card');card.append(label);
+  if(!human){
+   const strength=$('cpu-level-template').content.firstElementChild.cloneNode(true);
+   const select=strength.querySelector('select');
+   strength.firstChild.textContent=t('Spielstärke')+' ';
+   for(const option of select.options)option.textContent=t(option.textContent);
+   select.value=String(setupCpuLevels[i]??3);
+   select.onchange=()=>{setupCpuLevels[i]=Number(select.value);};
+   card.append(strength);
+  }
   if(Object.keys(figures).length){
    const preview=el('img',null,'figure-thumb'),caption=el('span'),launcher=btn('',()=>openFigurePicker(i,launcher,chooseFigure),'figure-picker');
    preview.alt='';preview.width=44;preview.height=44;preview.decoding='async';preview.onerror=()=>{preview.hidden=true;};
@@ -689,7 +703,6 @@ function setupRows(preserve=true){
  // players shown in the current game. Setup itself is populated on return.
  refreshLocalDefaults();
  $('remote').disabled=count-(+$('cpus').value)<2;
- $('level-label').hidden=+$('cpus').value===0;
 }
 function start(remote=false){
  const count=+$('count').value,cpuCount=+$('cpus').value, humans=count-cpuCount;
@@ -705,10 +718,12 @@ function start(remote=false){
   return id&&validFigure(id)?id:'';
  };
  const ids=Array.from({length:count},(_,i)=>pickFigure(i));
+ const levels=Array.from({length:count},(_,i)=>i<humans?null:setupCpuLevels[i]??3);
  const kind=$('board-kind').value;
  const seats=kind==='classic'&&count===2?[0,2]:Array.from({length:count},(_,i)=>i);
- config={id:randomId(),rule:document.querySelector('[name=rule]:checked').value,level:+$('level').value,
+ config={id:randomId(),rule:document.querySelector('[name=rule]:checked').value,level:levels[humans]??3,
   players:seats.map((seat,i)=>({seat,name:profileName(pickName(i))||profileName(figureName(ids[i]))||((i<humans?'Spieler ':'Computer ')+(i+1)),color:fields[i*2+1].value,cpu:i>=humans,host:i>=humans?humans-1:i}))};
+ if(levels.some(level=>level!==null&&level!==config.level))config.cpuLevels=levels;
  if(ids.some(Boolean))config.figures=ids;
  if(kind!=='classic')config.board=kind;
  if(+$('piece-count').value!==4)config.pieces=+$('piece-count').value;
