@@ -31,112 +31,46 @@ let coachRequest=null,coachMove=null,coachFailed=false,coachPreview=false,coachA
 const dialog=$('chess-dialog'),dialogBody=$('chess-dialog-body');
 const startHash=location.hash;
 const relayEnabled=!offline;
-const relayStrings={
- 'Deine Trainerstufe':'Your coach level',
- 'Online wählt jeder beim Start oder Beitritt seine eigene Trainerstufe. Ohne gespeicherte Auswahl ist Stufe 0 eingestellt.':'Online, each player chooses their own coach level when starting or joining. If there is no saved choice, the default is level 0.',
- 'Trainer {0}':'Coach {0}',
- 'Trainer 0 · Aus':'Coach 0 · Off',
- 'Trainerstufe wird übertragen …':'Sharing coach level …',
- 'Trainerstufe der anderen Person ausstehend':'Waiting for the other player’s coach level',
- 'Die Trainerstufe und der Einsatz des Trainers sind für beide sichtbar. Nicht gespielte Vorschläge und Stellungsbewertungen bleiben privat.':'Both players can see each other’s coach level and when the coach was used. Unplayed suggestions and position evaluations stay private.',
- 'Trainer gefragt':'Asked the coach',
- 'Trainervorschlag gespielt':'Played the coach’s suggestion',
- 'Traineranfrage konnte nicht gespeichert werden.':'Could not save your coach request.',
- 'QR- und Zugcodes ohne Server':'QR and move codes without a server',
- 'Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.':'Online: Scan or share the invitation once. Moves then arrive automatically.',
- 'Dein Spielerprofil':'Your player profile',
- 'Dein Spielername':'Your player name',
- 'Eigene Spielfigur ändern':'Change your own piece',
- 'Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.':'Optional. Your name and avatar are saved for this match and in your player profile.',
- 'Das Profil konnte in diesem Browser nicht gespeichert werden.':'This browser could not save your profile.',
- 'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Profilfigur werden verschlüsselt an die andere Person übertragen. Teile die Einladung nur mit ihr. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 relays move codes. Your display name and chosen avatar are shared with the other player in encrypted form. Share the invitation only with them. The connection starts only after you confirm.',
- 'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 relays move codes and technical setup data. The connection starts only after you confirm.',
- '{0} hat die Partie verlassen.':'{0} left the match.',
- 'Partie verlassen':'Leave match',
- 'Die andere Person wird informiert, dass du die Partie verlässt.':'The other player will be told that you left the match.',
- 'Die Abmeldung ist gespeichert und wird erneut gesendet.':'Your departure notice is saved and will be sent again.',
- 'Online über Game4M3':'Online via Game4M3',
- 'Online-Partie starten':'Start online match',
- 'Online-Partie beitreten':'Join online match',
- 'Online-Partie fortsetzen':'Resume online match',
- 'Game4M3 übermittelt Zugcodes und technische Spielregeln. Der Webserver verarbeitet technische Zugriffsdaten. Anzeigenamen stehen nur in der Einladung und auf den Geräten der Mitspielenden. Erst mit deiner Bestätigung wird eine Verbindung hergestellt.':'Game4M3 exchanges move codes and technical game settings. The web server processes technical access data. Display names only appear in the invitation and on the players’ devices. You connect only after you confirm.',
- 'Datenschutzhinweis zu Game4M3':'Game4M3 privacy notice',
- 'Gespeicherte Online-Partie ({0}) fortsetzen':'Resume saved online match ({0})',
- 'Es läuft bereits eine gespeicherte Online-Partie. Setze sie fort, bevor du diese Rolle erneut verwendest.':'An online match is already saved. Resume it before using this role again.',
- 'Einladung ungültig oder abgelaufen.':'Invitation is invalid or has expired.',
- 'Verbindung wird hergestellt …':'Connecting …',
- 'Online-Partie konnte nicht gestartet werden. Wurde eine Anfrage möglicherweise angenommen, starte sie nicht blind erneut.':'Could not start the online match. If an earlier request may have succeeded, do not repeat it blindly.',
- 'Einladungslink für die andere Person':'Invitation link for the other player',
- '✓ Einladungslink kopieren':'✓ Copy invitation link',
- 'Einladungslink kopiert.':'Invitation link copied.',
- 'Warte auf den Beitritt der anderen Person.':'Waiting for the other player to join.',
- 'Warte auf die Spielregeln der Spielleitung.':'Waiting for setup from the host.',
- 'Zug wird übertragen …':'Sending move …',
- 'Verbindung unterbrochen. Versuche es in Kürze erneut.':'Connection interrupted. Trying again shortly.',
- 'Zug konnte nicht gespeichert werden. Die Partie bleibt unverändert.':'Could not save your move. The match has not changed.',
- 'Die empfangenen Spieldaten passen nicht zur Partie. Die Übertragung wurde angehalten.':'Received game data does not match this game. The connection was paused.',
- 'Die Online-Partie ist nicht mehr verfügbar.':'The online match is no longer available.',
- 'Online-Partie abbrechen? Die andere Person kann dann nicht weiterspielen.':'Abort the online match? The other player will no longer be able to continue.',
- 'Online-Partie verlassen? Du kannst sie bis zum Ablauf auf diesem Gerät fortsetzen.':'Leave the online match? You can resume it on this device until it expires.',
- 'Online-Partie abbrechen':'Abort online match',
- 'Verbindung trennen':'Disconnect',
- 'Abbruch fehlgeschlagen. Die Partie bleibt gespeichert.':'Could not abort. The match remains saved.',
- 'Die Tisch-, QR- und Messenger-Modi bleiben ohne Game4M3 nutzbar.':'Local, QR and messenger play remain available without Game4M3.'
-};
-const ort=(de,...args)=>(I.lang==='en'?(relayStrings[de]||de):de).replace(/\{(\d+)\}/g,(_,n)=>args[n]??'');
-const relayPrivacy=()=>I.lang==='en'?'/en/projects/games/game4m3-privacy/':'/infos/projekte/spiele/datenschutz-game4m3/';
-const relayStorage=seat=>'4m3-chess-game4m3-v1-'+seat;
+const relayInvitePrefix='#chess-online=';
+const relayStorage=seat=>'4m3-game4m3-chess-v1-'+seat; // Game4M3Relay.sessionKey('chess',seat), read before the relay is loaded
 const relaySaved=seat=>{
  try{const saved=JSON.parse(sessionStorage.getItem(relayStorage(seat)));return saved?.playerId===seat?saved:null;}catch{return null;}
 };
 let relay=null, relayScript=null, relayTimer=null;
-let relayProfileCodec;
+let relayProfileCodec,relayInvites;
 const cleanOnlineProfile=p=>({name:R.string(p?.name),figure:R.figure(p?.figure)});
 function loadRelay(){
- if(globalThis.Game4M3Relay&&relayProfileCodec)return Promise.resolve(globalThis.Game4M3Relay);
- const load=(src,check)=>new Promise((resolve,reject)=>{
+ if(globalThis.Game4M3Relay&&relayProfileCodec&&relayInvites)return Promise.resolve(globalThis.Game4M3Relay);
+ const load=src=>new Promise((resolve,reject)=>{
   const script=el('script');script.src=src;
-  script.onload=()=>check()?resolve():reject(Error('missing relay module'));
+  script.onload=resolve;
   script.onerror=()=>{script.remove();reject(Error('missing relay module'));};document.head.append(script);
  });
- return relayScript??=(Promise.all([
-  globalThis.Game4M3Relay||load('shared/game4m3-relay.js',()=>globalThis.Game4M3Relay),
-  globalThis.Game4M3Profiles||load('shared/game4m3-profile.js?v=1',()=>globalThis.Game4M3Profiles)
- ]).then(()=>{relayProfileCodec=globalThis.Game4M3Profiles.create('Game4M3:Chess:profile:2','CP2');return globalThis.Game4M3Relay;})
- .catch(e=>{relayScript=null;throw e;}));
-}
-function relayInvitation(hash){
- try{
-  if(!hash.startsWith('#chess-online='))return null;
-  const parts=hash.slice(14).split('.'),[gameId,joinKey,encoded,key]=parts;
-  if(!/^[1-9][0-9]{9}$/.test(gameId)||!/^[a-f0-9]{64}$/.test(joinKey))return null;
-  if(parts.length===4&&['v2','v3'].includes(encoded)&&/^[a-zA-Z0-9_-]{43}$/.test(key))return {gameId,joinKey,roomKey:key,names:[],coachAudit:encoded==='v3'};
-  if(parts.length<2||parts.length>3||encoded?.length>500)return null;
-  const names=encoded?R.decode(encoded):['',''];
-  return Array.isArray(names)&&names.length===2&&names.every(n=>typeof n==='string'&&n===R.string(n))?{gameId,joinKey,names}:null;
- }catch{return null;}
+ return relayScript??=(load('shared/game4m3-relay.js?v=2').then(()=>load('shared/game4m3-profile.js?v=2')).then(()=>load('shared/game4m3-invite.js?v=2')).then(()=>{
+  relayProfileCodec=globalThis.Game4M3Profiles.create('Game4M3:Chess:profile:2','CP2');
+  relayInvites=globalThis.Game4M3Invite.create({prefix:'chess-online',rules:v=>v&&typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length?{}:null});
+  return globalThis.Game4M3Relay;
+ }).catch(e=>{relayScript=null;throw e;}));
 }
 function relayLink(session){
  const url=new URL(location.href);
- url.search='';url.searchParams.set('lang',I.lang);
- const state=session.gameState,names=state?.inviteNames||state?.board?.players.map(p=>R.string(p.name));
- const suffix=state?.roomKey?(state.board?.coachAudit?'.v3.':'.v2.')+state.roomKey:names?.some(Boolean)?'.'+R.encode(names):'';
- url.hash='chess-online='+session.gameId+'.'+session.joinKey+suffix;return url.href;
+ url.search='';url.searchParams.set('lang',I.lang);url.hash='';
+ return relayInvites.link(session,session.gameState.roomKey,{},url.href);
 }
 const preferredCoach=()=>{
  const v=read('4m3-chess-online-coach-v1');
  return /^[0-5]$/.test(v??'')?Number(v):0;
 };
-function relayDisclosure(kind,run,ownProfile=null,sharesProfile=false,offerName=!!ownProfile&&!ownProfile.name,coach=null){
+function relayDisclosure(kind,run,ownProfile=null,offerName=!!ownProfile&&!ownProfile.name,coach=null){
  const details=[];
  if(ownProfile){
-  const show=()=>relayDisclosure(kind,run,ownProfile,sharesProfile,offerName,coach),box=el('div',null,'profile-editor');
-  box.append(el('strong',ort('Dein Spielerprofil')));
+  const show=()=>relayDisclosure(kind,run,ownProfile,offerName,coach),box=el('div',null,'profile-editor');
+  box.append(el('strong',t('Dein Spielerprofil')));
   if(offerName){
-   const label=el('label',ort('Dein Spielername')),name=el('input');name.id='chess-online-player-name';name.autocomplete='nickname';name.maxLength=26;name.value=ownProfile.name;
-   name.oninput=()=>{ownProfile.name=name.value;};label.append(name);box.append(label,el('small',ort('Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.')));
+   const label=el('label',t('Dein Spielername')),name=el('input');name.id='chess-online-player-name';name.autocomplete='nickname';name.maxLength=26;name.value=ownProfile.name;
+   name.oninput=()=>{ownProfile.name=name.value;};label.append(name);box.append(label,el('small',t('Freiwillig. Name und Figur werden für diese Partie und in deinem Spielerprofil gespeichert.')));
   }else box.append(el('span',ownProfile.name));
-  const figure=btn(ort('Eigene Spielfigur ändern'),()=>figurePicker(null,ownProfile.figure,id=>{ownProfile.figure=id;show();},show));
+  const figure=btn(t('Eigene Spielfigur ändern'),()=>figurePicker(null,ownProfile.figure,id=>{ownProfile.figure=id;show();},show));
   const avatar=figureUrl(ownProfile.figure);
   if(avatar){const pic=el('img',null,'figure-thumb');pic.alt='';pic.src=avatar;pic.width=44;pic.height=44;box.append(pic,el('span',figureLabel(ownProfile.figure)));}
   if(Object.keys(figures).length)box.append(figure);
@@ -144,58 +78,59 @@ function relayDisclosure(kind,run,ownProfile=null,sharesProfile=false,offerName=
  }
  let coachSelect;
  if(coach){
-  const group=el('div',null,'profile-editor'),label=el('label',ort('Deine Trainerstufe'));coachSelect=el('select');coachSelect.id='chess-online-coach';
+  const group=el('div',null,'profile-editor'),label=el('label',t('Deine Trainerstufe'));coachSelect=el('select');coachSelect.id='chess-online-coach';
   coachSelect.replaceChildren(...aidNames.map((name,n)=>new Option(n+' · '+t(name),String(n))));
   coachSelect.value=String(coach.level);
   const hint=el('small',t(aidHelp[coach.level]));
   hint.id='chess-online-coach-help';coachSelect.setAttribute('aria-describedby',hint.id);
   coachSelect.onchange=()=>{coach.level=Number(coachSelect.value);hint.textContent=t(aidHelp[coach.level]);};
   label.append(coachSelect);
-  group.append(label,hint,el('small',ort('Die Trainerstufe und der Einsatz des Trainers sind für beide sichtbar. Nicht gespielte Vorschläge und Stellungsbewertungen bleiben privat.')));
+  group.append(label,hint,el('small',t('Die Trainerstufe und der Einsatz des Trainers sind für beide sichtbar. Nicht gespielte Vorschläge und Stellungsbewertungen bleiben privat.')));
   details.push(group);
  }
- const p=el('p',ort(sharesProfile?'Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Profilfigur werden verschlüsselt an die andere Person übertragen. Teile die Einladung nur mit ihr. Die Verbindung beginnt erst mit deiner Bestätigung.':'Game4M3 übermittelt Zugcodes und technische Spielregeln. Die Verbindung beginnt erst mit deiner Bestätigung.'));
- const privacy=el('a',ort('Datenschutzhinweis zu Game4M3'),'game4m3-privacy-link');privacy.href=relayPrivacy();privacy.target='_blank';privacy.rel='noopener noreferrer';
+ const p=el('p',t('Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Profilfigur werden verschlüsselt an die andere Person übertragen. Teile die Einladung nur mit ihr. Die Verbindung beginnt erst mit deiner Bestätigung.'));
+ const privacy=el('a',t('Datenschutzhinweis zu Game4M3'),'game4m3-privacy-link');privacy.href=globalThis.Game4M3Invite.privacyUrl(I.lang);privacy.target='_blank';privacy.rel='noopener noreferrer';
  const status=el('p');status.setAttribute('role','status');
- const button=btn(ort(kind),async()=>{
+ const button=btn(t(kind),async()=>{
   if(button.disabled)return;
   if(offerName){
    const next=cleanOnlineProfile(ownProfile);Object.assign(ownProfile,next);
    if(next.name||next.figure){
     try{localStorage.setItem('4m3-player-profile-v1',JSON.stringify(next));}
-    catch{status.textContent=ort('Das Profil konnte in diesem Browser nicht gespeichert werden.');return;}
+    catch{status.textContent=t('Das Profil konnte in diesem Browser nicht gespeichert werden.');return;}
    }
   }
-  button.disabled=true;cancel.disabled=true;status.textContent=ort('Verbindung wird hergestellt …');
+  button.disabled=true;cancel.disabled=true;status.textContent=t('Verbindung wird hergestellt …');
   const deny=e=>e.preventDefault();
   dialog.addEventListener('cancel',deny);const cross=dialog.querySelector('.dialog-head button');cross.disabled=true;
   try{
    if(coach){coachSelect.disabled=true;put('4m3-chess-online-coach-v1',String(coach.level));}
    await run(coach?.level);
   }
-  catch(e){status.textContent=ort(e?.chessKey||'Online-Partie konnte nicht gestartet werden. Wurde eine Anfrage möglicherweise angenommen, starte sie nicht blind erneut.');button.disabled=false;}
+  catch(e){status.textContent=t(e?.chessKey||'Online-Partie konnte nicht gestartet werden. Wurde eine Anfrage möglicherweise angenommen, starte sie nicht blind erneut.');button.disabled=false;}
   finally{dialog.removeEventListener('cancel',deny);cross.disabled=false;cancel.disabled=false;if(coachSelect)coachSelect.disabled=false;}
  });
  button.className='primary';
  const cancel=btn(t('Abbrechen'),()=>dialog.close());
  const actions=el('div',null,'actions');actions.append(button,cancel);
- open(ort(kind),...details,p,privacy,status,actions);
+ open(t(kind),...details,p,privacy,status,actions);
 }
 function relayJoin(invite){
  const ownProfile=cleanOnlineProfile(profile());
- relayDisclosure('Online-Partie beitreten',coachLevel=>launchRelay(2,{...invite,ownProfile,coachLevel}),ownProfile,!!invite.roomKey,!!ownProfile&&!ownProfile.name,invite.coachAudit?{level:preferredCoach()}:null);
+ relayDisclosure('Online-Partie beitreten',coachLevel=>launchRelay(2,{...invite,ownProfile,coachLevel}),ownProfile,!ownProfile.name,{level:preferredCoach()});
 }
-function relayStartDialog(){
+async function relayStartDialog(){
+ try{await loadRelay();}catch{$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Online-Partie konnte nicht gestartet werden. Wurde eine Anfrage möglicherweise angenommen, starte sie nicht blind erneut.');return;}
  const actions=el('div',null,'actions');
  for(const side of ['w','b'])actions.append(btn(color(side),()=>{
   const ownProfile=cleanOnlineProfile(profile());
-  relayDisclosure('Online-Partie starten',coachLevel=>launchRelay(1,{side,coachLevel,ownProfile}),ownProfile,true,!!ownProfile&&!ownProfile.name,{level:preferredCoach()});
+  relayDisclosure('Online-Partie starten',coachLevel=>launchRelay(1,{side,coachLevel,ownProfile}),ownProfile,!ownProfile.name,{level:preferredCoach()});
  }));
  for(const seat of [1,2]){
   const saved=relaySaved(seat);
-  if(saved)actions.append(btn(ort('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat),null,!!saved.gameState?.roomKey)));
+  if(saved)actions.append(btn(t('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat))));
  }
- open(ort('Online über Game4M3'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
+ open(t('Online über Game4M3'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
 }
 function relayFailure(chessKey){const error=Error(chessKey);error.chessKey=chessKey;return error;}
 async function launchRelay(seat,fresh=null){
@@ -211,7 +146,7 @@ async function launchRelay(seat,fresh=null){
   const setup={hostSide:fresh.side,aidLevels:fresh.side==='w'?[fresh.coachLevel,0]:[0,fresh.coachLevel],coachAudit:true};
   await client.create(2,{board:null,configured:false,setup,ownProfile:fresh.ownProfile,roomKey:relayProfileCodec.newRoomKey()});
  }else if(fresh){
-  await client.join(fresh.gameId,fresh.joinKey,{board:null,configured:false,names:fresh.names,ownProfile:fresh.ownProfile,roomKey:fresh.roomKey||null,...(fresh.coachAudit?{ownCoach:fresh.coachLevel}:{})});
+  await client.join(fresh.gameId,fresh.joinKey,{board:null,configured:false,ownProfile:fresh.ownProfile,roomKey:fresh.roomKey,ownCoach:fresh.coachLevel});
  }else if(!previous)throw Error('unavailable room');
  const initial=client.getSession(),draft=initial?.gameState;
  if(seat===1&&!draft?.board&&draft?.setup){
@@ -221,30 +156,30 @@ async function launchRelay(seat,fresh=null){
   client.saveGameState({...draft,board});
  }
  const session=client.getSession();if(!session||session.playerId!==seat)throw Error('invalid seat');
- relay={client,seat,busy:false,ready:false,closed:false,failures:0,message:'',pendingStop:false,ackPending:session.receivedThrough>0,retryMs:0};
+ relay={client,seat,busy:false,ready:false,closed:false,backoff:0,message:'',pendingStop:false,ackPending:session.receivedThrough>0};
  dialog.close();
- try{if(location.hash.startsWith('#chess-online='))history.replaceState(null,'',location.pathname+location.search);}catch{}
+ try{if(location.hash.startsWith(relayInvitePrefix))history.replaceState(null,'',location.pathname+location.search);}catch{}
  if(session.gameState?.board){
   if(!begin(session.gameState.board)){relay=null;throw Error('invalid saved board');}
  }else{
-  $('chess-setup-status').textContent=ort('Warte auf die Spielregeln der Spielleitung.');
+  $('chess-setup-status').textContent=t('Warte auf die Spielregeln der Spielleitung.');
   $('chess-setup-status').hidden=false;
   relayRender();
  }
- if(fresh&&seat===1)sharing(ort('Einladungslink für die andere Person'),relayLink(session),true,true);
+ if(fresh&&seat===1)sharing(t('Einladungslink für die andere Person'),relayLink(session),true,true);
  syncRelay();
 }
 function relayStatus(){
  if(!relay)return '';
- if(relay.message)return ort(relay.message);
+ if(relay.message)return t(relay.message);
  if(relay.closed)return '';
  const session=relay.client.getSession();
- if(session?.gameState?.leaving)return ort('Die Abmeldung ist gespeichert und wird erneut gesendet.');
- if(session?.gameState?.departed&&game)return ort('{0} hat die Partie verlassen.',player(opposite(game.side)));
- if(session?.pending)return ort('Zug wird übertragen …');
- if(!relay.ready)return ort('Warte auf den Beitritt der anderen Person.');
- if(!session?.gameState?.configured)return ort('Warte auf die Spielregeln der Spielleitung.');
- if(game?.coachAudit&&!session.gameState.coachReady)return ort(relay.seat===1?'Trainerstufe der anderen Person ausstehend':'Trainerstufe wird übertragen …');
+ if(session?.gameState?.leaving)return t('Die Abmeldung ist gespeichert und wird erneut gesendet.');
+ if(session?.gameState?.departed&&game)return t('{0} hat die Partie verlassen.',player(opposite(game.side)));
+ if(session?.pending)return t('Zug wird übertragen …');
+ if(!relay.ready)return t('Warte auf den Beitritt der anderen Person.');
+ if(!session?.gameState?.configured)return t('Warte auf die Spielregeln der Spielleitung.');
+ if(game?.coachAudit&&!session.gameState.coachReady)return t(relay.seat===1?'Trainerstufe der anderen Person ausstehend':'Trainerstufe wird übertragen …');
  return '';
 }
 function relayRender(){
@@ -254,12 +189,12 @@ function relayRender(){
   render();
  }else if(relay){
   $('chess-setup-status').hidden=!relayStatus();
-  const leave=$('chess-online-leave');leave.hidden=false;leave.textContent=ort('Verbindung trennen');leave.onclick=relayStop;
+  const leave=$('chess-online-leave');leave.hidden=false;leave.textContent=t('Verbindung trennen');leave.onclick=relayStop;
   $('chess-setup-status').textContent=relayStatus();
   $('chess-setup-form').querySelectorAll('button').forEach(button=>button.disabled=true);
  }
 }
-function relayLater(ms=3000){
+function relayLater(ms=globalThis.Game4M3Relay.pollMs){
  clearTimeout(relayTimer);
  if(relay&&!relay.closed&&!relay.pendingStop&&!document.hidden)relayTimer=setTimeout(syncRelay,ms);
 }
@@ -269,7 +204,7 @@ function showRelaySyncError(r,error){
  }else if(error?.chessKey){
   r.closed=true;r.message=error.chessKey;
  }else{
-  r.failures++;r.retryMs=Math.max(0,Number(error?.retryAfter)||0)*1000;
+  r.backoff=globalThis.Game4M3Relay.backoff(r.backoff,error);
   r.message='Verbindung unterbrochen. Versuche es in Kürze erneut.';
  }
 }
@@ -278,8 +213,7 @@ async function receiveRelay(r,entry){
  if(entry.id<=s.receivedThrough)return; // A lost ACK can cause a repeat.
  if(!state?.configured&&r.seat===2&&!state?.board&&entry.from===1){
   const config=R.relayConfig(entry.data),board=R.relayBoard(s.gameId,2,config);
-  board?.players.forEach((p,i)=>{p.name=R.string(s.gameState?.names?.[i]);});
-  if(board&&!!board.coachAudit===Number.isInteger(state.ownCoach)){if(state.ownProfile)board.players[board.side==='w'?0:1]=cleanOnlineProfile(state.ownProfile);r.client.accept(entry.id,{...state,board,configured:true});begin(board);return;}
+  if(board&&Number.isInteger(state.ownCoach)){if(state.ownProfile)board.players[board.side==='w'?0:1]=cleanOnlineProfile(state.ownProfile);r.client.accept(entry.id,{...state,board,configured:true});begin(board);return;}
  }
  if(entry.from===2&&r.seat===1&&entry.data==='CL1'){
   r.client.accept(entry.id,{...state,departed:true});return;
@@ -327,7 +261,7 @@ async function syncRelay(){
   let s=r.client.getSession();
   if(r.ready&&r.seat===1&&!s.gameState?.configured&&s.gameState?.board){
    const b=s.gameState.board;
-   r.client.queue(R.relaySetup(b.side,b.aidLevels,b.coachAudit),{...s.gameState,board:b,configured:true});
+   r.client.queue(R.relaySetup(b.side,b.aidLevels),{...s.gameState,board:b,configured:true});
   }
   if(r.ready&&r.client.getSession().pending)await r.client.sendPending();
   if(relay!==r)return;
@@ -355,11 +289,11 @@ async function syncRelay(){
     if(current.pending===0){await r.client.finish();r.client.clear();r.closed=true;}
    }else if(r.seat===2&&chess.turn()===game.side){r.client.clear();r.closed=true;}
   }
-  r.failures=0;r.retryMs=0;r.message='';
+  r.backoff=0;r.message='';
  }catch(error){if(relay===r)showRelaySyncError(r,error);}
  finally{
   r.busy=false;
-  if(relay===r){relayRender();relayLater(r.failures?Math.max(r.retryMs,Math.min(30000,3000*2**r.failures)):3000);}
+  if(relay===r){relayRender();relayLater(r.backoff||globalThis.Game4M3Relay.pollMs);}
  }
 }
 const hasCoachEvent=(ply,kind)=>game?.coachEvents?.some(event=>event[0]===ply&&event[1]===kind);
@@ -371,7 +305,7 @@ function recordCoachRequest(){
  if(hasCoachEvent(ply,kind))return true;
  const state=relay.client.getSession().gameState, coachEvents=addCoachEvent(ply,kind);
  try{relay.client.queue(R.coachNotice(game.match,game.moves,kind),{...state,board:{...game,coachEvents}});}
- catch{notice(ort('Traineranfrage konnte nicht gespeichert werden.'));return false;}
+ catch{notice(t('Traineranfrage konnte nicht gespeichert werden.'));return false;}
  game.coachEvents=coachEvents;
  clearTimeout(relayTimer);syncRelay();
  return true;
@@ -383,7 +317,7 @@ function queueRelayMove(move){
  const updated=used?{coachEvents:addCoachEvent(ply,'u')}:{};
  try{
   relay.client.queue(R.coachMoveWire(game.match,game.moves,move,used),{...state,board:{...game,...updated,moves:[...game.moves,move]}});
- }catch{notice(ort('Zug konnte nicht gespeichert werden. Die Partie bleibt unverändert.'));return false;}
+ }catch{notice(t('Zug konnte nicht gespeichert werden. Die Partie bleibt unverändert.'));return false;}
  Object.assign(game,updated);
  const applied=apply(move,true);
  relayRender();clearTimeout(relayTimer);syncRelay();
@@ -393,8 +327,8 @@ function relayStop(){
  const r=relay;if(!r)return;
  const status=el('p');status.setAttribute('role','status');
  const abort=r.seat===1&&!r.closed;
- const action=btn(ort(abort?'Online-Partie abbrechen':'Partie verlassen'),async()=>{
-  if(r.busy){status.textContent=ort('Verbindung wird hergestellt …');return;}
+ const action=btn(t(abort?'Online-Partie abbrechen':'Partie verlassen'),async()=>{
+  if(r.busy){status.textContent=t('Verbindung wird hergestellt …');return;}
   r.pendingStop=true;clearTimeout(relayTimer);action.disabled=true;
   try{
    if(abort)await r.client.abort();
@@ -408,24 +342,22 @@ function relayStop(){
   }catch(e){
    if(e?.status!==404){
     r.pendingStop=false;action.disabled=false;
-    status.textContent=ort(r.client.getSession()?.gameState?.leaving?'Die Abmeldung ist gespeichert und wird erneut gesendet.':'Abbruch fehlgeschlagen. Die Partie bleibt gespeichert.');
+    status.textContent=t(r.client.getSession()?.gameState?.leaving?'Die Abmeldung ist gespeichert und wird erneut gesendet.':'Abbruch fehlgeschlagen. Die Partie bleibt gespeichert.');
     relayLater();return;
    }
    r.client.clear();
   }
   relay=null;resetChess(false);
  });
- open(t('Partie beenden'),el('p',ort(abort?'Online-Partie abbrechen? Die andere Person kann dann nicht weiterspielen.':'Die andere Person wird informiert, dass du die Partie verlässt.')),action,status);
+ open(t('Partie beenden'),el('p',t(abort?'Online-Partie abbrechen? Die andere Person kann dann nicht weiterspielen.':'Die andere Person wird informiert, dass du die Partie verlässt.')),action,status);
 }
 function initRelay(){
- const launch=$('chess-online-start');launch.hidden=true;
  if(!relayEnabled)return false;
- launch.textContent=ort('Online über Game4M3');launch.onclick=relayStartDialog;
- if(location.hash.startsWith('#chess-online=')){
-  const invite=relayInvitation(location.hash);
+ if(location.hash.startsWith(relayInvitePrefix)){
+  const hash=location.hash;
   history.replaceState(null,'',location.pathname+location.search);
-  if(invite)relayJoin(invite);
-  else{$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=ort('Einladung ungültig oder abgelaufen.');}
+  const invalid=()=>{$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Einladung ungültig oder abgelaufen.');};
+  loadRelay().then(()=>{const invite=relayInvites.parse(hash);if(invite)relayJoin(invite);else invalid();},invalid);
   return true;
  }
  return false;
@@ -517,7 +449,6 @@ window.addEventListener('focus',refreshLocalDefaults);
 window.addEventListener('pageshow',refreshLocalDefaults);
 function refreshSetup(){
  $('chess-cpu').hidden=mode.value!=='cpu';
- if(relayEnabled)$('chess-online-start').textContent=ort('Online über Game4M3');
  $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
  const nameInputs=names(),p=profile(),roster=localPlayers.read(),isLocal=mode.value==='local';
@@ -601,7 +532,7 @@ function figurePicker(i,current=setupFigure[i],onPick=null,onBack=null){
  }
  result.setAttribute('role','status');render();
  if(onBack)filters.append(btn(t('Zurück zum Profil'),onBack));
- open(i===null?ort('Eigene Spielfigur ändern'):t(i===0?'Figur für Weiß':'Figur für Schwarz'),filters,result,grid);
+ open(i===null?t('Eigene Spielfigur ändern'):t(i===0?'Figur für Weiß':'Figur für Schwarz'),filters,result,grid);
  dialog.querySelector('.dialog-head form').before(clear);
  dialog.addEventListener('close',()=>clear.remove(),{once:true});
 }
@@ -675,8 +606,8 @@ function codeStartDialog(){
 }
 $('chess-multiplayer').onclick=()=>{
  if(!relayEnabled)return codeStartDialog();
- open(t('Auf mehreren Geräten'),el('p',ort('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),
-  btn(ort('Online über Game4M3'),relayStartDialog),btn(ort('QR- und Zugcodes ohne Server'),codeStartDialog));
+ open(t('Auf mehreren Geräten'),el('p',t('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),
+  btn(t('Online über Game4M3'),relayStartDialog),btn(t('QR- und Zugcodes ohne Server'),codeStartDialog));
 };
 function canPlay(){
  if(!game||thinking||chess.isGameOver()||game.pending)return false;
@@ -690,8 +621,8 @@ function sideAid(c){return game?.aidLevels[c==='w'?0:1]??0;}
 function activeAid(){return canPlay()?sideAid(chess.turn()):0;}
 function displayedCoach(c){
  if(game?.coachAudit&&c!==game.side&&relay?.seat===1&&!relay.client.getSession()?.gameState?.coachReady)
-  return ort('Trainerstufe der anderen Person ausstehend');
- return sideAid(c)===0?ort('Trainer 0 · Aus'):ort('Trainer {0}',sideAid(c));
+  return t('Trainerstufe der anderen Person ausstehend');
+ return sideAid(c)===0?t('Trainer 0 · Aus'):t('Trainer {0}',sideAid(c));
 }
 function profileAid(c){
  if(!game)return 0;
@@ -1060,7 +991,7 @@ function historyList(rows,showPlayers,only=null){
   if(only&&only!==c)return;
   if(requested.has(ply)){
    const line=el('li',null,'chess-coach-log');
-   line.append(el('span',Math.floor(ply/2)+1+(c==='w'?'.':'…')+' '+(showPlayers?player(c):'')),el('strong',ort('Trainer gefragt')));
+   line.append(el('span',Math.floor(ply/2)+1+(c==='w'?'.':'…')+' '+(showPlayers?player(c):'')),el('strong',t('Trainer gefragt')));
    list.append(line);
   }
  };
@@ -1075,7 +1006,7 @@ function historyList(rows,showPlayers,only=null){
   if(m.captured)notes.push(t('Geschlagen: {0}',t(pieceNames[m.captured])));
   if(m.promotion)notes.push(t('Umwandlung: {0}',t(pieceNames[m.promotion])));
   if(m.san.startsWith('O-O'))notes.push(t('Rochade'));
-  if(used.has(ply))notes.push(ort('Trainervorschlag gespielt'));
+  if(used.has(ply))notes.push(t('Trainervorschlag gespielt'));
   move.append(el('strong',m.san),el('small',notes.join(' · ')));
   if(isLast)line.setAttribute('aria-current','true');
   line.append(origin,move);list.append(line);
@@ -1098,9 +1029,9 @@ $('chess-history').onclick=()=>{
   for(const [ply,event] of game.coachEvents)notes.set(ply,event);
   for(const [ply,move] of game.moves.entries()){
    recorded.move(R.toMove(move));
-   if(notes.has(ply))recorded.setComment(ort(notes.get(ply)==='u'?'Trainervorschlag gespielt':'Trainer gefragt'));
+   if(notes.has(ply))recorded.setComment(t(notes.get(ply)==='u'?'Trainervorschlag gespielt':'Trainer gefragt'));
   }
-  if(notes.has(game.moves.length))recorded.setComment([recorded.getComment(),ort('Trainer gefragt')+' ('+color(chess.turn())+')'].filter(Boolean).join(' · '));
+  if(notes.has(game.moves.length))recorded.setComment([recorded.getComment(),t('Trainer gefragt')+' ('+color(chess.turn())+')'].filter(Boolean).join(' · '));
   downloadText('Schach.pgn',recorded.pgn(),'application/x-chess-pgn');
  });
  open(t('Zugverlauf'),summary,body,pgn);historyUpdate();
@@ -1202,7 +1133,7 @@ function showPlayer(c){
 $('chess-active-info').onclick=()=>showPlayer(chess.turn());
 $('chess-reopen').onclick=showPending;
 $('chess-invite').onclick=()=>{
- if(game.mode==='server'){const s=relay?.client.getSession();if(s?.joinKey)sharing(ort('Einladungslink für die andere Person'),relayLink(s),true,true);}
+ if(game.mode==='server'){const s=relay?.client.getSession();if(s?.joinKey)sharing(t('Einladungslink für die andere Person'),relayLink(s),true,true);}
  else showInvite();
 };
 function accept(raw){
@@ -1227,12 +1158,20 @@ function invitation(raw){
 }
 function join(raw){
  if(relayEnabled){
-  let incoming;
+  let hash='';
   try{
    const url=new URL(raw.trim()), here=new URL(location.href), live=new URL(canonical);
-   if([here,live].some(u=>u.origin===url.origin&&u.pathname===url.pathname))incoming=relayInvitation(url.hash);
+   if([here,live].some(u=>u.origin===url.origin&&u.pathname===url.pathname)&&url.hash.startsWith(relayInvitePrefix))hash=url.hash;
   }catch{}
-  if(incoming){stopScanner?.();stopScanner=null;relayJoin(incoming);return 'disclosed';}
+  if(hash){
+   stopScanner?.();stopScanner=null;
+   loadRelay().then(()=>{
+    const invite=relayInvites.parse(hash);
+    if(invite)relayJoin(invite);
+    else open(t('Online über Game4M3'),el('p',t('Einladung ungültig oder abgelaufen.')));
+   },()=>open(t('Online über Game4M3'),el('p',t('Einladung ungültig oder abgelaufen.'))));
+   return 'disclosed';
+  }
  }
  const snapshot=invitation(raw);
  if(!snapshot)return false;
@@ -1247,8 +1186,8 @@ $('chess-dock-scan').onclick=()=>{
 $('chess-resume-saves').onclick=()=>D.resumeDialog({adapter:R,t,open,stillOpen:()=>dialog.open,
  online:relayEnabled?[1,2].flatMap(seat=>{
   const saved=relaySaved(seat);
-  return saved?[{label:ort('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),
-   action:()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat),null,!!saved.gameState?.roomKey)}]:[];
+  return saved?[{label:t('Gespeicherte Online-Partie ({0}) fortsetzen',saved.gameState?.board?color(saved.gameState.board.side):seat),
+   action:()=>relayDisclosure('Online-Partie fortsetzen',()=>launchRelay(seat))}]:[];
  }):[],
  resume:(entry,checked)=>{
   if(game||relay||!begin(checked.snapshot,entry.id,checked.revision))return false;
@@ -1259,7 +1198,7 @@ let qrReader;
 function reader(){
  if(globalThis.jsQR)return Promise.resolve(globalThis.jsQR);
  return qrReader??=new Promise((resolve,reject)=>{
-  const s=el('script');s.src='qr-reader.js';s.onload=()=>resolve(globalThis.jsQR);s.onerror=()=>{qrReader=null;reject(Error());};document.head.append(s);
+  const s=el('script');s.src='shared/qr-reader.js';s.onload=()=>resolve(globalThis.jsQR);s.onerror=()=>{qrReader=null;reject(Error());};document.head.append(s);
  });
 }
 function scan(handler,invite=false){
@@ -1330,7 +1269,7 @@ $('help').onclick=()=>open(t('Schach'),el('p',t('Wähle eine Figur auf dem Brett
  el('p',t('Auf zwei Geräten: Einladung in der jeweiligen App scannen, danach Zugcodes per Text oder QR austauschen. Das geht auch ohne Internet, wenn beide die HTML-Datei geöffnet haben. Wenn die Kamera nicht verfügbar ist, nutze ein QR-Bild oder den Textcode. Höhere Computerstufen suchen länger und tiefer, solange das Zeitlimit reicht.')));
 if(relayEnabled){
  const previousHelp=$('help').onclick;
- $('help').onclick=()=>{previousHelp();dialogBody.append(el('p',ort('Die Tisch-, QR- und Messenger-Modi bleiben ohne Game4M3 nutzbar.')),el('p',ort('Online wählt jeder beim Start oder Beitritt seine eigene Trainerstufe. Ohne gespeicherte Auswahl ist Stufe 0 eingestellt.')),el('p',ort('Die Trainerstufe und der Einsatz des Trainers sind für beide sichtbar. Nicht gespielte Vorschläge und Stellungsbewertungen bleiben privat.')));};
+ $('help').onclick=()=>{previousHelp();dialogBody.append(el('p',t('Die Tisch-, QR- und Messenger-Modi bleiben ohne Game4M3 nutzbar.')),el('p',t('Online wählt jeder beim Start oder Beitritt seine eigene Trainerstufe. Ohne gespeicherte Auswahl ist Stufe 0 eingestellt.')),el('p',t('Die Trainerstufe und der Einsatz des Trainers sind für beide sichtbar. Nicht gespielte Vorschläge und Stellungsbewertungen bleiben privat.')));};
 }
 document.addEventListener('schlag-languagechange',()=>{if(dialog.open)dialog.close();aidOptions(setupAids.map(s=>Number(s.value)));refreshSetup();render();});
 const reserveBottom=()=>document.documentElement.style.setProperty('--game-bottom-height',Math.ceil($('game-bottom').getBoundingClientRect().height)+'px');

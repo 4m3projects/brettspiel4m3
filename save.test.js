@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {webcrypto}=require('node:crypto');
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
-const R=require('./rules.js'), S=require('./schlag-save.js'), db=require('./saved-games.js');
+const R=require('./rules.js'), S=require('./schlag-save.js'), db=require('./shared/saved-games.js');
 function data(options={}){
  const config={id:'match1',rule:'capture',level:3,players:[
   {seat:0,name:'A',color:'#abcdef',cpu:false,host:0},

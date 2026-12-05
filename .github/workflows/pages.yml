@@ -42,10 +42,9 @@ jobs:
         id: package
         if: github.event_name == 'pull_request' || steps.catalogue.outputs.ready == 'true'
         run: |
-          node --check game.js
-          node --test rules.test.js shake.test.js save.test.js local-players.test.cjs figure-catalog.test.js scripts/sync-figures.test.cjs chess/chess.test.cjs
-          node scripts/build.cjs public
-          node chess/layout.test.cjs public
+          npm run check
+          npm test
+          npm run build
           echo "publish=true" >> "$GITHUB_OUTPUT"
         env:
           FOURM3_FIGURES_DIR: .fourm3-main/spiele-assets/figuren

@@ -13,7 +13,7 @@ Brettspielsammlung für den Browser. Erstes Spiel: **Schlag mich nicht**. Die Gr
 
 Beim Pages-Build sind Gestaltung und Spiellogik direkt in der Startdatei enthalten. QR-Erzeugung, QR-Scanner und Online-Hilfe werden erst bei Bedarf geladen. Die Offline-Datei enthält diese Teile bereits.
 
-Die QR-Erzeugung stammt aus Vier4m3. Der lokale QR-Decoder ist jsQR 1.4.0, lizenziert unter Apache-2.0; der Lizenztext steht im Quellkopf von `qr-reader.js` und bleibt in der Einzeldatei enthalten. Keine externen Kamera- oder Bildanfragen.
+Die QR-Erzeugung stammt aus Vier4m3. Der lokale QR-Decoder ist jsQR 1.4.0, lizenziert unter Apache-2.0; der Lizenztext steht im Quellkopf von `shared/qr-reader.js` und bleibt in der Einzeldatei enthalten. Keine externen Kamera- oder Bildanfragen.
 
 **Gemeinsames 4M3-Spielerprofil:** In den Einstellungen unter „Mein Spielerprofil“ lassen sich Spielname und Lieblingsfigur einmal pro Browser wählen. Dasselbe Profil steht in den angeschlossenen 4M3-Spielen zur Verfügung. Beim Spielen ist Platz 1 vorbelegt und kann für die einzelne Partie geändert werden.
 
