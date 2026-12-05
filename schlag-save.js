@@ -22,6 +22,7 @@ function validate(data){
   if(!p.cpu)host=i;
   return p.host===host;
  }))return null;
+ if(c.cpuLevels!==undefined&&!R.validCpuLevels(c.players,c.cpuLevels))return null;
  if(c.figures!==undefined&&(!Array.isArray(c.figures)||c.figures.length!==c.players.length||!c.figures.every(x=>typeof x==='string'&&/^[a-z0-9-]{0,64}$/.test(x))))return null;
  if(!integer(local,-1,c.players.length-1)||(local>=0&&(c.players[local].cpu||c.players.filter(p=>!p.cpu).length<2))||
     ![2,3].includes(view)||typeof auto!=='boolean'||(pending!==null&&(local<0||typeof pending!=='string'||!/^[sS][mM]1-[a-z0-9]{1,8}-[a-z0-9]{2,1000}-[a-z0-9]{1,8}$/i.test(pending))))return null;

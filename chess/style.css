@@ -72,7 +72,7 @@
 .chess-move-log li.latest{background:var(--tile);border-radius:.35rem}
 .chess-log-who,.chess-log-move{display:grid;align-content:start;gap:.2rem}
 .chess-log-who span,.chess-log-move small{font-size:.84rem}
-.chess-aid-setup{display:grid;gap:3px;margin-top:8px}
+.chess-ability-slot{margin-top:8px}.chess-aid-setup,.chess-strength{display:grid;gap:3px}
 .chess-aid-controls{display:flex;align-items:center;gap:4px;min-width:0}
 .chess-aid-controls select{flex:1;min-width:0;max-width:100%}
 .chess-aid-controls button{flex:none}
