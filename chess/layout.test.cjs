@@ -7,13 +7,16 @@ const schlag=read('schlag-mich-nicht.html');
 const chess=read('schach.html');
 const pick=(s,re)=>{const a=s.match(re);assert.ok(a);return a[0];};
 function shape(s){
- return s.replace(/id="(?:chess-)?(history|end|settings|download|full|share)"/g,'id="$1"');
+ return s.replace(/id="(?:chess-)?(history|end|settings|download|full|share|join|resume-saves)"/g,'id="$1"');
 }
 for(const block of [/<header class="bar" id="top">[^]*?<\/header>/,/<footer class="dock game-dock">[^]*?<\/footer>/]){
  assert.equal(shape(pick(schlag,block)),shape(pick(chess,block)));
 }
 const camera=/<div id="camera-tools"[^]*?<div class="camera-zoom"[^]*?<\/div>\s*<\/div>/;
 assert.equal(pick(chess,camera),pick(schlag,camera));
+const setupShortcuts=/<button[^>]+id="(?:chess-)?join"[^>]*>[^<]+<\/button><button[^>]+id="(?:chess-)?resume-saves"[^>]*>[^<]+<\/button>/;
+assert.equal(shape(pick(chess,setupShortcuts)),shape(pick(schlag,setupShortcuts)));
+
 function assertCoach(s){
  const turnRow=pick(s,/<div class="turn-line">[^]*?<details id="chess-capture-aids"/);
  assert.match(turnRow,/<button[^>]*id="chess-coach-start"/);
@@ -21,12 +24,14 @@ function assertCoach(s){
 }
 assertCoach(chess);
 const order=(s,ids)=>ids.map(id=>s.indexOf('id="'+id+'"')).every((n,i,a)=>n>=0&&(i===0||n>a[i-1]));
-assert.ok(order(chess,['chess-start','chess-multiplayer','chess-join','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-share']));
+assert.ok(order(chess,['chess-start','chess-multiplayer','chess-join','chess-resume-saves','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-share']));
 for(const file of ['Schach.html','Schlag-mich-nicht.html']){
  const offline=read(file);
  assert.ok(offline.includes('data-offline'));
  assert.ok(offline.includes('QR Model 2 encoder'));
  assert.ok(offline.includes('jsQR'));
+ assert.match(offline,setupShortcuts);
+ assert.ok(offline.includes('4m3-offline-game-saves'));
  if(file==='Schach.html'){
   assertCoach(offline);
   assert.ok(offline.includes('chess-model-canvas'));

@@ -41,7 +41,7 @@ const catalog=read('index.html')
 fs.writeFileSync(out+'/index.html',catalog);
 const offline=withStyles
   .replace('<html lang="de">','<html lang="de" data-offline>')
-  .replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','local-players.js','game.js'].map(script).join(''))
+  .replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','shake.js','qr-code.js','qr-reader.js','saved-games.js','schlag-save.js','local-players.js','game.js'].map(script).join(''))
   .replace('</head>',()=>['','-en'].map(suffix=>'<script type="application/json" id="embedded-help'+suffix+'">'+read('docs/help/topics'+suffix+'.json').replace(/</g,'\\u003c')+'</script>').join('')+'</head>');
 if(/<script src=|rel="stylesheet"/.test(offline))throw Error('Externe Abhängigkeit im Offline-Build');
 fs.writeFileSync(out+'/Schlag-mich-nicht.html',offline);
@@ -57,13 +57,15 @@ const grab=(pattern,label)=>{
 const boardHeader=remapIds(grab(/<header class="bar" id="top">[^]*?<\/header>/,'Kopf'),{end:'chess-end',history:'chess-history'});
 const boardDock=remapIds(grab(/<footer class="dock game-dock">[^]*?<\/footer>/,'Symbolleiste'),{settings:'chess-settings',download:'chess-download',full:'chess-full',share:'chess-share'});
 const boardCamera=grab(/<div id="camera-tools"[^]*?(?=<div class="card play">)/,'Brettsteuerung');
+const boardSaveActions=remapIds(grab(/<button[^>]+id="join"[^>]*>[^<]+<\/button><button[^>]+id="resume-saves"[^>]*>[^<]+<\/button>/,'QR und Spielstand'),{join:'chess-join','resume-saves':'chess-resume-saves'});
 const chessPage=read('chess/page.html')
+ .replace('<!--BOARD-SAVE-ACTIONS-->',()=>boardSaveActions)
  .replace('<!--BOARD-HEADER-->',()=>boardHeader)
  .replace('<!--BOARD-DOCK-->',()=>boardDock)
  .replace('<!--BOARD-CAMERA-->',()=>boardCamera);
 function chessBundle(offline){
  const source=offline?chessPage.replace('<html lang="de">','<html lang="de" data-offline>'):chessPage;
- const assets=offline?script('qr-code.js')+script('qr-reader.js'):script('saved-games.js')+script('qr-code.js')+'<script>'+inline(catalogSource)+'</script>';
+ const assets=script('saved-games.js')+script('qr-code.js')+(offline?script('qr-reader.js'):'<script>'+inline(catalogSource)+'</script>');
  const vendor='<script id="chess-vendor">'+inline(read('chess/vendor.js'))+'</script>';
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.
  const engine='<script type="text/plain" id="chess-engine">'+inline(read('chess/engine.js'))+'</script>';

@@ -1,5 +1,7 @@
 # Spielstände in 4M3
 
+In jedem Brettspiel öffnet **Spielstand fortsetzen** neben **QR-Einladung scannen** die gespeicherten Partien dieses Spiels. Laufende stehen zuerst. Die heruntergeladene HTML-Datei nutzt, sofern der Browser es unterstützt, eine von der Website getrennte Ablage. Online-Partien haben einen eigenen Fortsetzen-Eintrag, solange der Browser ihre Sitzung und der Server die Partie noch hat.
+
 Die [Einstellungen der Brettspielsammlung](../index.html) öffnen die Speicherverwaltung. Dort lassen sich laufende Partien fortsetzen, abgeschlossene ansehen, einzelne oder alle unterstützten Spielstände als JSON sichern, Sicherungen importieren und Einträge gezielt löschen. „Als wichtig markieren“ schützt vor der Begrenzung auf 20 unmarkierte abgeschlossene Partien je Spiel. Eine Partie mit einem noch nicht weitergegebenen Zugcode gilt als laufend. Abgebrochene Partien sind weiterhin fortsetzbar. Ein Import legt neue Kopien an, auch wenn auf dem Gerät schon eine gleichnamige Partie liegt.
 
 ## Mehrere Repositories
