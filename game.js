@@ -1902,7 +1902,12 @@ $('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').oncli
   btn(t('QR- und Zugcodes ohne Server'),()=>{closeModal();start(true);}));
 };
 $('resume-saves').onclick=showSavedGames;
-$('join').onclick=()=>scanModal('invite');$('scan').onclick=()=>scanModal('move');
+$('dock-scan').onclick=()=>{
+ if(!state&&!relay)return scanModal('invite');
+ if(state&&!relay&&!$('receive').hidden)return scanModal('move');
+ modal(t('QR scannen'),el('p',t('Hier kannst du vor der Partie eine Einladung und während einer QR-Partie den erwarteten Zugcode scannen.')));
+};
+$('scan').onclick=()=>scanModal('move');
 $('receive').onsubmit=e=>{e.preventDefault();accept($('inc').value);};
 $('reopen-turn-code').onclick=()=>showCode();$('showqr').onclick=()=>showCode(true);$('sent').onclick=markSent;$('copy').onclick=()=>copy(pending,$('message'));
 $('autoqr').onchange=()=>{auto=$('autoqr').checked;save();if(auto&&pending)showCode(true);};
@@ -1929,7 +1934,7 @@ if(PROFILE_PAGE){
  showProfileEditor();
 }else boot().finally(()=>{
  $('start-local').disabled=false;
- $('join').disabled=false;
+ $('dock-scan').disabled=false;
  $('resume-saves').disabled=false;
  $('boot-note').hidden=true;
 });

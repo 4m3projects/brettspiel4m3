@@ -1226,11 +1226,10 @@ function join(raw){
  try{const here=new URL(location.href);here.hash='chess='+R.encode(snapshot);history.replaceState(null,'',here.href);}catch{}
  if(dialog.open)dialog.close();return begin(snapshot);
 }
-$('chess-join').onclick=()=>{
- const form=el('form'),input=el('textarea',null,'chess-code-text'),status=el('p');input.setAttribute('aria-label',t('Einladungslink'));
- const submit=el('button',t('Einladung öffnen'));
- form.append(input,submit,status);form.onsubmit=e=>{e.preventDefault();if(!join(input.value))status.textContent=t('Diese Einladung ist ungültig.');};
- open(t('Einladung öffnen'),form,btn(t('QR scannen'),()=>scan(join)));
+$('chess-dock-scan').onclick=()=>{
+ if(!game&&!relay)return scan(join,true);
+ if(game?.mode==='remote'&&!$('chess-receive').hidden)return scan(accept);
+ open(t('QR scannen'),el('p',t('Hier kannst du vor der Partie eine Einladung und während einer QR-Partie den erwarteten Zugcode scannen.')));
 };
 $('chess-resume-saves').onclick=()=>D.resumeDialog({adapter:R,t,open,stillOpen:()=>dialog.open,
  online:relayEnabled?[1,2].flatMap(seat=>{
@@ -1250,7 +1249,7 @@ function reader(){
   const s=el('script');s.src='qr-reader.js';s.onload=()=>resolve(globalThis.jsQR);s.onerror=()=>{qrReader=null;reject(Error());};document.head.append(s);
  });
 }
-function scan(handler){
+function scan(handler,invite=false){
  const video=el('video',null,'chess-camera'),status=el('p'),input=el('input');video.muted=true;video.playsInline=true;video.hidden=true;
  input.type='file';input.accept='image/*';input.setAttribute('aria-label',t('QR-Bild auswählen'));
  let active=true,stream=null,raf=0;const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -1274,7 +1273,15 @@ function scan(handler){
   try{const bitmap=await createImageBitmap(file),fn=await reader();if(active&&!decode(bitmap,bitmap.width,bitmap.height,fn))status.textContent=t('Kein passender QR-Code im Bild.');bitmap.close();}
   catch{if(active)status.textContent=t('Das QR-Bild konnte nicht gelesen werden.');}
  };
- open(t('QR scannen'),cam,video,input,status);stopScanner=stop;
+ const actions=[cam,video,input];
+ if(invite){
+  const form=el('form'),link=el('textarea',null,'chess-code-text');
+  link.setAttribute('aria-label',t('Einladungslink'));
+  form.append(link,el('button',t('Einladung öffnen')));
+  form.onsubmit=e=>{e.preventDefault();if(!consume(link.value.trim()))status.textContent=t('Diese Einladung ist ungültig.');};
+  actions.push(form);
+ }
+ open(t(invite?'QR-Einladung scannen':'QR scannen'),...actions,status);stopScanner=stop;
 }
 function playSound(){
  if(!sound)return;
@@ -1328,7 +1335,7 @@ applyTheme();refreshSetup();
  }catch{}
  if(gameInvite)begin(gameInvite);else if(startHash.startsWith('#chess=')){$('chess-setup-status').hidden=false;$('chess-setup-status').textContent=t('Diese Einladung ist ungültig.');}
  }finally{
-  $('chess-join').disabled=false;
+  $('chess-dock-scan').disabled=false;
   $('chess-resume-saves').disabled=false;
  }
 })();

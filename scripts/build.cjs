@@ -55,11 +55,11 @@ const grab=(pattern,label)=>{
  return match[0];
 };
 const boardHeader=remapIds(grab(/<header class="bar" id="top">[^]*?<\/header>/,'Kopf'),{end:'chess-end',history:'chess-history'});
-const boardDock=remapIds(grab(/<footer class="dock game-dock">[^]*?<\/footer>/,'Symbolleiste'),{settings:'chess-settings',download:'chess-download',full:'chess-full',share:'chess-share'});
+const boardDock=remapIds(grab(/<footer class="dock game-dock">[^]*?<\/footer>/,'Symbolleiste'),{settings:'chess-settings',download:'chess-download',full:'chess-full','dock-scan':'chess-dock-scan',share:'chess-share'});
 const boardCamera=grab(/<div id="camera-tools"[^]*?(?=<div class="card play">)/,'Brettsteuerung');
-const boardSaveActions=remapIds(grab(/<button[^>]+id="join"[^>]*>[^<]+<\/button><button[^>]+id="resume-saves"[^>]*>[^<]+<\/button>/,'QR und Spielstand'),{join:'chess-join','resume-saves':'chess-resume-saves'});
+const boardSaveAction=remapIds(grab(/<button[^>]+id="resume-saves"[^>]*>[^<]+<\/button>/,'Spielstand'),{'resume-saves':'chess-resume-saves'});
 const chessPage=read('chess/page.html')
- .replace('<!--BOARD-SAVE-ACTIONS-->',()=>boardSaveActions)
+ .replace('<!--BOARD-SAVE-ACTIONS-->',()=>boardSaveAction)
  .replace('<!--BOARD-HEADER-->',()=>boardHeader)
  .replace('<!--BOARD-DOCK-->',()=>boardDock)
  .replace('<!--BOARD-CAMERA-->',()=>boardCamera);
