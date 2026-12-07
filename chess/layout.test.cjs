@@ -12,6 +12,13 @@ function shape(s){
 for(const block of [/<header class="bar" id="top">[^]*?<\/header>/,/<footer class="dock game-dock">[^]*?<\/footer>/]){
  assert.equal(shape(pick(schlag,block)),shape(pick(chess,block)));
 }
+const dockStart=/<button[^>]+class="dock-start"[^>]+data-dock-start[^>]+hidden>Start<\/button>/;
+for(const file of ['schach.html','schlag-mich-nicht.html','Schach.html','Schlag-mich-nicht.html']){
+ const html=read(file);
+ assert.match(html,dockStart);
+ assert.match(html,/<button[^>]+data-dock-source/);
+ assert.match(html,/shortcut\.addEventListener\("click"/);
+}
 const camera=/<div id="camera-tools"[^]*?<div class="camera-zoom"[^]*?<\/div>\s*<\/div>/;
 assert.equal(pick(chess,camera),pick(schlag,camera));
 const setupShortcuts=/<button[^>]+id="(?:chess-)?resume-saves"[^>]*>[^<]+<\/button>/;

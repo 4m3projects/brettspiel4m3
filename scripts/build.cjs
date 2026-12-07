@@ -20,7 +20,7 @@ const script=f=>'<script>'+inline(read(f))+'</script>';
 const setupScripts=/<script src="i18n\.js"><\/script><script src="rules\.js"><\/script><script src="board-shapes\.js"><\/script><script src="figure-catalog\.js"><\/script><script src="shared\/saved-games\.js"><\/script><script src="schlag-save\.js"><\/script><script src="shared\/local-players\.js"><\/script><script src="game\.js(?:\?[^"]*)?"><\/script>/;
 const source=read('schlag-mich-nicht.html');
 if(!setupScripts.test(source))throw Error('Startskripte im Spiel-Einstieg fehlen');
-const withStyles=source.replace(/<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">/,()=>'<style>'+read('style.css')+'</style>');
+const withStyles=source.replace('<script src="shared/dock-start.js"></script>',()=>script('shared/dock-start.js')).replace(/<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">/,()=>'<style>'+read('style.css')+'</style>');
 const live=withStyles.replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','figure-catalog.js','shared/saved-games.js','schlag-save.js','shared/local-players.js','game.js'].map(f=>f==='figure-catalog.js'?'<script>'+inline(catalogSource)+'</script>':script(f)).join(''));
 if(/<script src=|rel="stylesheet"/.test(live))throw Error('Externe Abhängigkeit beim Spielstart');
 fs.writeFileSync(out+'/schlag-mich-nicht.html',live);
@@ -63,7 +63,7 @@ function chessBundle(offline){
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.
  const engine='<script type="text/plain" id="chess-engine">'+inline(read('chess/engine.js'))+'</script>';
  const html=source.replace('<!--STYLES-->',()=>'<style>'+read('style.css')+read('chess/style.css')+read('chess/pieces3d.css')+'</style>')
- .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+script('shared/local-players.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/ui.js'));
+ .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+script('shared/local-players.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/ui.js')+script('shared/dock-start.js'));
  if(/<script src=|rel="stylesheet"/.test(html))throw Error('Externe Abhängigkeit beim Schachstart');
  return html;
 }
