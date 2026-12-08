@@ -3,7 +3,7 @@ const path=require('node:path');
 const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
 fs.mkdirSync(out+'/shared',{recursive:true});
-for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','game.js','schlag-relay.js',...fs.readdirSync('shared').filter(f=>f.endsWith('.js')).map(f=>'shared/'+f),'schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
+for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','game.js','schlag-relay.js','zuschauen.html','game4m3-spectator.js','schlag-spectator-view.js',...fs.readdirSync('shared').filter(f=>f.endsWith('.js')).map(f=>'shared/'+f),'schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
 const catalogDir=process.env.FOURM3_FIGURES_DIR||'../4m3projects.github.io/spiele-assets/figuren';
 const figures=JSON.parse(fs.readFileSync(path.join(catalogDir,'katalog.json'),'utf8'));
 for(const [id,f] of Object.entries(figures)){

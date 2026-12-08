@@ -3,7 +3,7 @@
   "private": true,
   "description": "Brettspiel4M3: Browser-Brettspiele ohne Abhängigkeiten. Diese Datei dient nur den Tests und dem Build.",
   "scripts": {
-    "test": "node --test rules.test.js shake.test.js save.test.js local-players.test.cjs figure-catalog.test.js schlag-relay-profile.test.cjs scripts/sync-figures.test.cjs chess/chess.test.cjs shared/game4m3-relay.test.cjs shared/game4m3-invite.test.cjs",
+    "test": "node --test rules.test.js shake.test.js save.test.js local-players.test.cjs figure-catalog.test.js schlag-relay-profile.test.cjs scripts/sync-figures.test.cjs chess/chess.test.cjs shared/game4m3-relay.test.cjs shared/game4m3-invite.test.cjs game4m3-spectator.test.cjs",
     "check": "for f in *.js chess/*.js shared/*.js scripts/*.cjs; do node --check \"$f\" || exit 1; done",
     "build": "node scripts/build.cjs public && node chess/layout.test.cjs public"
   }

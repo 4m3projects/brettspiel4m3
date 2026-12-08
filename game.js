@@ -107,8 +107,60 @@ function relayKit(){
  }
  return relayLoading;
 }
+let spectLoad,spectSecret='',spectSent=0,spectLast=null,spectTask=null;
+function spectatorModule(){
+ return spectLoad??=new Promise((resolve,reject)=>{
+  const tag=el('script');tag.src='game4m3-spectator.js?v=1';
+  tag.onload=()=>resolve(globalThis.Game4M3Spectator);
+  tag.onerror=()=>{tag.remove();spectLoad=null;reject(Error('spectator_load'));};
+  document.head.append(tag);
+ });
+}
+async function spectatorLink(){
+ const room=relay,s=room?.getSession();
+ if(!s?.watchKey||s.playerId!==1)return;
+ const go=btn(t('Zuschauerlink erzeugen'),async()=>{
+  go.disabled=true;
+  try{
+   const S=await spectatorModule();
+   if(relay!==room||!go.isConnected)return;
+   if(!spectSecret){spectSecret=S.newKey();room.saveGameState(relaySnapshot());}
+   const url=new URL('zuschauen.html',location.href);url.searchParams.set('lang',document.documentElement.lang);
+   const link=S.createInvite('schlag',url.href,s.gameId,s.watchKey,spectSecret);
+   const input=el('input');input.readOnly=true;input.value=String(link);input.setAttribute('aria-label',t('Zuschauerlink'));
+   const feedback=el('span'),box=el('div',null,'qr');
+   modal(t('Zuschauerlink'),el('p',t('Teile diesen Link nur mit Personen, die zuschauen dürfen. Der Link bleibt bis zum Partieende gültig.')),input,btn(t('Link kopieren'),()=>copy(String(link),feedback)),box,feedback);
+   qr(String(link),box);publishSpectator();relaySchedule(0);
+  }catch{go.disabled=false;const err=el('p',t('Der Zuschauerlink ist gerade nicht verfügbar.'));err.setAttribute('role','status');go.after(err);}
+ });
+ modal(t('Zuschauen erlauben'),el('p',t('Wer den Link erhält, kann das Brett verfolgen, aber nicht mitspielen. Namen und Profilbilder werden nicht gezeigt. Der Link kann erst mit dem Ende der Partie ungültig werden.')),go,btn(t('Abbrechen'),closeModal));
+}
+async function relaySendWithSpectator(client){
+ const x=await client.sendPending();
+ if(relay===client&&Number.isSafeInteger(x?.messageId)&&client.getSession()?.playerId===1){
+  spectSent=Math.max(spectSent,x.messageId);
+  client.saveGameState(relaySnapshot());
+ }
+ return x;
+}
+function publishSpectator(){
+ const client=relay,s=client?.getSession(),S=globalThis.Game4M3Spectator;
+ if(!spectSecret||!S||spectTask||!relayReady||relayPaused||s?.pending||s?.playerId!==1||!state)return;
+ const through=Math.max(s.receivedThrough,spectSent);
+ const data={
+  v:1,board:R.boardKind(config),pieces:R.pieceCount(config),
+  colors:config.players.map(p=>p.color),positions:config.players.map(p=>[...state.pieces[p.seat]]),
+  turn:state.turn,winner:state.winner,dice:relayDice?.values||[]
+ };
+ const signature=JSON.stringify([through,data]),scope=s.gameId;
+ if(spectLast===signature)return;
+ const host=S.host({game:'schlag',gameId:scope,token:s.token,secret:spectSecret});
+ spectTask=host.publish(through,data).then(()=>{
+  if(relay===client&&client.getSession()?.gameId===scope)spectLast=signature;
+ }).catch(()=>{}).finally(()=>{spectTask=null;});
+}
 function onlineProfile(i){return relay?(i===local?relayProfile:relayProfiles[i]):null;}
-function relaySnapshot(){return {config,state,view,batch,journal,options:relayOptions,ownProfile:relayProfile,roomKey:relayRoomKey,profiles:relayProfiles,profileSent:relayProfileSent,lastDice:relayDice,boardDice,boardDicePickup,leaving:relayLeaving,departures:relayDepartures};}
+function relaySnapshot(){return {config,state,view,batch,journal,spectSecret,spectSent,options:relayOptions,ownProfile:relayProfile,roomKey:relayRoomKey,profiles:relayProfiles,profileSent:relayProfileSent,lastDice:relayDice,boardDice,boardDicePickup,leaving:relayLeaving,departures:relayDepartures};}
 function profilesPending(){return !relayProfileSent||config.players.some((_,i)=>i!==local&&!Object.hasOwn(relayProfiles,i));}
 function relayConfig(o,id,names=[]){
  const seats=o.board==='classic'&&o.count===2?[0,2]:Array.from({length:o.count},(_,i)=>i);
@@ -120,6 +172,10 @@ function relayRestore(s){
  const snap=s.gameState;
  if(!snap?.config||!snap.state||!snap.options||!snap.roomKey)throw Error('invalid_session');
  ({config,state,view,batch,journal,options:relayOptions}=snap);
+ spectSecret=typeof snap.spectSecret==='string'?snap.spectSecret:'';
+ spectSent=Number.isSafeInteger(snap.spectSent)&&snap.spectSent>=0?snap.spectSent:0;
+ spectLast=null;
+ if(spectSecret&&s.playerId===1)void spectatorModule().catch(()=>{});
  relayProfile=snap.ownProfile?cleanProfile(snap.ownProfile):null;
  relayRoomKey=snap.roomKey;relayProfileSent=snap.profileSent===true;
  relayLeaving=snap.leaving===true;relayDepartures=Array.isArray(snap.departures)?snap.departures.filter(i=>Number.isInteger(i)&&i>=0&&i<config.players.length):[];
@@ -184,7 +240,7 @@ function relayDialog(label,action,options,ownProfile,offerName=!!ownProfile&&!ow
   }
   nodes.push(row,profileStatus);
  }
- modal(t('Game4M3 · Online-Partie'),...nodes,el('p',t('Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Spielfigur werden verschlüsselt an die Mitspielenden übertragen. Teile die Einladung nur mit ihnen. Die Verbindung beginnt erst mit deiner Bestätigung.')),a,connection,el('div',null,'actions'));
+ modal(t('Game4M3 · Online-Partie'),...nodes,el('p',t('Game4M3 übermittelt Zugcodes. Dein Anzeigename und deine gewählte Spielfigur werden verschlüsselt an die Mitspielenden übertragen. Teile die Einladung nur mit ihnen. Die Verbindung beginnt erst mit deiner Bestätigung.')),el('p',t('Die Spielleitung kann einen getrennten Zuschauerlink teilen. Besucher sehen nur die Partie, nicht deinen Namen oder dein Profilbild.')),a,connection,el('div',null,'actions'));
  $('modal').lastElementChild.append(proceed,dismiss);
 }
 async function relayEnter(kind,hash=location.hash,scanTransition=null){
@@ -251,13 +307,13 @@ async function relayTick(){
  relayBusy=true;
  try{
   if(s.pending){
-   await client.sendPending();pending=null;relayRollPending=false;render();
+   await relaySendWithSpectator(client);pending=null;relayRollPending=false;render();
   }
   if(relayLeaving){client.clear();relay=null;reset();return;}
   if(boardDicePickup){
    client.queue('SMX1:'+boardDicePickup,{...relaySnapshot(),boardDicePickup:null});
    boardDicePickup=null;relayRollPending=true;
-   await client.sendPending();relayRollPending=false;
+   await relaySendWithSpectator(client);relayRollPending=false;
   }
   const r=await client.poll();relayJoined=r.joined;relayEarly=r.startEarly===true||!!s.watchKey;
   if(r.ready&&r.joined!==config.players.length){
@@ -315,8 +371,9 @@ async function relayTick(){
    const sealed=await globalThis.SchlagRelay.sealProfile(relayRoomKey,s.gameId,s.playerId,relayProfile);
    client.queue(sealed,{...relaySnapshot(),profileSent:true});
    relayProfileSent=true;
-   await client.sendPending();
+   await relaySendWithSpectator(client);
   }
+  publishSpectator();
   relayNotice='';relayBackoff=0;
  }catch(error){
   if(error.status===404&&relayLeaving){client.clear();relay=null;reset();return;}
@@ -355,7 +412,7 @@ function relayShowInvite(){
  const s=relay?.getSession();if(!s?.joinKey)return;
  const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,relayRoomKey),box=el('div',null,'qr');
  const field=el('input');field.id='online-invite-link';field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
- modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),box,feedback);
+ modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),...(s.playerId===1&&s.watchKey?[btn(t('Zuschauen erlauben'),spectatorLink)]:[]),box,feedback);
  qr(raw,box);
 }
 function relayLeave(){
@@ -751,7 +808,7 @@ function start(remote=false){
 }
 function reset(){
  clearTimeout(timer);generation++;animating=false;visual=selected=rollingFaces=null;diceMask=0;
- config=state=pending=batch=archiveId=null;boardDice=boardDicePickup=null;journal=[];archiveNotice=false;$('archive-warning').hidden=true;local=-1;lastError='';
+ config=state=pending=batch=archiveId=null;spectSecret='';spectSent=0;spectLast=null;boardDice=boardDicePickup=null;journal=[];archiveNotice=false;$('archive-warning').hidden=true;local=-1;lastError='';
  try{sessionStorage.removeItem(storeKey);sessionStorage.removeItem(logKey);}catch{}
  if(location.hash){try{history.replaceState(null,'',location.pathname+location.search);}catch{location.hash='';}}
  closeModal();reloadLocalDefaults();render();window.scrollTo(0,0);

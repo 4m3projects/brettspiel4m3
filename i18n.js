@@ -1,6 +1,14 @@
 ;(() => {
  'use strict';
  const en={
+  "Zuschauerlink erzeugen": "Create spectator link",
+  "Zuschauerlink": "Spectator link",
+  "Teile diesen Link nur mit Personen, die zuschauen dürfen. Der Link bleibt bis zum Partieende gültig.": "Share this link only with people allowed to watch. The link stays valid until the match ends.",
+  "Der Zuschauerlink ist gerade nicht verfügbar.": "The spectator link is unavailable right now.",
+  "Zuschauen erlauben": "Allow spectators",
+  "Wer den Link erhält, kann das Brett verfolgen, aber nicht mitspielen. Namen und Profilbilder werden nicht gezeigt. Der Link kann erst mit dem Ende der Partie ungültig werden.": "Anyone with the link can watch the board but cannot play. Names and profile pictures are not shown. The link cannot be revoked before the match ends.",
+  "Die Spielleitung kann einen getrennten Zuschauerlink teilen. Besucher sehen nur die Partie, nicht deinen Namen oder dein Profilbild.": "The host can share a separate spectator link. Viewers see the match, not your name or profile picture.",
+
   "Online über Game4M3": "Online via Game4M3",
   "QR- und Zugcodes ohne Server": "QR and move codes without a server",
   "Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.": "Online: Scan or share the invitation once. Moves then arrive automatically.",
