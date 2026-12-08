@@ -409,7 +409,12 @@ function relayStartEarly(){
   ...(count===2&&['polygon','star'].includes(relayOptions.board)?[el('p',t('Zu zweit spielt ihr auf dem Kreisbrett.'))]:[]),start,btn(t('Weiter warten'),closeModal));
 }
 function relayShowInvite(){
- const s=relay?.getSession();if(!s?.joinKey)return;
+ const s=relay?.getSession();
+ if(relayReady){
+  if(s?.playerId===1&&s.watchKey&&state?.winner===null)void spectatorLink();
+  return;
+ }
+ if(!s?.joinKey)return;
  const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,relayRoomKey),box=el('div',null,'qr');
  const field=el('input');field.id='online-invite-link';field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
  modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),...(s.playerId===1&&s.watchKey?[btn(t('Zuschauen erlauben'),spectatorLink)]:[]),box,feedback);
@@ -1126,7 +1131,9 @@ function render(){
  const early=$('relay-start-early');
  early.hidden=!(relay&&local===0&&!relayReady&&relayEarly&&relayJoined>=2&&state.step===0);
  early.textContent=t(relay?.getSession()?.watchKey?'Jetzt starten':'Mit {0} Spielern starten',relayJoined);early.disabled=relayBusy;
- $('invites').hidden=!(local===0&&state.step===0&&(!relay||!relayReady));$('again').hidden=!!relay||!finished||!!pending||local>0;
+ const watchAvailable=relayReady&&state.winner===null&&local===0&&!!relay?.getSession()?.watchKey;
+ $('invites').hidden=!(watchAvailable||(local===0&&state.step===0&&(!relay||!relayReady)));
+ $('invites').textContent=t(watchAvailable?'Zuschauen erlauben':'Einladungen');$('again').hidden=!!relay||!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
  const options=currentOptions(), playable=!animating&&!pending&&canRelayPlay()&&localTurn()&&!p.cpu&&!finished;
  // A single legal piece is a preview, never an action. Dice selection still determines distance.
