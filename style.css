@@ -249,3 +249,30 @@ body:has(#game-bottom) main{padding-bottom:calc(var(--game-bottom-height,56px) +
  .game-dock:has(.dock-start:not([hidden])) .dock-side>:is(button,a){width:44px;min-width:44px;padding-inline:0;justify-content:center}
  .game-dock .dock-start{width:44px;padding-inline:0;font-size:.81rem}
 }
+
+/* Common compact playfield. Move the actual controls, not copies of them. */
+body:has(.compact-board-play) main{width:calc(100% - 12px);padding-top:6px}
+.compact-board-play{
+ --compact-space:calc(100dvh - var(--schlag-top-height,var(--chess-top-height,56px)) - var(--game-bottom-height,56px) - 14px);
+ display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:start;
+}
+.compact-board-play>.board-wrap{width:min(100%,max(170px,calc(var(--compact-space) - 100px)));max-width:none;margin:0 auto;padding:3px}
+.compact-board-play #board-wrap #board{width:100%;max-height:none}
+.compact-board-rail{min-width:0;display:grid;gap:6px}
+.compact-board-rail :is(.game-head,.scores,.camera-tools,.play){margin:0}
+.compact-board-rail .dice-tray{width:100%;padding:4px}
+.compact-board-rail :is(#dice-tray,#chess-tray){background:var(--card);border:1px solid var(--line);border-radius:8px}
+.compact-board-rail :is(.turn-line,.chess-turn-actions,.camera-direction,.camera-zoom){flex-wrap:wrap}
+.compact-board-rail :is(#inc,#chess-incoming){min-width:0;max-width:100%}
+@media (orientation:landscape) and (max-width:1050px) and (max-height:499px){
+ .compact-board-play{grid-template-columns:minmax(0,min(max(120px,var(--compact-space)),50%)) minmax(0,1fr)}
+ .compact-board-play>.board-wrap{width:100%;margin:0}
+ .compact-board-rail{max-height:max(120px,var(--compact-space));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ .compact-board-rail .dice-line{grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(44px,auto);gap:3px}
+ .compact-board-rail :is(.dice-readout,.dice-visual){flex-wrap:wrap}
+ .compact-board-rail .die-wrap{width:44px;min-height:44px}
+ .compact-board-rail :is(#roll,#confirm-move){min-width:44px;padding-inline:0}
+ .compact-board-rail :is(#roll,#confirm-move) .toolbar-symbol{display:block}
+ .compact-board-rail :is(#roll,#confirm-move) .toolbar-label{display:none}
+ .compact-board-rail .chess-turn-actions .primary{order:-1;margin-inline-start:0}
+}
