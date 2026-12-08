@@ -634,6 +634,7 @@ function begin(snapshot,restore=null,restoredRevision=0,restoredView=null){
  chess=R.replay(v.snapshot.moves);game=v.snapshot;archive=restore||id();revision=restoredRevision;selected='';captureChoice=null;archiveFailed=false;viewOverride=restoredView;squareFocus=R.blackAtBottom(game,chess,viewOverride)?'e7':'e2';
  $('chess-online-leave').hidden=true;
  $('chess-setup').hidden=true;$('chess-play').hidden=false;$('part-actions').hidden=false;$('chess-tray').hidden=false;
+ window.scrollTo(0,0);
  globalThis.ChessView.home(2);
  $('chess-game-status').textContent='';
  render();persist();queueComputer();

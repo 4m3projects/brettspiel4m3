@@ -1102,12 +1102,17 @@ function setOnlineDesktopLayout(on){
  if(mediaFocus?.isConnected&&document.activeElement!==mediaFocus)mediaFocus.focus?.({preventScroll:true});
  reserveBottom();
 }
+const phoneLayout=BoardPhoneLayout.create($('game'),$('board-wrap'),$('dice-tray'),()=>reserveBottom());
+BoardPhoneLayout.media.addEventListener('change',()=>{if(state)render();});
 desktopOnlineMedia.addEventListener('change',()=>{if(state)render();});
 function render(){
  cancelPieceHold();clearTimeout(timer);
  if(!pending)lastShownTurnCode=null;
  const playing=!!state;
- setOnlineDesktopLayout(playing&&!!relay&&desktopOnlineMedia.matches);
+ const phone=playing&&BoardPhoneLayout.media.matches;
+ if(!phone)phoneLayout(false);
+ setOnlineDesktopLayout(playing&&!!relay&&desktopOnlineMedia.matches&&!phone);
+ if(phone)phoneLayout(true);
  $('setup').hidden=playing;$('game').hidden=!playing;$('part-actions').hidden=!playing;$('dice-tray').hidden=!playing;
  if(!playing){setupRelayEntry();resetCameras();fingers.clear();iGesture=null;resetBoardRollPress();lastBoardRoll=-Infinity;boardSurface.removeAttribute('data-roll-dragging');syncMotion();return;}
  const p=active(),finished=state.winner!==null,length=R.trackLength(config);

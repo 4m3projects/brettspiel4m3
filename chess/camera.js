@@ -105,15 +105,17 @@ if(typeof window.matchMedia==='function'&&typeof MutationObserver==='function'){
   node.before(position);return [node,position];
  }));
  let desktopOn=false;
+ const phoneLayout=BoardPhoneLayout.create(play,view,tray,()=>{resizeDesktopRail();paint();});
  function resizeDesktopRail(){
-  if(!desktopOn)return;
   const root=document.documentElement;
   root.style.setProperty('--chess-top-height',Math.ceil(top.getBoundingClientRect().height)+'px');
   root.style.setProperty('--game-bottom-height',Math.ceil(bottom.getBoundingClientRect().height)+'px');
  }
  function placeControls(){
-  const next=desktop.matches&&!play.hidden;
-  if(next===desktopOn){resizeDesktopRail();return;}
+  const phone=BoardPhoneLayout.media.matches&&!play.hidden;
+  if(!phone)phoneLayout(false);
+  const next=desktop.matches&&!play.hidden&&!phone;
+  if(next===desktopOn){if(phone)phoneLayout(true);resizeDesktopRail();return;}
   const focus=document.activeElement;
   desktopOn=next;
   if(next){
@@ -123,10 +125,12 @@ if(typeof window.matchMedia==='function'&&typeof MutationObserver==='function'){
    rail.remove();
   }
   document.body.classList.toggle('chess-desktop-play',next);
+  if(phone)phoneLayout(true);
   resizeDesktopRail();paint();
   if(focus?.isConnected&&document.activeElement!==focus)focus.focus({preventScroll:true});
  }
  desktop.addEventListener('change',placeControls);
+ BoardPhoneLayout.media.addEventListener('change',placeControls);
  new MutationObserver(placeControls).observe(play,{attributes:true,attributeFilter:['hidden']});
  if(typeof ResizeObserver==='function'){
   const observer=new ResizeObserver(resizeDesktopRail);
