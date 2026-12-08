@@ -46,7 +46,7 @@ function loadRelay(){
   script.onload=resolve;
   script.onerror=()=>{script.remove();reject(Error('missing relay module'));};document.head.append(script);
  });
- return relayScript??=(load('shared/game4m3-relay.js?v=2').then(()=>load('shared/game4m3-profile.js?v=2')).then(()=>load('shared/game4m3-invite.js?v=2')).then(()=>{
+ return relayScript??=(load('shared/game4m3-relay.js?v=3').then(()=>load('shared/game4m3-profile.js?v=2')).then(()=>load('shared/game4m3-invite.js?v=2')).then(()=>{
   relayProfileCodec=globalThis.Game4M3Profiles.create('Game4M3:Chess:profile:2','CP2');
   relayInvites=globalThis.Game4M3Invite.create({prefix:'chess-online',rules:v=>v&&typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length?{}:null});
   return globalThis.Game4M3Relay;

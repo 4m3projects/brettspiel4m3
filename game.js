@@ -103,7 +103,7 @@ function relayKit(){
   const load=src=>new Promise((resolve,reject)=>{
    const s=el('script');s.src=src;s.onload=resolve;s.onerror=()=>{s.remove();reject(Error('relay_load_failed'));};document.head.append(s);
   });
-  relayLoading=load('shared/game4m3-relay.js?v=2').then(()=>load('shared/game4m3-profile.js?v=2')).then(()=>load('shared/game4m3-invite.js?v=2')).then(()=>load('schlag-relay.js?v=2')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
+  relayLoading=load('shared/game4m3-relay.js?v=3').then(()=>load('shared/game4m3-profile.js?v=2')).then(()=>load('shared/game4m3-invite.js?v=2')).then(()=>load('schlag-relay.js?v=2')).then(()=>globalThis.SchlagRelay).catch(error=>{relayLoading=null;throw error;});
  }
  return relayLoading;
 }
@@ -259,7 +259,7 @@ async function relayTick(){
    boardDicePickup=null;relayRollPending=true;
    await client.sendPending();relayRollPending=false;
   }
-  const r=await client.poll();relayJoined=r.joined;relayEarly=r.startEarly===true;
+  const r=await client.poll();relayJoined=r.joined;relayEarly=r.startEarly===true||!!s.watchKey;
   if(r.ready&&r.joined!==config.players.length){
    if(r.players!==r.joined||r.joined<2||r.joined>relayOptions.count||state.step!==0)throw Error('invalid_relay_turn');
    const board=r.joined===2&&['polygon','star'].includes(relayOptions.board)?'ring':relayOptions.board;
@@ -338,15 +338,17 @@ async function relayTick(){
 }
 function relayStartEarly(){
  if(!relay||local!==0||relayReady||relayJoined<2||!relayEarly||state?.step!==0)return;
- const room=relay,count=relayJoined;
- const start=btn(t('Mit {0} Spielern starten',count),async()=>{
+ const room=relay,count=relayJoined,flexible=!!room.getSession()?.watchKey;
+ const title=flexible?'Jetzt starten':'Mit {0} Spielern starten';
+ const start=btn(t(title,count),async()=>{
   if(relay!==room||relayBusy)return;
   relayBusy=true;start.disabled=true;closeModal();clearTimeout(relayTimer);
   try{await room.startWithJoined(count);}
   catch(e){relayNotice=e.code==='lobby_changed'?'Inzwischen ist jemand beigetreten. Prüfe die Spielerzahl und versuche es noch einmal.':'Die Partie konnte nicht früher gestartet werden.';render();}
   finally{relayBusy=false;relaySchedule(0);}
  },'primary');
- modal(t('Mit {0} Spielern starten',count),el('p',t('Die übrigen Plätze werden geschlossen. Weitere Personen können danach nicht mehr beitreten.')),
+ modal(t(title,count),el('p',t('Die übrigen Plätze werden geschlossen. Weitere Personen können danach nicht mehr beitreten.')),
+  ...(flexible?[el('p',t('Es spielen alle mit, die zum Start bereits beigetreten sind.'))]:[]),
   ...(count===2&&['polygon','star'].includes(relayOptions.board)?[el('p',t('Zu zweit spielt ihr auf dem Kreisbrett.'))]:[]),start,btn(t('Weiter warten'),closeModal));
 }
 function relayShowInvite(){
@@ -1066,7 +1068,7 @@ function render(){
  }));
  const early=$('relay-start-early');
  early.hidden=!(relay&&local===0&&!relayReady&&relayEarly&&relayJoined>=2&&state.step===0);
- early.textContent=t('Mit {0} Spielern starten',relayJoined);early.disabled=relayBusy;
+ early.textContent=t(relay?.getSession()?.watchKey?'Jetzt starten':'Mit {0} Spielern starten',relayJoined);early.disabled=relayBusy;
  $('invites').hidden=!(local===0&&state.step===0&&(!relay||!relayReady));$('again').hidden=!!relay||!finished||!!pending||local>0;
  $('view2').setAttribute('aria-pressed',String(view===2));$('view3').setAttribute('aria-pressed',String(view===3));
  const options=currentOptions(), playable=!animating&&!pending&&canRelayPlay()&&localTurn()&&!p.cpu&&!finished;

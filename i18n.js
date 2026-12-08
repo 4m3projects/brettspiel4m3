@@ -140,6 +140,8 @@
   "BRETTSPIEL4M3 · SPIEL 02": "BRETTSPIEL4M3 · GAME 02",
   "Spielmodus": "Game mode",
   "Spielvariante": "Game mode",
+  "Jetzt starten": "Start now",
+  "Es spielen alle mit, die zum Start bereits beigetreten sind.": "Everyone who has joined when the match starts will play.",
   "Am selben Gerät": "On this device",
   "Mehrspieler per QR ohne Server": "QR multiplayer without a server",
   "Online-Mehrspieler": "Online multiplayer",
