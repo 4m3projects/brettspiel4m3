@@ -607,11 +607,16 @@ function openFigurePicker(index,launcher,onPick,onBack){
  close.before(plain);
  draw();category.focus({preventScroll:true});
 }
+const setupMode=$('setup-mode');
+if(OFFLINE)setupMode.querySelector('[data-online-option]')?.remove();
+let localCpuPreference=0;
 function setupRows(preserve=true){
  const before=preserve?[...$('names').querySelectorAll('input')].map(n=>n.value):[];
  const count=+$('count').value, prev=Math.min(+$('cpus').value,count-1);
  $('cpus').replaceChildren(...Array.from({length:count},(_,i)=>new Option(String(i),String(i))));
- $('cpus').value=String(preserve?prev:0);
+ const onlineMode=setupMode.value==='online';
+ $('cpus').value=String(!onlineMode&&preserve?prev:0);
+ $('setup-cpu-field').hidden=onlineMode;
  $('names').replaceChildren();$('names').dataset.count=String(count);setupRefresh=[];
  for(let i=0;i<count;i++){
   const human=i<count-(+$('cpus').value);
@@ -689,19 +694,20 @@ function setupRows(preserve=true){
   profileButton.hidden=true;
   profileButton.setAttribute('aria-haspopup','dialog');
   profileButton.setAttribute('aria-label',t('Gespeichertes Profil für Platz {0}',i+1));
-  if(human)label.after(profileButton);
+  if(human&&!onlineMode)label.after(profileButton);
+  name.hidden=onlineMode;
   $('names').append(card);
   setupRefresh.push((defaults,options,hasProfiles)=>{
    if(setupNames[i]===undefined)name.value=human?defaults.name:'';
    if(setupFigures[i]===undefined)applyFigure(human?defaults.figure:'');
    profileRows=options;appliedProfile=defaults.id;
-   profileButton.hidden=!human||!hasProfiles;
+   profileButton.hidden=onlineMode||!human||!hasProfiles;
   });
  }
  // Rebuilding controls during language/layout changes should not swap out the
  // players shown in the current game. Setup itself is populated on return.
  refreshLocalDefaults();
- $('remote').disabled=count-(+$('cpus').value)<2;
+ $('start-local').textContent=t(({qr:'QR-Partie starten',online:'Online-Partie starten'})[setupMode.value]||'Am selben Gerät spielen');
 }
 function start(remote=false){
  const count=+$('count').value,cpuCount=+$('cpus').value, humans=count-cpuCount;
@@ -1906,14 +1912,20 @@ function boardNote(){
  $('board-note').textContent=t(notes[kind]);$('board-note').hidden=kind==='classic';
 }
 $('count').onchange=()=>setupRows();$('cpus').onchange=()=>setupRows();
+setupMode.onchange=()=>{
+ if(setupMode.value==='online')localCpuPreference=+$('cpus').value;
+ else if($('setup-cpu-field').hidden)$('cpus').value=String(Math.min(localCpuPreference,+$('count').value-1));
+ setupRows();
+};
 $('relay-start-early').onclick=relayStartEarly;
-$('setup-form').onsubmit=e=>{e.preventDefault();start(false);};$('remote').onclick=()=>{
- if(!relayEnabled)return start(true);
- let existing=false;try{existing=!!sessionStorage.getItem(relayStoreKey);}catch{}
- const online=existing?btn(t('Online-Partie fortsetzen'),()=>relayEnter('resume')):btn(t('Online über Game4M3'),()=>relayEnter('host'));
- if(+$('cpus').value&&!existing){online.disabled=true;online.title=t('Online-Partien sind nur ohne Computerspieler möglich.');}
- modal(t('Auf mehreren Geräten'),el('p',t('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),online,
-  btn(t('QR- und Zugcodes ohne Server'),()=>{closeModal();start(true);}));
+$('setup-form').onsubmit=e=>{
+ e.preventDefault();
+ if(setupMode.value==='online')return relayEnabled&&relayEnter('host');
+ if(setupMode.value==='qr'&&+$('count').value-(+$('cpus').value)<2){
+  modal(t('QR-Partie starten'),el('p',t('Für QR-Partien brauchst du mindestens zwei menschliche Spieler.')));
+  return;
+ }
+ start(setupMode.value==='qr');
 };
 $('resume-saves').onclick=showSavedGames;
 $('dock-scan').onclick=()=>{

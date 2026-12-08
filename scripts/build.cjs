@@ -32,7 +32,8 @@ const catalog=read('index.html')
  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>')
  .replace(/<script src="((?:shared\/)?(?:i18n|rules|saved-games|schlag-save|save-settings))\.js"><\/script>/g,(_,name)=>(name==='save-settings'?script('chess/vendor.js')+script('chess/core.js'):'')+script(name+'.js'));
 fs.writeFileSync(out+'/index.html',catalog);
-const offline=withStyles
+const withoutOnlineOption=html=>html.replace(/<option value="online" data-online-option>[^<]+<\/option>/g,'');
+const offline=withoutOnlineOption(withStyles)
   .replace('<html lang="de">','<html lang="de" data-offline>')
   .replace(setupScripts,()=>['i18n.js','rules.js','board-shapes.js','shake.js','shared/qr-code.js','shared/qr-reader.js','shared/saved-games.js','schlag-save.js','shared/local-players.js','game.js'].map(script).join(''))
   .replace('</head>',()=>['','-en'].map(suffix=>'<script type="application/json" id="embedded-help'+suffix+'">'+read('docs/help/topics'+suffix+'.json').replace(/</g,'\\u003c')+'</script>').join('')+'</head>');
@@ -57,7 +58,7 @@ const chessPage=read('chess/page.html')
  .replace('<!--BOARD-DOCK-->',()=>boardDock)
  .replace('<!--BOARD-CAMERA-->',()=>boardCamera);
 function chessBundle(offline){
- const source=offline?chessPage.replace('<html lang="de">','<html lang="de" data-offline>'):chessPage;
+ const source=offline?withoutOnlineOption(chessPage).replace('<html lang="de">','<html lang="de" data-offline>'):chessPage;
  const assets=script('shared/saved-games.js')+script('shared/qr-code.js')+(offline?script('shared/qr-reader.js'):'<script>'+inline(catalogSource)+'</script>');
  const vendor='<script id="chess-vendor">'+inline(read('chess/vendor.js'))+'</script>';
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.

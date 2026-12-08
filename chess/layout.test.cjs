@@ -31,7 +31,7 @@ function assertCoach(s){
 }
 assertCoach(chess);
 const order=(s,ids)=>ids.map(id=>s.indexOf('id="'+id+'"')).every((n,i,a)=>n>=0&&(i===0||n>a[i-1]));
-assert.ok(order(chess,['chess-start','chess-multiplayer','chess-resume-saves','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-dock-scan','chess-share']));
+assert.ok(order(chess,['chess-mode','chess-start','chess-resume-saves','view2','view3','chess-board','camera-tools','game-bottom','chess-tray','chess-settings','chess-download','chess-full','chess-dock-scan','chess-share']));
 for(const file of ['Schach.html','Schlag-mich-nicht.html']){
  const offline=read(file);
  assert.ok(offline.includes('data-offline'));
@@ -47,3 +47,10 @@ for(const file of ['Schach.html','Schlag-mich-nicht.html']){
  assert.doesNotMatch(offline,/<script src=|rel="stylesheet"/);
 }
 console.log('Shared top/footer/camera markup, ordered actions, and bundled QR source in both offline games.');
+for(const [online,offline,id] of [['schach.html','Schach.html','chess-mode'],['schlag-mich-nicht.html','Schlag-mich-nicht.html','setup-mode']]){
+ const choices=file=>fs.readFileSync(path.join(out,file),'utf8').match(new RegExp('<select id="'+id+'">([^]*?)</select>'))[1];
+ assert.match(choices(online),/value="qr"/);
+ assert.match(choices(online),/value="online"/);
+ assert.match(choices(offline),/value="qr"/);
+ assert.doesNotMatch(choices(offline),/value="online"/);
+}

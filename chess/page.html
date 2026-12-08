@@ -25,15 +25,15 @@
 <p class="eyebrow">BRETTSPIEL4M3 · SPIEL 02</p><h1>Schach</h1>
 <p>Setze den gegnerischen König schachmatt. Spiele zu zweit oder gegen den Computer.</p>
 <form class="card form" id="chess-setup-form">
-<div class="choices"><label>Spielmodus<select id="chess-mode"><option value="local">Zwei Personen an diesem Gerät</option><option value="cpu">Gegen den Computer</option></select></label>
+<div class="choices"><label>Spielvariante<select id="chess-mode"><option value="local">Zwei Personen an diesem Gerät</option><option value="cpu">Gegen den Computer</option><option value="qr">Mehrspieler per QR ohne Server</option><option value="online" data-online-option>Online-Mehrspieler</option></select></label>
 <label>Figurenstil<select id="chess-style"><option value="classic">Klassisch</option><option value="letters">Buchstaben</option></select></label></div>
 <div id="chess-cpu" class="choices" hidden><label>Du spielst<select id="chess-cpu-side"><option value="w">Weiß</option><option value="b">Schwarz</option></select></label></div>
 
-<div class="names" data-count="2">
+<div class="names" id="chess-setup-names" data-count="2">
 <div class="name-card"><label for="chess-name-w">Weiß</label><div id="chess-name-editor-w"><span class="name-row"><input id="chess-name-w" maxlength="26" autocomplete="off"></span><button type="button" class="local-profile-button" id="chess-local-profile-w" aria-label="Spielprofil für Weiß" aria-haspopup="dialog" hidden>Spielprofil wählen</button></div><div class="chess-ability-slot" id="chess-ability-w"><div class="chess-aid-setup"><label for="chess-aid-w">Lernhilfe</label><div class="chess-aid-controls"><select id="chess-aid-w" aria-label="Lernhilfe für Weiß"></select><button type="button" class="icon" id="chess-aid-help-w" aria-label="Lernstufen für Weiß erklären" aria-haspopup="dialog">?</button></div></div></div><div class="figure-seat-actions"><button type="button" class="figure-picker" id="chess-figure-w"></button></div></div>
 <div class="name-card"><label for="chess-name-b">Schwarz</label><div id="chess-name-editor-b"><span class="name-row"><input id="chess-name-b" maxlength="26" autocomplete="off"></span><button type="button" class="local-profile-button" id="chess-local-profile-b" aria-label="Spielprofil für Schwarz" aria-haspopup="dialog" hidden>Spielprofil wählen</button></div><div class="chess-ability-slot" id="chess-ability-b"><div class="chess-aid-setup"><label for="chess-aid-b">Lernhilfe</label><div class="chess-aid-controls"><select id="chess-aid-b" aria-label="Lernhilfe für Schwarz"></select><button type="button" class="icon" id="chess-aid-help-b" aria-label="Lernstufen für Schwarz erklären" aria-haspopup="dialog">?</button></div></div></div><div class="figure-seat-actions"><button type="button" class="figure-picker" id="chess-figure-b"></button></div></div>
 </div>
-<div class="actions"><button type="submit" id="chess-start" data-dock-source class="primary">Am selben Gerät spielen</button><button type="button" id="chess-multiplayer">Auf mehreren Geräten</button><!--BOARD-SAVE-ACTIONS--></div>
+<div class="actions"><button type="submit" id="chess-start" data-dock-source class="primary">Am selben Gerät spielen</button><!--BOARD-SAVE-ACTIONS--></div>
 <p id="chess-setup-status" role="status" hidden></p>
 </form>
 <template id="chess-strength-template"><label class="chess-strength">Computerstufe<select id="chess-level"><option value="1">1 · Einstieg</option><option value="2">2 · Leicht</option><option value="3" selected>3 · Mittel</option><option value="4">4 · Stark</option><option value="5">5 · Taktisch</option></select></label></template>

@@ -377,6 +377,7 @@ function open(title,...body){
 }
 dialog.addEventListener('close',()=>{if(dialog.open)return;stopScanner?.();stopScanner=null;if(dialogTrigger?.isConnected)dialogTrigger.focus({preventScroll:true});});
 const mode=$('chess-mode'),styles=$('chess-style');
+if(offline)mode.querySelector('[data-online-option]')?.remove();
 const strength=$('chess-strength-template').content.firstElementChild.cloneNode(true),level=strength.querySelector('select');
 const setupAids=['w','b'].map(c=>$('chess-aid-'+c));
 const aidNames=['Aus','Freie Zielfelder','Auch Schlagziele','Alle Schlagzüge','Figurenwerte','Zugvorschlag'];
@@ -449,9 +450,10 @@ window.addEventListener('focus',refreshLocalDefaults);
 window.addEventListener('pageshow',refreshLocalDefaults);
 function refreshSetup(){
  $('chess-cpu').hidden=mode.value!=='cpu';
- $('chess-start').textContent=t(mode.value==='cpu'?'Gegen den Computer spielen':'Am selben Gerät spielen');
+ $('chess-setup-names').hidden=mode.value==='online';
+ $('chess-start').textContent=t(({cpu:'Gegen den Computer spielen',qr:'QR-Partie starten',online:'Online-Partie starten'})[mode.value]||'Am selben Gerät spielen');
  const human=mode.value==='cpu'&&$('chess-cpu-side').value==='b'?1:0;
- const nameInputs=names(),p=profile(),roster=localPlayers.read(),isLocal=mode.value==='local';
+ const nameInputs=names(),p=profile(),roster=localPlayers.read(),isLocal=mode.value==='local'||mode.value==='qr';
  const options=isLocal?localPlayers.profileOptions(p):[];
  const hasProfileOptions=options.length>0;
  const hasNamedProfiles=options.some(x=>x.id!==localPlayers.selfId);
@@ -466,7 +468,7 @@ function refreshSetup(){
  }
  sideIds.forEach((c,i)=>{
   const pick=$('chess-figure-'+c),person=planned[i],profileButton=$('chess-local-profile-'+c);
-  const isComputer=!isLocal&&i!==human;
+  const isComputer=mode.value==='cpu'&&i!==human;
   appliedProfiles[i]=person?.id||'';
   profileButton.hidden=!hasProfileOptions;
   profileButton.textContent=t('Spielprofil wählen');
@@ -582,7 +584,8 @@ function inviteLink(){
  const link=new URL(canonical);link.searchParams.set('lang',I.lang);link.hash='chess='+payload;return link.href;
 }
 function notice(msg){$('chess-game-status').textContent=msg;}
-function configSave(){put('4m3-chess-config-v1',JSON.stringify({mode:mode.value,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value,aidLevels:setupAids.map(s=>Number(s.value))}));}
+let lastLocalMode=mode.value;
+function configSave(){if(['local','cpu'].includes(mode.value))lastLocalMode=mode.value;put('4m3-chess-config-v1',JSON.stringify({mode:lastLocalMode,level:level.value,style:styles.value,cpu:$('chess-cpu-side').value,aidLevels:setupAids.map(s=>Number(s.value))}));}
 for(const input of [mode,styles,level,$('chess-cpu-side'),...setupAids])input.onchange=()=>{configSave();refreshSetup();};
 function beginSetup(remoteSide){
  const next=buildConfig(remoteSide);
@@ -595,7 +598,12 @@ function beginSetup(remoteSide){
  cpuFigure='';
  return true;
 }
-$('chess-setup-form').onsubmit=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);beginSetup();};
+$('chess-setup-form').onsubmit=e=>{
+ e.preventDefault();
+ if(mode.value==='online')return relayEnabled&&relayStartDialog();
+ if(mode.value==='qr')return codeStartDialog();
+ history.replaceState(null,'',location.pathname+location.search);beginSetup();
+};
 function codeStartDialog(){
  const actions=el('div',null,'actions');
  for(const colorChoice of ['w','b'])actions.append(btn(color(colorChoice),()=>{
@@ -604,11 +612,7 @@ function codeStartDialog(){
  }));
  open(t('Auf mehreren Geräten'),el('p',t('Wähle deine Farbe. Du bekommst eine Einladung für die andere Person.')),actions);
 }
-$('chess-multiplayer').onclick=()=>{
- if(!relayEnabled)return codeStartDialog();
- open(t('Auf mehreren Geräten'),el('p',t('Online: Nur die Einladung scannen oder teilen. Danach kommen die Züge automatisch an.')),
-  btn(t('Online über Game4M3'),relayStartDialog),btn(t('QR- und Zugcodes ohne Server'),codeStartDialog));
-};
+
 function canPlay(){
  if(!game||thinking||chess.isGameOver()||game.pending)return false;
  if(game.mode==='server'){
