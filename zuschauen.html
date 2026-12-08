@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Schlag mich nicht · Zuschauen</title>
+<link rel="stylesheet" href="style.css">
+<style>
+main{width:min(100% - 1.5rem,42rem);margin-inline:auto}
+#watch-board{display:block;width:min(100%,70vh);margin:1rem auto;aspect-ratio:1;border:1px solid var(--line);border-radius:1rem}
+#watch-board[hidden]{display:none}
+.watch-controls{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+</style>
+<script defer src="rules.js"></script>
+<script defer src="board-shapes.js"></script>
+<script defer src="game4m3-spectator.js?v=1"></script>
+<script defer src="schlag-spectator-view.js?v=1"></script>
+</head>
+<body>
+<main>
+<p><a href="./schlag-mich-nicht.html" id="watch-home">Zum Spiel</a></p>
+<h1 id="watch-title">Schlag mich nicht · Zuschauen</h1>
+<p id="watch-intro">Du schaust nur zu und belegst keinen Spielerplatz. Sobald du bestätigst, stellt dein Browser eine Verbindung zu Game4M3 her.</p>
+<div class="watch-controls"><button class="primary" type="button" id="watch-join" hidden>Jetzt zuschauen</button><button type="button" id="watch-stop" hidden>Zuschauen beenden</button><a id="watch-privacy" href="https://4m3projects.github.io/infos/projekte/spiele/datenschutz-game4m3/">Datenschutzhinweis zu Game4M3</a></div>
+<p role="status" id="watch-status"></p>
+<svg id="watch-board" hidden role="img" aria-labelledby="watch-title" viewBox="-0.6 -0.6 11.2 11.2" xmlns="http://www.w3.org/2000/svg"></svg>
+</main>
+</body>
+</html>
