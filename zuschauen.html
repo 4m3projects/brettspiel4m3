@@ -10,13 +10,18 @@
 <style>
 main{width:min(100% - 1.5rem,42rem);margin-inline:auto}
 #watch-board{display:block;width:min(100%,70vh);margin:1rem auto;aspect-ratio:1;border:1px solid var(--line);border-radius:1rem}
+#watch-board{--watch-chess-light:#edf2f8;--watch-chess-dark:#6f89a6}
 #watch-board[hidden]{display:none}
 .watch-controls{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
 </style>
 <script defer src="rules.js"></script>
 <script defer src="board-shapes.js"></script>
 <script defer src="game4m3-spectator.js?v=1"></script>
-<script defer src="schlag-spectator-view.js?v=1"></script>
+<script defer src="schlag-spectator-view.js?v=2"></script>
+<script defer src="chess/piece-art.js"></script>
+<script defer src="chess/watch-state.js"></script>
+<script defer src="chess/spectator-view.js"></script>
+<script defer src="spectator-view.js"></script>
 </head>
 <body>
 <main>

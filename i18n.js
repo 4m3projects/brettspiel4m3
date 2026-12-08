@@ -1,6 +1,8 @@
 ;(() => {
  'use strict';
  const en={
+  "Die Plätze dieser Partie sind belegt.": "All player seats are taken.",
+  "In neuen Online-Partien kann die Spielleitung unter Einladungen einen eigenen Zuschauerlink erzeugen. Zuschauer sehen nur Brett, Zugfarbe und Ergebnis.": "In new online matches, the host can create a separate spectator link under Invitations. Viewers see only the board, side to move and result.",
   "Zuschauerlink erzeugen": "Create spectator link",
   "Zuschauerlink": "Spectator link",
   "Teile diesen Link nur mit Personen, die zuschauen dürfen. Der Link bleibt bis zum Partieende gültig.": "Share this link only with people allowed to watch. The link stays valid until the match ends.",

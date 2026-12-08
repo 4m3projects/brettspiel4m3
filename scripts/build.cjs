@@ -3,7 +3,8 @@ const path=require('node:path');
 const out=process.argv[2]||'public';
 fs.mkdirSync(out+'/docs/help',{recursive:true});
 fs.mkdirSync(out+'/shared',{recursive:true});
-for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','game.js','schlag-relay.js','zuschauen.html','game4m3-spectator.js','schlag-spectator-view.js',...fs.readdirSync('shared').filter(f=>f.endsWith('.js')).map(f=>'shared/'+f),'schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
+fs.mkdirSync(out+'/chess',{recursive:true});
+for(const f of ['i18n.js','style.css','rules.js','board-shapes.js','shake.js','game.js','schlag-relay.js','zuschauen.html','game4m3-spectator.js','schlag-spectator-view.js','spectator-view.js','chess/piece-art.js','chess/watch-state.js','chess/spectator-view.js',...fs.readdirSync('shared').filter(f=>f.endsWith('.js')).map(f=>'shared/'+f),'schlag-save.js','save-settings.js','docs/help/topics.json','docs/help/topics-en.json'])fs.copyFileSync(f,out+'/'+f);
 const catalogDir=process.env.FOURM3_FIGURES_DIR||'../4m3projects.github.io/spiele-assets/figuren';
 const figures=JSON.parse(fs.readFileSync(path.join(catalogDir,'katalog.json'),'utf8'));
 for(const [id,f] of Object.entries(figures)){
@@ -64,7 +65,7 @@ function chessBundle(offline){
  // Engine source is retained as inert text for its private worker. It never searches on the main thread.
  const engine='<script type="text/plain" id="chess-engine">'+inline(read('chess/engine.js'))+'</script>';
  const html=source.replace('<!--STYLES-->',()=>'<style>'+read('style.css')+read('chess/style.css')+read('chess/pieces3d.css')+'</style>')
- .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+script('shared/local-players.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/ui.js')+script('shared/dock-start.js'));
+ .replace('<!--SCRIPTS-->',()=>script('i18n.js')+vendor+script('chess/core.js')+script('shared/local-players.js')+assets+engine+script('chess/camera.js')+script('chess/pieces3d.js')+script('chess/piece-art.js')+(offline?'':script('chess/private-wire.js')+script('chess/watch-state.js'))+script('chess/ui.js')+script('shared/dock-start.js'));
  if(/<script src=|rel="stylesheet"/.test(html))throw Error('Externe Abhängigkeit beim Schachstart');
  return html;
 }
