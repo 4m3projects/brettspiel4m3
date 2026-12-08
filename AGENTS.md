@@ -73,3 +73,7 @@ Lies vor Änderungen den gemeinsamen [4M3-Projektstandard](https://github.com/4m
 - Teste die Browser-Einstiege mit einer isolierten API, zwei getrennten Kontexten, einem verlorenen Sendebescheid und Neuladen. Erst nach geprüfter Server-Löschung und Betriebsfreigabe Online-Partien öffentlich aktivieren.
 
 Für öffentliche Einstiege und Weiterleitungen gelten die [4M3-Regeln für Vorschaubilder beim Teilen](https://github.com/4m3projects/4m3projects.github.io/blob/main/docs/4m3-projektstandard.md#12-vorschaubilder-beim-teilen).
+
+## Mobiles Spiellayout
+
+Beim Ändern der Einrichtung, Leisten, Brettansichten oder Dialoge den [Handy-Standard für Hoch- und Querformat](https://github.com/4m3projects/4m3projects.github.io/blob/main/docs/4m3-projektstandard.md#handy-im-hochformat-und-querformat) anwenden. Schach und Schlag mich nicht in beiden Ausrichtungen öffnen und tatsächlich einen Zug machen; bei Schlag mich nicht auch würfeln. Bedienung und Spielstatus dürfen sich beim Drehen nicht überdecken.
