@@ -276,3 +276,11 @@ body:has(.compact-board-play) main{width:calc(100% - 12px);padding-top:6px}
  .compact-board-rail :is(#roll,#confirm-move) .toolbar-label{display:none}
  .compact-board-rail .chess-turn-actions .primary{order:-1;margin-inline-start:0}
 }
+
+/* Player QR in both online board-game lobbies (not for viewers or offline codes). */
+button[aria-controls="online-join-qr"]{min-height:44px}
+#online-join-qr{padding-top:.25rem}
+#online-join-qr p{font-size:.92rem;margin:.5rem 0}
+@media (orientation:landscape) and (max-height:450px){
+ #online-join-qr .qr,#online-join-qr .chess-qr{max-width:min(100%,max(148px,calc(100dvh - 154px)))}
+}
