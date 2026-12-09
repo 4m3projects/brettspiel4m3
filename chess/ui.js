@@ -183,7 +183,7 @@ const relayCanWatch=(r,s=r?.client.getSession())=>r?.seat===1&&!r.closed&&!!s?.w
 function relayShowInvite(){
  const r=relay,s=r?.client.getSession();
  if(!s?.joinKey)return;
- if(!r.ready)sharing(t('Einladungslink für die andere Person'),relayLink(s),true,true);
+ if(!r.ready)sharing(t('Einladungslink für die andere Person'),relayLink(s),false,true,'Link kopieren');
  else open(t('Einladungen'),el('p',t('Die Plätze dieser Partie sind belegt.')));
  if(relayCanWatch(r,s))dialogBody.append(btn(t('Zuschauen erlauben'),relaySpectatorLink));
 }
@@ -1137,10 +1137,10 @@ $('chess-end').onclick=()=>{
  open(t('Partie beenden'),el('p',t(archiveFailed?'Der Spielstand in diesem Tab wird verworfen.':'Du kannst diese Partie später über „Spielstand fortsetzen“ wieder öffnen.')),end);
 };
 function copyText(value,status){navigator.clipboard?.writeText(value).then(()=>{status.textContent=t('Kopiert.');},()=>{status.textContent=t('Bitte kopiere den Text manuell.');})??(status.textContent=t('Bitte kopiere den Text manuell.'));}
-function qrSvg(value){
+function qrSvg(value,label=t('QR-Code')){
  const bits=globalThis.VierQr.matrix(value),n=bits.length,svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
  svg.setAttribute('viewBox','-4 -4 '+(n+8)+' '+(n+8));svg.classList.add('chess-qr');
- svg.setAttribute('role','img');svg.setAttribute('aria-label',t('QR-Code'));svg.setAttribute('shape-rendering','crispEdges');
+ svg.setAttribute('role','img');svg.setAttribute('aria-label',label);svg.setAttribute('shape-rendering','crispEdges');
  const paths=bits.flatMap((row,y)=>Array.from(row,(v,x)=>v?'M'+x+' '+y+'h1v1h-1z':'')).join('');
  const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths);svg.append(p);return svg;
 }
@@ -1148,12 +1148,21 @@ function sharing(title,value,showInitially=false,closeOnJoin=false,copyLabel='Co
  const box=el('textarea',null,'chess-code-text'),state=el('p'),qr=el('div');
  if(closeOnJoin)box.id='chess-online-invite-link';
  box.readOnly=true;box.value=value;box.setAttribute('aria-label',title);state.setAttribute('role','status');
- const show=btn(t('QR anzeigen'),()=>{
-  try{qr.replaceChildren(qrSvg(value));show.hidden=true;}catch{state.textContent=t('Dieser Text ist zu lang für einen QR-Code.');}
- });
- open(title,box,btn(t(copyLabel),()=>copyText(value,state)),show,qr,state);
+ const copy=btn(t(copyLabel),()=>copyText(value,state));
+ if(closeOnJoin){
+  const inviteQr=globalThis.BrettspielJoinQr.controls(t,(image,label)=>{
+   try{image.replaceChildren(qrSvg(value,label));}
+   catch{image.textContent=t('QR-Code konnte nicht geladen werden. Kopiere stattdessen den Link oder Zugcode.');}
+  });
+  open(title,...inviteQr,box,copy,state);
+ }else{
+  const show=btn(t('QR anzeigen'),()=>{
+   try{qr.replaceChildren(qrSvg(value));show.hidden=true;}catch{state.textContent=t('Dieser Text ist zu lang für einen QR-Code.');}
+  });
+  open(title,box,copy,show,qr,state);
+  if(showInitially)show.click();
+ }
  if(navigator.share){dialogBody.append(btn(t('Teilen'),()=>navigator.share({text:value}).catch(()=>{})));}
- if(showInitially)show.click();
 }
 function showInvite(){
  sharing(t('Einladung teilen'),inviteLink(),offline);

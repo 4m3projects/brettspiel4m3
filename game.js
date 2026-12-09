@@ -415,10 +415,10 @@ function relayShowInvite(){
   return;
  }
  if(!s?.joinKey)return;
- const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,relayRoomKey),box=el('div',null,'qr');
+ const feedback=el('span'),raw=globalThis.SchlagRelay.invite(s,relayOptions,relayRoomKey);
+ const inviteQr=globalThis.BrettspielJoinQr.controls(t,(image,label)=>{image.classList.add('qr');void qr(raw,image,false,label);});
  const field=el('input');field.id='online-invite-link';field.value=raw;field.readOnly=true;field.setAttribute('aria-label',t('Online-Einladung'));
- modal(t('Online-Einladung'),el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),...(s.playerId===1&&s.watchKey?[btn(t('Zuschauen erlauben'),spectatorLink)]:[]),box,feedback);
- qr(raw,box);
+ modal(t('Online-Einladung'),...inviteQr,el('p',t('Gib diese Einladung nur den Mitspielern. Die Plätze werden in der Reihenfolge des Beitritts vergeben.')),field,btn(t('Link kopieren'),()=>copy(raw,feedback)),...(s.playerId===1&&s.watchKey?[btn(t('Zuschauen erlauben'),spectatorLink)]:[]),feedback);
 }
 function relayLeave(){
  const s=relay?.getSession();if(!s)return;
@@ -1650,7 +1650,7 @@ function qrWriter(){
  }).catch(error=>{qrWriterPromise=null;throw error;});
  return qrWriterPromise;
 }
-async function qr(raw,target,isProfile=false){
+async function qr(raw,target,isProfile=false,label=t('QR-Code')){
  target.dataset.loading='true';
  target.replaceChildren(el('p',t('QR-Code wird vorbereitet …')));
  let writer;
@@ -1663,7 +1663,7 @@ async function qr(raw,target,isProfile=false){
  const matrix=writer.matrix(raw),n=matrix.length,space=n+8;
  target.replaceChildren();
  target.style.width=String(space*Math.max(1,Math.floor(Math.min(288,innerWidth-74)/space)))+'px';
- const box=svg('svg',{viewBox:'0 0 '+space+' '+space,role:'img','aria-label':t('QR-Code'),'shape-rendering':'crispEdges'},target);
+ const box=svg('svg',{viewBox:'0 0 '+space+' '+space,role:'img','aria-label':label,'shape-rendering':'crispEdges'},target);
  svg('rect',{width:space,height:space,fill:'#fff'},box);
  const commands=[];matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v)commands.push('M'+(x+4)+' '+(y+4)+'h1v1h-1z');}));
  svg('path',{d:commands.join(''),fill:'#000'},box);
