@@ -1103,13 +1103,15 @@ function setOnlineDesktopLayout(on){
  reserveBottom();
 }
 const phoneLayout=BoardPhoneLayout.create($('game'),$('board-wrap'),$('dice-tray'),()=>reserveBottom());
+const shortDesktop=matchMedia('(orientation:landscape) and (min-width:600px) and (max-height:680px)');
+shortDesktop.addEventListener('change',()=>{if(state)render();});
 BoardPhoneLayout.media.addEventListener('change',()=>{if(state)render();});
 desktopOnlineMedia.addEventListener('change',()=>{if(state)render();});
 function render(){
  cancelPieceHold();clearTimeout(timer);
  if(!pending)lastShownTurnCode=null;
  const playing=!!state;
- const phone=playing&&BoardPhoneLayout.media.matches;
+ const phone=playing&&(BoardPhoneLayout.media.matches||(shortDesktop.matches&&!(relay&&desktopOnlineMedia.matches)));
  if(!phone)phoneLayout(false);
  setOnlineDesktopLayout(playing&&!!relay&&desktopOnlineMedia.matches&&!phone);
  if(phone)phoneLayout(true);
@@ -1957,11 +1959,16 @@ $('roll-portrait').onerror=()=>{$('roll-portrait').hidden=true;};
 const gameBottom=$('game-bottom');
 const reserveBottom=()=>{
  const root=document.documentElement;
- root.style.setProperty('--game-bottom-height',Math.ceil(gameBottom.getBoundingClientRect().height)+'px');
- root.style.setProperty('--schlag-top-height',Math.ceil($('top').getBoundingClientRect().height)+'px');
+ const trayHeight=Math.ceil(gameBottom.getBoundingClientRect().height);
+ const topHeight=Math.ceil($('top').getBoundingClientRect().height);
+ const boardTop=state?Math.ceil($('board-wrap').getBoundingClientRect().top+window.scrollY):0;
+ root.style.setProperty('--game-bottom-height',trayHeight+'px');
+ root.style.setProperty('--schlag-top-height',topHeight+'px');
+ root.style.setProperty('--schlag-board-top',boardTop+'px');
+ root.style.setProperty('--schlag-dice-height',Math.ceil($('dice-tray').getBoundingClientRect().height)+'px');
 };
 const bottomObserver=new ResizeObserver(reserveBottom);
-bottomObserver.observe(gameBottom);bottomObserver.observe($('top'));
+for(const el of [gameBottom,$('top'),$('dice-tray'),$('summary'),$('game').querySelector('.game-head')])bottomObserver.observe(el);
 reserveBottom();
 renderShakeControls();
 function exitNote(){

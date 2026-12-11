@@ -284,3 +284,25 @@ button[aria-controls="online-join-qr"]{min-height:44px}
 @media (orientation:landscape) and (max-height:450px){
  #online-join-qr .qr,#online-join-qr .chess-qr{max-width:min(100%,max(148px,calc(100dvh - 154px)))}
 }
+
+/* Fit Schlag's full board into the space above the fixed game controls.
+   Camera zoom still acts inside the fitted SVG, not on the page layout. */
+html:not([data-schlag-online-wide]) .schlag-game:not(.compact-board-play) > #board-wrap{
+ --schlag-board-space:max(42px,min(62svh,calc(100dvh - var(--schlag-board-top,186px) - var(--game-bottom-height,56px) - 24px)));
+}
+html:not([data-schlag-online-wide]) .schlag-game:not(.compact-board-play) #board{
+ width:min(100%,var(--schlag-board-space));max-height:none;
+}
+html:not([data-schlag-online-wide]) .schlag-game:not(.compact-board-play) #board.view3{
+ width:min(100%,calc(var(--schlag-board-space) * 550 / 415));
+}
+@media (orientation:portrait){
+ .schlag-game.compact-board-play>.board-wrap{
+  width:min(100%,max(100px,calc(var(--compact-space) - var(--schlag-dice-height,125px))));
+ }
+}
+@media (orientation:landscape) and (min-width:600px) and (max-height:680px){
+ .schlag-game.compact-board-play{grid-template-columns:minmax(0,min(max(120px,var(--compact-space)),50%)) minmax(0,1fr)}
+ .schlag-game.compact-board-play>.board-wrap{width:100%;margin:0}
+ .schlag-game .compact-board-rail{max-height:max(120px,var(--compact-space));overflow-y:auto;overscroll-behavior:contain}
+}
